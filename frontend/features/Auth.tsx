@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react'
-import { Center } from '@astryxdesign/core/Center'
 import { Card } from '@astryxdesign/core/Card'
-import { Heading } from '@astryxdesign/core/Heading'
-import { VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
-import { TextInput } from '@astryxdesign/core/TextInput'
+import { VStack } from '@astryxdesign/core/Stack'
+import { Center } from '@astryxdesign/core/Center'
 import { Button } from '@astryxdesign/core/Button'
+import { Heading } from '@astryxdesign/core/Heading'
+import { TextInput } from '@astryxdesign/core/TextInput'
+
 import { call } from '../lib/api.ts'
 import { useMutation, useQuery } from '../lib/data.ts'
 import { Feedback, Loading, roleLabels } from './shared.tsx'
@@ -27,20 +28,19 @@ export function Auth({
     [password, setPassword] = useState('')
   const mutation = useMutation()
   const load = useCallback(
-    () => (invite ? call((client) => client.auth.preview({ params: { id: invite } })) : Promise.resolve(null)),
+    () => (invite ? call(client => client.auth.preview({ params: { id: invite } })) : Promise.resolve(null)),
     [invite],
   )
   const preview = useQuery('invite:' + invite, load)
-  const submit = () =>
-    mutation.run(
-      () =>
-        invite
-          ? call((client) => client.auth.accept({ params: { id: invite }, payload: { name, password } }))
-          : setup
-            ? call((client) => client.auth.setup({ payload: { name, residenceName, email, password } }))
-            : call((client) => client.auth.login({ payload: { email, password } })),
-      onConnected,
-    )
+  const submit = () => {
+    return mutation.run(() => {
+      return invite
+        ? call(client => client.auth.accept({ params: { id: invite }, payload: { name, password } }))
+        : setup
+          ? call(client => client.auth.setup({ payload: { name, residenceName, email, password } }))
+          : call(client => client.auth.login({ payload: { email, password } }))
+    }, onConnected)
+  }
   return (
     <Center axis="both" padding={6} style={{ minHeight: '100dvh', backgroundColor: 'var(--color-background-body)' }}>
       <VStack gap={4} hAlign="center" style={{ width: '100%', maxWidth: 400 }}>
@@ -57,7 +57,7 @@ export function Auth({
               <Text>L’installation est verrouillée. Configurez l’email administrateur côté serveur.</Text>
             ) : (
               <form
-                onSubmit={(event) => {
+                onSubmit={event => {
                   event.preventDefault()
                   void submit()
                 }}

@@ -1,6 +1,10 @@
 import { Effect } from 'effect'
-import { HttpServerResponse } from 'effect/http'
 import { HttpApiError } from 'effect/http-api'
+import { HttpServerResponse } from 'effect/http'
+
+import type { InvalidInput } from '../domain/errors.ts'
+import { describeSqlFailure, SqlError } from '../services/Database.ts'
+import type { AdminOnly, ManagementOnly } from '../domain/CurrentUser.ts'
 import {
   BadRequest,
   Conflict,
@@ -11,9 +15,6 @@ import {
   TooManyRequests,
   Unauthorized,
 } from '../api/Api.ts'
-import type { AdminOnly, ManagementOnly } from '../domain/CurrentUser.ts'
-import type { InvalidInput } from '../domain/errors.ts'
-import { describeSqlFailure, SqlError } from '../services/Database.ts'
 
 type HttpError = BadRequest | Unauthorized | Forbidden | NotFound | Conflict | TooManyRequests
 
@@ -51,24 +52,26 @@ type Tagged = { readonly _tag: string }
 type Cases<E extends Tagged> = { readonly [K in E['_tag']]: (error: Extract<E, { readonly _tag: K }>) => HttpError }
 type Common = ManagementOnly | AdminOnly | InvalidInput
 
-export const httpErrors =
-  <E extends Tagged>(cases: Cases<Exclude<E, Common>>) =>
-  <A, R>(effect: Effect.Effect<A, E | Common | SqlError, R>): Effect.Effect<A, HttpError, R> =>
-    Effect.catch(effect, (error): Effect.Effect<never, HttpError> => {
+export const httpErrors = <E extends Tagged>(cases: Cases<Exclude<E, Common>>) => {
+  return <A, R>(effect: Effect.Effect<A, E | Common | SqlError, R>): Effect.Effect<A, HttpError, R> => {
+    return Effect.catch(effect, (error): Effect.Effect<never, HttpError> => {
       if (error instanceof SqlError) return sqlFailure(error)
       const handlers = { ...cases, ...common } as unknown as Record<string, (error: Tagged) => HttpError>
       return Effect.fail(handlers[error._tag]!(error))
     })
+  }
+}
 
 const requestKinds = new Set(['Params', 'Headers', 'Query', 'Payload'])
-export const schemaErrorsAsBadRequest = <E, R>(effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
-  Effect.catchDefect(effect, (defect) =>
-    HttpApiError.HttpApiSchemaError.is(defect) && requestKinds.has(defect.kind)
+export const schemaErrorsAsBadRequest = <E, R>(effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) => {
+  return Effect.catchDefect(effect, defect => {
+    return HttpApiError.HttpApiSchemaError.is(defect) && requestKinds.has(defect.kind)
       ? Effect.succeed(
           HttpServerResponse.jsonUnsafe(
             { _tag: 'BadRequest', error: issueMessage(defect.cause.issue) },
             { status: 400 },
           ),
         )
-      : Effect.die(defect),
-  )
+      : Effect.die(defect)
+  })
+}

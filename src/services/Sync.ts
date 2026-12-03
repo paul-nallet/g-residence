@@ -1,9 +1,11 @@
 import { Context, Effect, Layer } from 'effect'
-import { CurrentUser } from '../domain/CurrentUser.ts'
-import { sql, Sql } from './Database.ts'
 
-export const versionStatement = (residenceId: string) =>
-  sql('SELECT version FROM residence_sync WHERE residence_id=?', residenceId)
+import { sql, Sql } from './Database.ts'
+import { CurrentUser } from '../domain/CurrentUser.ts'
+
+export const versionStatement = (residenceId: string) => {
+  return sql('SELECT version FROM residence_sync WHERE residence_id=?', residenceId)
+}
 
 const make = Effect.gen(function* () {
   const db = yield* Sql

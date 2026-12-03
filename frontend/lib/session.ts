@@ -1,6 +1,6 @@
-import type { Status } from '../../src/domain/accounts.ts'
 import { call, isNetworkError } from './api.ts'
 import { clearOffline } from './cleaningOffline.ts'
+import type { Status } from '../../src/domain/accounts.ts'
 
 const KEY = 'gresidence:session'
 
@@ -23,7 +23,7 @@ const remembered = () => {
 
 export const loadSession = async () => {
   try {
-    const status = await call((client) => client.auth.status())
+    const status = await call(client => client.auth.status())
     remember(status)
     return status
   } catch (error) {

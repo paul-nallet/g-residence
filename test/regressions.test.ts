@@ -1,15 +1,16 @@
-import assert from 'node:assert/strict'
 import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { database } from './helpers/database.ts'
 import { addDays, today } from '../src/domain/rules.ts'
 import { createApiHandler } from '../src/server/Http.ts'
-import { database } from './helpers/database.ts'
 
 const environment = async () => {
   const { port, sqlite } = database(),
     web = createApiHandler(port)
   let cookie = ''
-  const request = (path: string, method = 'GET', body?: unknown) =>
-    web.handler(
+  const request = (path: string, method = 'GET', body?: unknown) => {
+    return web.handler(
       new Request('http://localhost/api' + path, {
         method,
         headers: {
@@ -20,6 +21,7 @@ const environment = async () => {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     )
+  }
   const setup = await request('/auth/setup', 'POST', {
     name: 'Gestionnaire',
     residenceName: 'Résidence test',
@@ -65,7 +67,7 @@ test('lots : numéro en double et occupant dans la liste', async () => {
     })
     const page = await e.json<{ items: { resident: string; stay_start: string; notice: number }[] }>('/lots?q=martin')
     assert.deepEqual(
-      page.items.map((item) => [item.resident, item.stay_start, item.notice]),
+      page.items.map(item => [item.resident, item.stay_start, item.notice]),
       [['Léa Martin', start, 0]],
     )
   } finally {
@@ -164,7 +166,7 @@ test('équipe : une nouvelle invitation révoque la précédente', async () => {
       e.sqlite
         .prepare('SELECT role FROM invitations WHERE used_at IS NULL')
         .all()
-        .map((row) => ({ ...row })),
+        .map(row => ({ ...row })),
       [{ role: 'cleaner' }],
     )
   } finally {

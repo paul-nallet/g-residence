@@ -1,4 +1,12 @@
 import { Context, Effect, Layer } from 'effect'
+
+import { sql, Sql } from './Database.ts'
+import { currentDay } from '../domain/clock.ts'
+import { InvalidInput } from '../domain/errors.ts'
+import { reportActivities } from './ReportActivities.ts'
+import { CurrentUser, manager } from '../domain/CurrentUser.ts'
+import type { Inspection, Notice, Stay } from '../domain/stays.ts'
+import { addDays, monday, parisDate, parisTime } from '../domain/rules.ts'
 import {
   type Event,
   MAX_CALENDAR_DAYS,
@@ -9,13 +17,6 @@ import {
   sortEvents,
   stayEvents,
 } from '../domain/agenda.ts'
-import { CurrentUser, manager } from '../domain/CurrentUser.ts'
-import { InvalidInput } from '../domain/errors.ts'
-import type { Inspection, Notice, Stay } from '../domain/stays.ts'
-import { currentDay } from '../domain/clock.ts'
-import { addDays, monday, parisDate, parisTime } from '../domain/rules.ts'
-import { sql, Sql } from './Database.ts'
-import { reportActivities } from './ReportActivities.ts'
 
 type Resident = { number: string; first_name: string; last_name: string }
 type Intervention = {
@@ -31,18 +32,20 @@ type Intervention = {
 }
 
 type InspectionRow = Inspection & Resident & { lot_id: string }
-const inspectionEvent = (inspection: InspectionRow, hidden: boolean): Event => ({
-  id: inspection.id,
-  lotId: inspection.lot_id,
-  lotNumber: inspection.number,
-  kind: inspection.kind === 'entry' ? 'inspection_entry' : 'inspection_exit',
-  date: parisDate(inspection.starts_at),
-  time: parisTime(inspection.starts_at),
-  duration: inspection.duration,
-  status: inspection.status,
-  resident: residentName(hidden, inspection),
-  comment: hidden ? '' : inspection.comment,
-})
+const inspectionEvent = (inspection: InspectionRow, hidden: boolean): Event => {
+  return {
+    id: inspection.id,
+    lotId: inspection.lot_id,
+    lotNumber: inspection.number,
+    kind: inspection.kind === 'entry' ? 'inspection_entry' : 'inspection_exit',
+    date: parisDate(inspection.starts_at),
+    time: parisTime(inspection.starts_at),
+    duration: inspection.duration,
+    status: inspection.status,
+    resident: residentName(hidden, inspection),
+    comment: hidden ? '' : inspection.comment,
+  }
+}
 
 const make = Effect.gen(function* () {
   const db = yield* Sql
@@ -123,10 +126,8 @@ const make = Effect.gen(function* () {
         : Effect.succeed([]),
     ])
     const events: Event[] = [
-      ...stays.flatMap((stay) => stayEvents(stay, from, to, hidden)),
-      ...inspections
-        .map((inspection) => inspectionEvent(inspection, hidden))
-        .filter((e) => e.date >= from && e.date <= to),
+      ...stays.flatMap(stay => stayEvents(stay, from, to, hidden)),
+      ...inspections.map(inspection => inspectionEvent(inspection, hidden)).filter(e => e.date >= from && e.date <= to),
     ]
     for (const intervention of interventions) {
       const date = parisDate(intervention.starts_at)
@@ -208,9 +209,9 @@ const make = Effect.gen(function* () {
       ),
     ])
     const events = [
-      ...stays.flatMap((stay) => stayEvents(stay, '0000-01-01', addDays(day, -1), hidden)),
-      ...inspections.map((inspection) => inspectionEvent(inspection, hidden)),
-    ].filter((event) => event.status === 'planned' && event.date < day)
+      ...stays.flatMap(stay => stayEvents(stay, '0000-01-01', addDays(day, -1), hidden)),
+      ...inspections.map(inspection => inspectionEvent(inspection, hidden)),
+    ].filter(event => event.status === 'planned' && event.date < day)
     return sortEvents(events).slice(0, OVERDUE_LIMIT)
   })
 
@@ -219,9 +220,11 @@ const make = Effect.gen(function* () {
     const from = monday(date),
       to = addDays(from, 6)
     const subject = `'Lot ' || l.number || COALESCE(' · ' || b.name,'')`
-    const actor = (id: string, preferred: string) => `(SELECT u.name FROM history h JOIN users u ON u.id=h.actor_id
+    const actor = (id: string, preferred: string) => {
+      return `(SELECT u.name FROM history h JOIN users u ON u.id=h.actor_id
       WHERE h.residence_id=l.residence_id AND h.lot_id=l.id AND json_extract(h.after_json,'$.id')=${id}
       ORDER BY h.action='${preferred}' DESC,h.created_at DESC LIMIT 1)`
+    }
     const lots = 'JOIN lots l ON l.id=s.lot_id LEFT JOIN buildings b ON b.id=l.building_id'
     type Movement = { subject: string; actor: string | null }
     const [stays, notices, inspections] = yield* Effect.all([
@@ -258,46 +261,52 @@ const make = Effect.gen(function* () {
     ])
     const within = (day: string | null): day is string => !!day && day >= from && day <= to
     const rows: Report['rows'][number][] = [
-      ...stays.flatMap((stay) =>
-        [
+      ...stays.flatMap(stay => {
+        return [
           ...(within(stay.actual_start)
             ? [{ date: stay.actual_start, kind: 'Entrée réelle', actor: stay.actor ?? '' }]
             : []),
           ...(within(stay.actual_end)
             ? [{ date: stay.actual_end, kind: 'Sortie réelle', actor: stay.exit_actor ?? '' }]
             : []),
-        ].map((row) => ({
-          ...row,
+        ].map(row => {
+          return {
+            ...row,
+            module: 'Mouvements',
+            lot: stay.number,
+            subject: stay.subject,
+            comment: '',
+            lastName: stay.last_name,
+            firstName: stay.first_name,
+          }
+        })
+      }),
+      ...notices.map(notice => {
+        return {
           module: 'Mouvements',
-          lot: stay.number,
-          subject: stay.subject,
-          comment: '',
-          lastName: stay.last_name,
-          firstName: stay.first_name,
-        })),
-      ),
-      ...notices.map((notice) => ({
-        module: 'Mouvements',
-        subject: notice.subject,
-        actor: notice.actor ?? '',
-        date: notice.received_on,
-        lot: notice.number,
-        kind: 'Préavis reçu',
-        lastName: notice.last_name,
-        firstName: notice.first_name,
-        comment: `Départ prévu : ${notice.departure_on}${notice.comment ? ' — ' + notice.comment : ''}`,
-      })),
-      ...inspections.map((inspection) => ({
-        module: 'Mouvements',
-        subject: inspection.subject,
-        actor: inspection.actor ?? '',
-        date: inspection.completed_on!,
-        lot: inspection.number,
-        kind: inspection.kind === 'entry' ? 'État des lieux d’entrée réalisé' : 'État des lieux de sortie réalisé',
-        lastName: inspection.last_name,
-        firstName: inspection.first_name,
-        comment: inspection.comment,
-      })),
+          subject: notice.subject,
+          actor: notice.actor ?? '',
+          date: notice.received_on,
+          lot: notice.number,
+          kind: 'Préavis reçu',
+          lastName: notice.last_name,
+          firstName: notice.first_name,
+          comment: `Départ prévu : ${notice.departure_on}${notice.comment ? ' — ' + notice.comment : ''}`,
+        }
+      }),
+      ...inspections.map(inspection => {
+        return {
+          module: 'Mouvements',
+          subject: inspection.subject,
+          actor: inspection.actor ?? '',
+          date: inspection.completed_on!,
+          lot: inspection.number,
+          kind: inspection.kind === 'entry' ? 'État des lieux d’entrée réalisé' : 'État des lieux de sortie réalisé',
+          lastName: inspection.last_name,
+          firstName: inspection.first_name,
+          comment: inspection.comment,
+        }
+      }),
     ]
     rows.push(...(yield* reportActivities(db, me, from, to)))
     return reportOf(from, to, rows, page)

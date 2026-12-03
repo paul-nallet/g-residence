@@ -1,4 +1,5 @@
 import { Schema } from 'effect'
+
 import { toTSV } from './rules.ts'
 
 export const Event = Schema.Struct({
@@ -61,8 +62,9 @@ type StayEvents = Resident & {
   actual_end: string | null
 }
 
-export const residentName = (hidden: boolean, resident: Resident) =>
-  hidden ? '' : `${resident.first_name} ${resident.last_name}`
+export const residentName = (hidden: boolean, resident: Resident) => {
+  return hidden ? '' : `${resident.first_name} ${resident.last_name}`
+}
 
 export const stayEvents = (stay: StayEvents, from: string, to: string, hidden: boolean): Event[] => {
   const base = { lotId: stay.lot_id, lotNumber: stay.number, time: '', duration: 0, comment: '' }
@@ -95,16 +97,21 @@ export const stayEvents = (stay: StayEvents, from: string, to: string, hidden: b
   ]
 }
 
-export const sortEvents = (events: Event[]) =>
-  events.sort((a, b) => (a.date + a.time + a.lotNumber + a.id).localeCompare(b.date + b.time + b.lotNumber + b.id))
+export const sortEvents = (events: Event[]) => {
+  return events.sort((a, b) => {
+    return (a.date + a.time + a.lotNumber + a.id).localeCompare(b.date + b.time + b.lotNumber + b.id)
+  })
+}
 
 export const REPORT_PAGE_SIZE = 20
 const civil = (date: string) => date.split('-').toReversed().join('/')
 
 export const reportOf = (from: string, to: string, rows: ReportRow[], page?: number): Report => {
-  rows.sort((a, b) =>
-    (a.date + a.module + a.lot + a.kind + a.subject).localeCompare(b.date + b.module + b.lot + b.kind + b.subject),
-  )
+  rows.sort((a, b) => {
+    return (a.date + a.module + a.lot + a.kind + a.subject).localeCompare(
+      b.date + b.module + b.lot + b.kind + b.subject,
+    )
+  })
   return {
     from,
     to,
@@ -113,17 +120,19 @@ export const reportOf = (from: string, to: string, rows: ReportRow[], page?: num
     tsv: toTSV([
       [`Bilan du ${civil(from)} au ${civil(to)}`],
       ['Date', 'Module', 'Lot', 'Objet / lieu', 'Type d’événement', 'Intervenant', 'Nom', 'Prénom', 'Commentaire'],
-      ...rows.map((row) => [
-        civil(row.date),
-        row.module,
-        row.lot,
-        row.subject,
-        row.kind,
-        row.actor,
-        row.lastName,
-        row.firstName,
-        row.comment,
-      ]),
+      ...rows.map(row => {
+        return [
+          civil(row.date),
+          row.module,
+          row.lot,
+          row.subject,
+          row.kind,
+          row.actor,
+          row.lastName,
+          row.firstName,
+          row.comment,
+        ]
+      }),
     ]),
   }
 }

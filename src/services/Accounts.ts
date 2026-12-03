@@ -1,4 +1,8 @@
 import { Context, Effect, Layer } from 'effect'
+
+import { later, now } from '../domain/clock.ts'
+import { admin } from '../domain/CurrentUser.ts'
+import { onViolation, sql, Sql } from './Database.ts'
 import {
   EmailTaken,
   InvalidCredentials,
@@ -16,18 +20,16 @@ import {
   SetupLocked,
   TooManyAttempts,
 } from '../domain/accounts.ts'
-import { later, now } from '../domain/clock.ts'
-import { admin } from '../domain/CurrentUser.ts'
-import { onViolation, sql, Sql } from './Database.ts'
 
 const DAY = 86400000
 const encoder = new TextEncoder()
-const hex = (bytes: ArrayBuffer) =>
-  Array.from(new Uint8Array(bytes), (value) => value.toString(16).padStart(2, '0')).join('')
+const hex = (bytes: ArrayBuffer) => {
+  return Array.from(new Uint8Array(bytes), value => value.toString(16).padStart(2, '0')).join('')
+}
 export const tokenDigest = async (token: string) => hex(await crypto.subtle.digest('SHA-256', encoder.encode(token)))
 const hashToken = (token: string) => Effect.promise(() => tokenDigest(token))
-const passwordHash = (password: string, salt: string) =>
-  Effect.promise(async () => {
+const passwordHash = (password: string, salt: string) => {
+  return Effect.promise(async () => {
     const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits'])
     return hex(
       await crypto.subtle.deriveBits(
@@ -37,6 +39,7 @@ const passwordHash = (password: string, salt: string) =>
       ),
     )
   })
+}
 const equalHash = (a: string, b: string) => {
   let diff = a.length ^ b.length
   for (let index = 0; index < Math.max(a.length, b.length); index++)
@@ -64,17 +67,18 @@ const sessionStatement = Effect.fn('Accounts.sessionStatement')(function* (userI
   )
 })
 
-const make = (adminEmail: string) =>
-  Effect.gen(function* () {
+const make = (adminEmail: string) => {
+  return Effect.gen(function* () {
     const db = yield* Sql
 
-    const getMe = (id: string) =>
-      db.first<Me>(
+    const getMe = (id: string) => {
+      return db.first<Me>(
         sql(
           'SELECT u.id,u.name,u.email,u.role,u.residence_id AS residenceId,r.name AS residenceName FROM users u JOIN residences r ON r.id=u.residence_id WHERE u.id=? AND u.disabled=0',
           id,
         ),
       )
+    }
     const signedIn = Effect.fn('Accounts.signedIn')(function* (userId: string, token: string) {
       return { token, me: (yield* getMe(userId))! }
     })
@@ -137,18 +141,18 @@ const make = (adminEmail: string) =>
         until = yield* later(LOGIN_WINDOW)
       const keys = [yield* hashToken('email:' + email), yield* hashToken('ip:' + ip)] as const
       yield* db.batch(
-        keys.map((key) =>
-          sql(
+        keys.map(key => {
+          return sql(
             'INSERT INTO login_attempts(key,attempts,until_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN until_at<=? THEN 1 ELSE attempts+1 END,until_at=CASE WHEN until_at<=? THEN excluded.until_at ELSE until_at END',
             key,
             until,
             current,
             current,
-          ),
-        ),
+          )
+        }),
       )
       const [byEmail, byIp] = yield* Effect.all(
-        keys.map((key) => db.first<{ attempts: number }>(sql('SELECT attempts FROM login_attempts WHERE key=?', key))),
+        keys.map(key => db.first<{ attempts: number }>(sql('SELECT attempts FROM login_attempts WHERE key=?', key))),
       )
       if ((byEmail?.attempts ?? 0) > MAX_EMAIL_ATTEMPTS || (byIp?.attempts ?? 0) > MAX_IP_ATTEMPTS)
         return yield* new TooManyAttempts()
@@ -270,6 +274,7 @@ const make = (adminEmail: string) =>
 
     return { session, status, setup, login, logout, team, invite, preview, accept, revoke, member }
   })
+}
 
 export class Accounts extends Context.Service<Accounts, Effect.Success<ReturnType<typeof make>>>()(
   'gresidence/Accounts',

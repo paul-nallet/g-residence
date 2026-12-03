@@ -1,16 +1,24 @@
 import { useCallback, useState } from 'react'
+import { Link } from '@astryxdesign/core/Link'
+import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
-import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
-import { Link } from '@astryxdesign/core/Link'
-import { List, ListItem } from '@astryxdesign/core/List'
 import { Selector } from '@astryxdesign/core/Selector'
-import { HStack, VStack } from '@astryxdesign/core/Stack'
-import { Table, proportional, useTablePagination } from '@astryxdesign/core/Table'
-import { Text } from '@astryxdesign/core/Text'
-import { TextInput } from '@astryxdesign/core/TextInput'
 import { TextArea } from '@astryxdesign/core/TextArea'
-import { Token } from '@astryxdesign/core/Token'
+import { List, ListItem } from '@astryxdesign/core/List'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { HStack, VStack } from '@astryxdesign/core/Stack'
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
+import { Table, proportional, useTablePagination } from '@astryxdesign/core/Table'
+
+import { call } from '../lib/api.ts'
+import { useDetailCrumb } from '../app/crumb.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
+import { useHashParam } from '../lib/hashParams.ts'
+import { useMutation, useQuery } from '../lib/data.ts'
+import { today, toTSV } from '../../src/domain/rules.ts'
+import { DateField, dateLabel, Editor, Feedback, Loading, StateToken } from './shared.tsx'
 import {
   frequencyLabels,
   pointStateLabels,
@@ -20,15 +28,8 @@ import {
   type VisitPoint,
   type VisitPointState,
 } from '../../src/domain/visits.ts'
-import { today, toTSV } from '../../src/domain/rules.ts'
-import { useDetailCrumb } from '../app/crumb.ts'
-import { PageLayout } from '../app/PageLayout.tsx'
-import { call } from '../lib/api.ts'
-import { useMutation, useQuery } from '../lib/data.ts'
-import { useHashParam } from '../lib/hashParams.ts'
-import { DateField, dateLabel, Editor, Feedback, Loading, StateToken } from './shared.tsx'
 
-const loadBuildings = () => call((c) => c.buildings.list())
+const loadBuildings = () => call(c => c.buildings.list())
 const visitHref = (id: string) => '#visits/' + id
 const go = (id: string) => {
   window.location.hash = visitHref(id)
@@ -74,10 +75,10 @@ function BuildingFilter({ value, onChange }: { value: string; onChange: (value: 
     <Selector
       label="Bâtiment"
       value={value}
-      onChange={(v) => onChange(v ?? '')}
+      onChange={v => onChange(v ?? '')}
       options={[
         { value: '', label: 'Tous les bâtiments' },
-        ...(buildings.data ?? []).map((b) => ({ value: b.id, label: b.name })),
+        ...(buildings.data ?? []).map(b => ({ value: b.id, label: b.name })),
       ]}
     />
   )
@@ -92,13 +93,11 @@ export function TechnicalVisits() {
     [create, setCreate] = useState(false),
     [plan, setPlan] = useState<VisitTemplateSummary | null>(null),
     [schedule, setSchedule] = useState<VisitTemplateSummary | null>(null)
-  const load = useCallback(
-    () =>
-      call((c) =>
-        c.visits.list({ query: { building, status: status as 'all' | 'planned' | 'done' | 'cancelled', q, page } }),
-      ),
-    [building, status, q, page],
-  )
+  const load = useCallback(() => {
+    return call(c => {
+      return c.visits.list({ query: { building, status: status as 'all' | 'planned' | 'done' | 'cancelled', q, page } })
+    })
+  }, [building, status, q, page])
   const result = useQuery(`visits:${building}:${status}:${q}:${page}`, load)
   const pagination = useTablePagination<VisitSummary>({
     page,
@@ -138,7 +137,7 @@ export function TechnicalVisits() {
                   <HStack gap={3} wrap="wrap">
                     <BuildingFilter
                       value={building}
-                      onChange={(v) => {
+                      onChange={v => {
                         setBuilding(v)
                         setPage(1)
                       }}
@@ -146,7 +145,7 @@ export function TechnicalVisits() {
                     <Selector
                       label="Statut"
                       value={status}
-                      onChange={(v) => {
+                      onChange={v => {
                         setStatus(v ?? 'all')
                         setPage(1)
                       }}
@@ -155,7 +154,7 @@ export function TechnicalVisits() {
                     <TextInput
                       label="Rechercher"
                       value={q}
-                      onChange={(v) => {
+                      onChange={v => {
                         setQ(v)
                         setPage(1)
                       }}
@@ -179,37 +178,41 @@ export function TechnicalVisits() {
                           key: 'name',
                           header: 'Visite',
                           width: proportional(3),
-                          renderCell: (v) => <Link href={visitHref(v.id)}>{v.name}</Link>,
+                          renderCell: v => <Link href={visitHref(v.id)}>{v.name}</Link>,
                         },
                         { key: 'building', header: 'Bâtiment', width: proportional(2) },
                         {
                           key: 'scheduled_on',
                           header: 'Date',
                           width: proportional(2),
-                          renderCell: (v) => (
-                            <VStack gap={1}>
-                              <Text>{dateLabel(v.completed_on ?? v.scheduled_on)}</Text>
-                              {v.status === 'planned' && v.scheduled_on < today() && (
-                                <Token label="En retard" color="orange" size="sm" />
-                              )}
-                            </VStack>
-                          ),
+                          renderCell: v => {
+                            return (
+                              <VStack gap={1}>
+                                <Text>{dateLabel(v.completed_on ?? v.scheduled_on)}</Text>
+                                {v.status === 'planned' && v.scheduled_on < today() && (
+                                  <Token label="En retard" color="orange" size="sm" />
+                                )}
+                              </VStack>
+                            )
+                          },
                         },
                         {
                           key: 'status',
                           header: 'Statut',
                           width: proportional(2),
-                          renderCell: (v) => <StateToken state={v.status} />,
+                          renderCell: v => <StateToken state={v.status} />,
                         },
                         {
                           key: 'handled',
                           header: 'Points traités',
                           width: proportional(2),
-                          renderCell: (v) => (
-                            <Text>
-                              {v.handled}/{v.total} · {v.anomalies} anomalie(s)
-                            </Text>
-                          ),
+                          renderCell: v => {
+                            return (
+                              <Text>
+                                {v.handled}/{v.total} · {v.anomalies} anomalie(s)
+                              </Text>
+                            )
+                          },
                         },
                       ]}
                     />
@@ -246,7 +249,7 @@ function VisitDue({
   schedule: (v: VisitTemplateSummary) => void
 }) {
   const [page, setPage] = useState(1)
-  const load = useCallback(() => call((c) => c.visits.templates({ query: { building, page } })), [building, page])
+  const load = useCallback(() => call(c => c.visits.templates({ query: { building, page } })), [building, page])
   const result = useQuery(`visit-due:${building}:${page}`, load)
   const pagination = useTablePagination<VisitTemplateSummary>({
     page,
@@ -261,7 +264,7 @@ function VisitDue({
     <VStack gap={4}>
       <BuildingFilter
         value={building}
-        onChange={(v) => {
+        onChange={v => {
           setBuilding(v)
           setPage(1)
         }}
@@ -285,39 +288,44 @@ function VisitDue({
               key: 'frequency',
               header: 'Fréquence',
               width: proportional(2),
-              renderCell: (v) => (
-                <Button label={frequencyLabels[v.frequency]} size="sm" variant="ghost" onClick={() => schedule(v)} />
-              ),
+              renderCell: v => {
+                return (
+                  <Button label={frequencyLabels[v.frequency]} size="sm" variant="ghost" onClick={() => schedule(v)} />
+                )
+              },
             },
             {
               key: 'last_completed',
               header: 'Dernière visite',
               width: proportional(2),
-              renderCell: (v) => <Text>{v.last_completed ? dateLabel(v.last_completed) : 'Aucune'}</Text>,
+              renderCell: v => <Text>{v.last_completed ? dateLabel(v.last_completed) : 'Aucune'}</Text>,
             },
             {
               key: 'next_due',
               header: 'Prochaine échéance',
               width: proportional(2),
-              renderCell: (v) => (
-                <VStack gap={1}>
-                  <Text>{v.next_due ? dateLabel(v.next_due) : 'À la demande'}</Text>
-                  {v.next_due && v.next_due < today() && <Token label="Échéance dépassée" color="orange" size="sm" />}
-                  {v.planned_on && <Text type="supporting">Prévue le {dateLabel(v.planned_on)}</Text>}
-                </VStack>
-              ),
+              renderCell: v => {
+                return (
+                  <VStack gap={1}>
+                    <Text>{v.next_due ? dateLabel(v.next_due) : 'À la demande'}</Text>
+                    {v.next_due && v.next_due < today() && <Token label="Échéance dépassée" color="orange" size="sm" />}
+                    {v.planned_on && <Text type="supporting">Prévue le {dateLabel(v.planned_on)}</Text>}
+                  </VStack>
+                )
+              },
             },
             {
               key: 'id',
               header: 'Actions',
               width: proportional(2),
               align: 'end',
-              renderCell: (v) =>
-                v.planned_id ? (
+              renderCell: v => {
+                return v.planned_id ? (
                   <Button label="Ouvrir" size="sm" href={visitHref(v.planned_id)} />
                 ) : (
                   <Button label="Planifier la prochaine" size="sm" onClick={() => plan(v)} />
-                ),
+                )
+              },
             },
           ]}
         />
@@ -347,7 +355,7 @@ function NewVisitEditor({ buildingId, close }: { buildingId: string; close: () =
     mutation = useMutation()
   const buildings = useQuery('buildings', loadBuildings)
   const valid =
-    !!building && !!day && !!name.trim() && points.length > 0 && points.every((p) => p.zone.trim() && p.label.trim())
+    !!building && !!day && !!name.trim() && points.length > 0 && points.every(p => p.zone.trim() && p.label.trim())
   return (
     <Editor
       title={step === 0 ? 'Planifier une visite' : 'Points à contrôler'}
@@ -360,9 +368,11 @@ function NewVisitEditor({ buildingId, close }: { buildingId: string; close: () =
         if (step === 0) setStep(1)
         else
           void mutation.run(async () => {
-            const visit = await call((c) =>
-              c.visits.createDirect({ payload: { name, building_id: building, frequency, scheduled_on: day, points } }),
-            )
+            const visit = await call(c => {
+              return c.visits.createDirect({
+                payload: { name, building_id: building, frequency, scheduled_on: day, points },
+              })
+            })
             go(visit.id)
           })
       }}
@@ -372,8 +382,8 @@ function NewVisitEditor({ buildingId, close }: { buildingId: string; close: () =
           <Selector
             label="Bâtiment à visiter"
             value={building}
-            onChange={(v) => setBuilding(v ?? '')}
-            options={(buildings.data ?? []).map((b) => ({ value: b.id, label: b.name }))}
+            onChange={v => setBuilding(v ?? '')}
+            options={(buildings.data ?? []).map(b => ({ value: b.id, label: b.name }))}
           />
           {buildings.error && <Feedback error={buildings.error} />}
           {buildings.data?.length === 0 && <Text>Ajoutez d’abord un bâtiment depuis Lots et mouvements.</Text>}
@@ -382,7 +392,7 @@ function NewVisitEditor({ buildingId, close }: { buildingId: string; close: () =
           <Selector
             label="Fréquence"
             value={frequency}
-            onChange={(v) => setFrequency(v as VisitFrequency)}
+            onChange={v => setFrequency(v as VisitFrequency)}
             options={frequencies}
           />
           <Text type="supporting">
@@ -396,26 +406,28 @@ function NewVisitEditor({ buildingId, close }: { buildingId: string; close: () =
             Une liste de départ pour les observations visuelles. Adaptez-la au bâtiment ; elle sera reprise aux visites
             suivantes.
           </Text>
-          {points.map((p, i) => (
-            <VStack key={i} gap={2}>
-              <TextInput
-                label={'Zone du point ' + (i + 1)}
-                value={p.zone}
-                onChange={(zone) => setPoints(points.map((point, j) => (j === i ? { ...point, zone } : point)))}
-              />
-              <TextInput
-                label={'Point ' + (i + 1) + ' à contrôler'}
-                value={p.label}
-                onChange={(label) => setPoints(points.map((point, j) => (j === i ? { ...point, label } : point)))}
-              />
-              <Button
-                label={'Retirer le point ' + (i + 1)}
-                variant="ghost"
-                size="sm"
-                onClick={() => setPoints(points.filter((_, j) => j !== i))}
-              />
-            </VStack>
-          ))}
+          {points.map((p, i) => {
+            return (
+              <VStack key={i} gap={2}>
+                <TextInput
+                  label={'Zone du point ' + (i + 1)}
+                  value={p.zone}
+                  onChange={zone => setPoints(points.map((point, j) => (j === i ? { ...point, zone } : point)))}
+                />
+                <TextInput
+                  label={'Point ' + (i + 1) + ' à contrôler'}
+                  value={p.label}
+                  onChange={label => setPoints(points.map((point, j) => (j === i ? { ...point, label } : point)))}
+                />
+                <Button
+                  label={'Retirer le point ' + (i + 1)}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setPoints(points.filter((_, j) => j !== i))}
+                />
+              </VStack>
+            )
+          })}
           <Button
             label="Ajouter un point"
             onClick={() => setPoints([...points, { zone: points.at(-1)?.zone ?? '', label: '', location: null }])}
@@ -436,11 +448,11 @@ function ScheduleEditor({ schedule, close }: { schedule: VisitTemplateSummary; c
       close={close}
       busy={mutation.busy}
       error={mutation.error}
-      submit={() =>
-        void mutation.run(async () => {
-          const existing = await call((c) => c.visits.template({ params: { id: schedule.id } }))
-          await call((c) =>
-            c.visits.updateTemplate({
+      submit={() => {
+        return void mutation.run(async () => {
+          const existing = await call(c => c.visits.template({ params: { id: schedule.id } }))
+          await call(c => {
+            return c.visits.updateTemplate({
               params: { id: schedule.id },
               payload: {
                 name: existing.name,
@@ -450,10 +462,10 @@ function ScheduleEditor({ schedule, close }: { schedule: VisitTemplateSummary; c
                 archived: false,
                 points: existing.points,
               },
-            }),
-          )
+            })
+          })
         }, close)
-      }
+      }}
     >
       <Text>
         {schedule.name} · {schedule.building}
@@ -461,7 +473,7 @@ function ScheduleEditor({ schedule, close }: { schedule: VisitTemplateSummary; c
       <Selector
         label="Fréquence"
         value={frequency}
-        onChange={(v) => setFrequency(v as VisitFrequency)}
+        onChange={v => setFrequency(v as VisitFrequency)}
         options={frequencies}
       />
       <Text type="supporting">
@@ -489,17 +501,17 @@ function PlanEditor({
       busy={mutation.busy}
       error={mutation.error}
       disabled={!day}
-      submit={() =>
-        void mutation.run(async () => {
+      submit={() => {
+        return void mutation.run(async () => {
           if (visit) {
-            await call((c) => c.visits.plan({ params: { id: visit.id }, payload: { scheduled_on: day } }))
+            await call(c => c.visits.plan({ params: { id: visit.id }, payload: { scheduled_on: day } }))
             close()
           } else if (model) {
-            const result = await call((c) => c.visits.create({ payload: { template_id: model.id, scheduled_on: day } }))
+            const result = await call(c => c.visits.create({ payload: { template_id: model.id, scheduled_on: day } }))
             go(result.id)
           }
         })
-      }
+      }}
     >
       <Text>
         {visit?.name ?? model?.name} · {visit?.building ?? model?.building}
@@ -530,17 +542,17 @@ function PointEditor({
       busy={mutation.busy}
       error={mutation.error}
       disabled={(state === 'issue' || state === 'not_verified') && !note.trim()}
-      submit={() =>
-        void mutation.run(
-          () => call((c) => c.visits.point({ params: { id: visitId, pointId: point.id }, payload: { state, note } })),
+      submit={() => {
+        return void mutation.run(
+          () => call(c => c.visits.point({ params: { id: visitId, pointId: point.id }, payload: { state, note } })),
           saved,
         )
-      }
+      }}
     >
       <Selector
         label="Constat"
         value={state}
-        onChange={(v) => setState(v as VisitPointState)}
+        onChange={v => setState(v as VisitPointState)}
         options={Object.entries(pointStateLabels).map(([value, label]) => ({ value, label }))}
       />
       <TextArea
@@ -554,7 +566,7 @@ function PointEditor({
 }
 
 export function TechnicalVisit({ id }: { id: string }) {
-  const load = useCallback(() => call((c) => c.visits.detail({ params: { id } })), [id])
+  const load = useCallback(() => call(c => c.visits.detail({ params: { id } })), [id])
   const result = useQuery('visit:' + id, load),
     mutation = useMutation()
   const [point, setPoint] = useState<VisitPoint | null>(null),
@@ -567,8 +579,8 @@ export function TechnicalVisit({ id }: { id: string }) {
   if (!result.data) return <Loading error={result.error} retry={() => void result.refresh()} />
   const visit = result.data,
     editable = visit.status === 'planned'
-  const ready = visit.points.every((p) => p.state !== 'pending')
-  const zones = [...new Set(visit.points.map((p) => p.zone))]
+  const ready = visit.points.every(p => p.state !== 'pending')
+  const zones = [...new Set(visit.points.map(p => p.zone))]
   const openAction = (next: 'finish' | 'cancel') => {
     setDay(today())
     setReport('')
@@ -580,23 +592,25 @@ export function TechnicalVisit({ id }: { id: string }) {
     setPlan(false)
     void result.refresh()
   }
-  const copy = () =>
-    void mutation.run(async () => {
+  const copy = () => {
+    return void mutation.run(async () => {
       await navigator.clipboard.writeText(
         toTSV([
           ['Visite', 'Bâtiment', 'Date', 'Statut', 'Zone', 'Point', 'Constat', 'Observation', 'Auteur', 'Signalement'],
-          ...visit.points.map((p) => [
-            visit.name,
-            visit.building,
-            visit.completed_on ?? visit.scheduled_on,
-            visit.status === 'done' ? 'Réalisée' : 'Annulée',
-            p.zone,
-            p.label,
-            pointStateLabels[p.state],
-            p.note,
-            p.actor,
-            p.issue_id ? 'Créé' : '',
-          ]),
+          ...visit.points.map(p => {
+            return [
+              visit.name,
+              visit.building,
+              visit.completed_on ?? visit.scheduled_on,
+              visit.status === 'done' ? 'Réalisée' : 'Annulée',
+              p.zone,
+              p.label,
+              pointStateLabels[p.state],
+              p.note,
+              p.actor,
+              p.issue_id ? 'Créé' : '',
+            ]
+          }),
           [
             visit.name,
             visit.building,
@@ -613,6 +627,7 @@ export function TechnicalVisit({ id }: { id: string }) {
       )
       setCopyMessage('Compte rendu copié pour Excel.')
     })
+  }
   return (
     <PageLayout
       header={
@@ -658,47 +673,51 @@ export function TechnicalVisit({ id }: { id: string }) {
             {visit.report || 'Aucun commentaire général.'}
           </Text>
         )}
-        {zones.map((zone) => (
-          <List key={zone} hasDividers header={<Heading level={2}>{zone}</Heading>}>
-            {visit.points
-              .filter((p) => p.zone === zone)
-              .map((p) => (
-                <ListItem
-                  key={p.id}
-                  label={p.label}
-                  description={[p.note, p.actor && 'Constat par ' + p.actor].filter(Boolean).join(' · ')}
-                  endContent={
-                    <HStack gap={2} wrap="wrap">
-                      <Token
-                        label={pointStateLabels[p.state]}
-                        size="sm"
-                        color={p.state === 'issue' ? 'orange' : p.state === 'ok' ? 'green' : 'gray'}
-                      />
-                      {editable ? (
-                        <Button label="Saisir le constat" size="sm" onClick={() => setPoint(p)} />
-                      ) : p.issue_id ? (
-                        <Link href={'#technical/signalements?statut=all&q=' + encodeURIComponent(p.label)}>
-                          Voir le signalement
-                        </Link>
-                      ) : p.state === 'issue' && visit.status === 'done' ? (
-                        <Button
-                          label="Créer un signalement"
-                          size="sm"
-                          isDisabled={mutation.busy}
-                          onClick={() =>
-                            void mutation.run(
-                              () => call((c) => c.visits.issue({ params: { id, pointId: p.id } })),
-                              refresh,
-                            )
-                          }
-                        />
-                      ) : null}
-                    </HStack>
-                  }
-                />
-              ))}
-          </List>
-        ))}
+        {zones.map(zone => {
+          return (
+            <List key={zone} hasDividers header={<Heading level={2}>{zone}</Heading>}>
+              {visit.points
+                .filter(p => p.zone === zone)
+                .map(p => {
+                  return (
+                    <ListItem
+                      key={p.id}
+                      label={p.label}
+                      description={[p.note, p.actor && 'Constat par ' + p.actor].filter(Boolean).join(' · ')}
+                      endContent={
+                        <HStack gap={2} wrap="wrap">
+                          <Token
+                            label={pointStateLabels[p.state]}
+                            size="sm"
+                            color={p.state === 'issue' ? 'orange' : p.state === 'ok' ? 'green' : 'gray'}
+                          />
+                          {editable ? (
+                            <Button label="Saisir le constat" size="sm" onClick={() => setPoint(p)} />
+                          ) : p.issue_id ? (
+                            <Link href={'#technical/signalements?statut=all&q=' + encodeURIComponent(p.label)}>
+                              Voir le signalement
+                            </Link>
+                          ) : p.state === 'issue' && visit.status === 'done' ? (
+                            <Button
+                              label="Créer un signalement"
+                              size="sm"
+                              isDisabled={mutation.busy}
+                              onClick={() => {
+                                return void mutation.run(
+                                  () => call(c => c.visits.issue({ params: { id, pointId: p.id } })),
+                                  refresh,
+                                )
+                              }}
+                            />
+                          ) : null}
+                        </HStack>
+                      }
+                    />
+                  )
+                })}
+            </List>
+          )
+        })}
       </VStack>
       {point && <PointEditor point={point} visitId={id} close={() => setPoint(null)} saved={refresh} />}
       {plan && <PlanEditor visit={visit} close={refresh} />}
@@ -709,18 +728,16 @@ export function TechnicalVisit({ id }: { id: string }) {
           close={() => setAction(null)}
           busy={mutation.busy}
           error={mutation.error}
-          submit={() =>
-            void mutation.run(
-              () =>
-                call((c) =>
-                  c.visits.act({
-                    params: { id },
-                    payload: { action, completed_on: action === 'finish' ? day : null, report },
-                  }),
-                ),
-              refresh,
-            )
-          }
+          submit={() => {
+            return void mutation.run(() => {
+              return call(c => {
+                return c.visits.act({
+                  params: { id },
+                  payload: { action, completed_on: action === 'finish' ? day : null, report },
+                })
+              })
+            }, refresh)
+          }}
         >
           {action === 'finish' && <DateField label="Date réelle de visite" value={day} onChange={setDay} past />}
           <Text>
@@ -741,7 +758,7 @@ export function VisitTemplates() {
     [page, setPage] = useState(1),
     [plan, setPlan] = useState<VisitTemplateSummary | null>(null)
   const load = useCallback(
-    () => call((c) => c.visits.templates({ query: { building, archived: archive === 'yes' ? 'yes' : 'no', page } })),
+    () => call(c => c.visits.templates({ query: { building, archived: archive === 'yes' ? 'yes' : 'no', page } })),
     [building, archive, page],
   )
   const result = useQuery(`visit-models:${building}:${archive}:${page}`, load)
@@ -769,7 +786,7 @@ export function VisitTemplates() {
         <HStack gap={3} wrap="wrap">
           <BuildingFilter
             value={building}
-            onChange={(v) => {
+            onChange={v => {
               setBuilding(v)
               setPage(1)
             }}
@@ -777,7 +794,7 @@ export function VisitTemplates() {
           <Selector
             label="Afficher"
             value={archive}
-            onChange={(v) => {
+            onChange={v => {
               setArchive(v ?? 'no')
               setPage(1)
             }}
@@ -804,14 +821,14 @@ export function VisitTemplates() {
                 key: 'name',
                 header: 'Modèle',
                 width: proportional(3),
-                renderCell: (v) => <Link href={'#visits/templates/' + v.id}>{v.name}</Link>,
+                renderCell: v => <Link href={'#visits/templates/' + v.id}>{v.name}</Link>,
               },
               { key: 'building', header: 'Bâtiment', width: proportional(2) },
               {
                 key: 'frequency',
                 header: 'Fréquence',
                 width: proportional(2),
-                renderCell: (v) => <Text>{frequencyLabels[v.frequency]}</Text>,
+                renderCell: v => <Text>{frequencyLabels[v.frequency]}</Text>,
               },
               { key: 'point_count', header: 'Points', width: proportional(1) },
               {
@@ -819,12 +836,13 @@ export function VisitTemplates() {
                 header: 'Actions',
                 width: proportional(2),
                 align: 'end',
-                renderCell: (v) =>
-                  v.planned_id ? (
+                renderCell: v => {
+                  return v.planned_id ? (
                     <Button size="sm" label="Ouvrir la visite" href={visitHref(v.planned_id)} />
                   ) : (
                     <Button size="sm" label="Planifier une visite" isDisabled={v.archived} onClick={() => setPlan(v)} />
-                  ),
+                  )
+                },
               },
             ]}
           />

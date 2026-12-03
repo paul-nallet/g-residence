@@ -11602,7 +11602,7 @@ type AIGatewayHeaders = {
   'cf-aig-retry-delay': number | string
   'cf-aig-backoff': string
   'cf-aig-collect-log': boolean | string
-  Authorization: string
+  'Authorization': string
   'Content-Type': string
   [key: string]: string | number | boolean | object
 }
@@ -12677,12 +12677,12 @@ type BrowserRunDevToolsTarget = {
 }
 /** Browser and protocol version metadata. */
 type BrowserRunDevToolsVersion = {
-  Browser: string
+  'Browser': string
   'Protocol-Version': string
   'User-Agent': string
   'V8-Version': string
   'WebKit-Version': string
-  webSocketDebuggerUrl: string
+  'webSocketDebuggerUrl': string
 }
 /** A DevTools protocol domain. Protocol definitions may gain additional fields over time. */
 interface BrowserRunDevToolsProtocolDomain extends Record<string, unknown> {
@@ -13077,7 +13077,7 @@ interface RequestInitCfPropertiesVaryAcceptLanguageHeader extends RequestInitCfP
  * well-known `accept` and `accept-language` specializations.
  */
 interface RequestInitCfPropertiesVaryHeaders {
-  accept?: RequestInitCfPropertiesVaryAcceptHeader
+  'accept'?: RequestInitCfPropertiesVaryAcceptHeader
   'accept-language'?: RequestInitCfPropertiesVaryAcceptLanguageHeader
   [header: string]:
     | RequestInitCfPropertiesVaryHeader
@@ -13340,7 +13340,7 @@ interface RequestInitCfPropertiesImage extends BasicImageTransformations {
    * make images look worse, but load faster. The default is 85. It applies only
    * to JPEG and WebP images. It doesn’t have any effect on PNG.
    */
-  quality?: number | 'low' | 'medium-low' | 'medium-high' | 'high'
+  'quality'?: number | 'low' | 'medium-low' | 'medium-high' | 'high'
   /**
    * Output format to generate. It can be:
    *  - avif: generate images in AVIF format.
@@ -13352,7 +13352,7 @@ interface RequestInitCfPropertiesImage extends BasicImageTransformations {
    * - jpeg: generate images in JPEG format.
    * - png: generate images in PNG format.
    */
-  format?: 'avif' | 'webp' | 'json' | 'jpeg' | 'png' | 'baseline-jpeg' | 'png-force' | 'svg'
+  'format'?: 'avif' | 'webp' | 'json' | 'jpeg' | 'png' | 'baseline-jpeg' | 'png-force' | 'svg'
   /**
    * Whether to preserve animation frames from input files. Default is true.
    * Setting it to false reduces animations to still images. This setting is
@@ -13361,7 +13361,7 @@ interface RequestInitCfPropertiesImage extends BasicImageTransformations {
    * It is also useful to set anim:false when using format:"json" to get the
    * response quicker without the number of frames.
    */
-  anim?: boolean
+  'anim'?: boolean
   /**
    * What EXIF data should be preserved in the output image. Note that EXIF
    * rotation and embedded color profiles are always applied ("baked in" into
@@ -13375,12 +13375,12 @@ interface RequestInitCfPropertiesImage extends BasicImageTransformations {
    *  - none: Discard all invisible EXIF metadata. Currently WebP and PNG
    *    output formats always discard metadata.
    */
-  metadata?: 'keep' | 'copyright' | 'none'
+  'metadata'?: 'keep' | 'copyright' | 'none'
   /**
    * Overlays are drawn in the order they appear in the array (last array
    * entry is the topmost layer).
    */
-  draw?: RequestInitCfPropertiesImageDraw[]
+  'draw'?: RequestInitCfPropertiesImageDraw[]
   /**
    * Fetching image from authenticated origin. Setting this property will
    * pass authentication headers (Authorization, Cookie, etc.) through to
@@ -13395,7 +13395,7 @@ interface RequestInitCfPropertiesImage extends BasicImageTransformations {
    * unusual circumstances like resizing uncacheable dynamically-generated
    * images.
    */
-  compression?: 'fast'
+  'compression'?: 'fast'
 }
 interface RequestInitCfPropertiesImageMinify {
   javascript?: boolean

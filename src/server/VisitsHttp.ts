@@ -1,9 +1,10 @@
 import { Effect } from 'effect'
 import { HttpApiBuilder } from 'effect/http-api'
+
 import { Api } from '../api/Api.ts'
-import type { VisitAlreadyPlanned, VisitNotFound, VisitConflict, VisitTemplateNameTaken } from '../domain/visits.ts'
 import { Visits } from '../services/Visits.ts'
 import { conflict, httpErrors, notFound } from './errors.ts'
+import type { VisitAlreadyPlanned, VisitNotFound, VisitConflict, VisitTemplateNameTaken } from '../domain/visits.ts'
 const toHttp = httpErrors<VisitNotFound | VisitConflict | VisitAlreadyPlanned | VisitTemplateNameTaken>({
   VisitNotFound: notFound('Visite, modèle ou point introuvable.'),
   VisitAlreadyPlanned: conflict(

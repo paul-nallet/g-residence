@@ -1,29 +1,36 @@
-import { Visits } from '../services/Visits.ts'
-import { VisitsLive } from './VisitsHttp.ts'
 import { Effect, Layer } from 'effect'
-import { HttpRouter, HttpServer, HttpServerResponse } from 'effect/http'
 import { HttpApiBuilder } from 'effect/http-api'
+import { HttpRouter, HttpServer, HttpServerResponse } from 'effect/http'
+
 import { Api } from '../api/Api.ts'
-import { Accounts } from '../services/Accounts.ts'
-import { AiPort, AiProvider, unavailableAi, type AiProviderPort } from '../services/AiProvider.ts'
-import { anthropicProvider } from '../services/anthropicProvider.ts'
-import { Agenda } from '../services/Agenda.ts'
-import { Cleaning } from '../services/Cleaning.ts'
-import { Feedback } from '../services/Feedback.ts'
-import { Database, d1Database, Sql, type DatabasePort } from '../services/Database.ts'
+import { SyncLive } from './SyncHttp.ts'
 import { Lots } from '../services/Lots.ts'
-import { Meters } from '../services/Meters.ts'
-import { Revenue } from '../services/Revenue.ts'
+import { Sync } from '../services/Sync.ts'
+import { StockLive } from './StockHttp.ts'
+import { VisitsLive } from './VisitsHttp.ts'
 import { Stays } from '../services/Stays.ts'
 import { Stock } from '../services/Stock.ts'
+import { MetersLive } from './MetersHttp.ts'
+import { StudioLive } from './StudioHttp.ts'
+import { Visits } from '../services/Visits.ts'
+import { Agenda } from '../services/Agenda.ts'
+import { Meters } from '../services/Meters.ts'
 import { Studio } from '../services/Studio.ts'
-import { Sync } from '../services/Sync.ts'
-import { Technical } from '../services/Technical.ts'
-import { AuthLive, AuthorizationLive, ManagementLive, SameOriginLive, TeamLive } from './AccountsHttp.ts'
+import { RevenueLive } from './RevenueHttp.ts'
+import { Revenue } from '../services/Revenue.ts'
 import { CleaningLive } from './CleaningHttp.ts'
 import { FeedbackLive } from './FeedbackHttp.ts'
+import { Accounts } from '../services/Accounts.ts'
+import { Cleaning } from '../services/Cleaning.ts'
+import { Feedback } from '../services/Feedback.ts'
+import { TechnicalLive } from './TechnicalHttp.ts'
+import { Technical } from '../services/Technical.ts'
 import { schemaErrorsAsBadRequest } from './errors.ts'
-import { MetersLive } from './MetersHttp.ts'
+import { memoryReadCache, withReadCache } from './ReadCache.ts'
+import { anthropicProvider } from '../services/anthropicProvider.ts'
+import { Database, d1Database, Sql, type DatabasePort } from '../services/Database.ts'
+import { AiPort, AiProvider, unavailableAi, type AiProviderPort } from '../services/AiProvider.ts'
+import { AuthLive, AuthorizationLive, ManagementLive, SameOriginLive, TeamLive } from './AccountsHttp.ts'
 import {
   BuildingsLive,
   CalendarLive,
@@ -33,20 +40,14 @@ import {
   ReportsLive,
   StaysLive,
 } from './ResidenceHttp.ts'
-import { memoryReadCache, withReadCache } from './ReadCache.ts'
-import { RevenueLive } from './RevenueHttp.ts'
-import { StockLive } from './StockHttp.ts'
-import { StudioLive } from './StudioHttp.ts'
-import { SyncLive } from './SyncHttp.ts'
-import { TechnicalLive } from './TechnicalHttp.ts'
 
 export { SESSION_COOKIE } from './AccountsHttp.ts'
 
-const SystemLive = HttpApiBuilder.group(Api, 'system', (handlers) =>
-  handlers.handle('health', () =>
-    Effect.succeed({ application: 'gresidence' as const, status: 'ready' as const, stage: 'v1' as const }),
-  ),
-)
+const SystemLive = HttpApiBuilder.group(Api, 'system', handlers => {
+  return handlers.handle('health', () => {
+    return Effect.succeed({ application: 'gresidence' as const, status: 'ready' as const, stage: 'v1' as const })
+  })
+})
 
 export const createApiHandler = (db: DatabasePort, adminEmail = '', ai: AiProviderPort = unavailableAi) => {
   const sql = Sql.layer.pipe(Layer.provide(Layer.succeed(Database, db)))
@@ -98,17 +99,18 @@ export const createApiHandler = (db: DatabasePort, adminEmail = '', ai: AiProvid
     HttpServerResponse.jsonUnsafe({ error: 'Route inconnue.' }, { status: 404 }),
   )
   const noStore = HttpRouter.middleware(
-    (effect) => Effect.map(schemaErrorsAsBadRequest(effect), HttpServerResponse.setHeader('Cache-Control', 'no-store')),
+    effect => Effect.map(schemaErrorsAsBadRequest(effect), HttpServerResponse.setHeader('Cache-Control', 'no-store')),
     { global: true },
   )
   return HttpRouter.toWebHandler(Layer.mergeAll(api, unknown, noStore).pipe(Layer.provide(HttpServer.layerServices)), {
     disableLogger: true,
   })
 }
-const aiFromEnv = (env: { AI_PROVIDER: string; AI_MODEL: string; AI_API_KEY?: string }): AiProviderPort =>
-  env.AI_PROVIDER === 'anthropic' && env.AI_API_KEY
+const aiFromEnv = (env: { AI_PROVIDER: string; AI_MODEL: string; AI_API_KEY?: string }): AiProviderPort => {
+  return env.AI_PROVIDER === 'anthropic' && env.AI_API_KEY
     ? anthropicProvider({ apiKey: env.AI_API_KEY, model: env.AI_MODEL })
     : unavailableAi
+}
 const handlers = new WeakMap<Env, (request: Request) => Promise<Response>>()
 export const apiHandler = (request: Request, env: Env) => {
   let handler = handlers.get(env)

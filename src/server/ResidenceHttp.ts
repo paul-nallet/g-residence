@@ -1,11 +1,12 @@
 import { Effect } from 'effect'
 import { HttpApiBuilder } from 'effect/http-api'
+
 import { Api } from '../api/Api.ts'
-import type { LotsError } from '../domain/lots.ts'
-import type { StaysError } from '../domain/stays.ts'
-import { Agenda } from '../services/Agenda.ts'
 import { Lots } from '../services/Lots.ts'
 import { Stays } from '../services/Stays.ts'
+import { Agenda } from '../services/Agenda.ts'
+import type { LotsError } from '../domain/lots.ts'
+import type { StaysError } from '../domain/stays.ts'
 import { badRequest, conflict, httpErrors, notFound } from './errors.ts'
 
 const lotErrors = {

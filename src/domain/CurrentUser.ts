@@ -1,4 +1,5 @@
 import { Context, Effect, Schema } from 'effect'
+
 import type { Me } from './accounts.ts'
 
 export class CurrentUser extends Context.Service<CurrentUser, Me>()('gresidence/CurrentUser') {}

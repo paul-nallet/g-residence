@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { Card } from '@astryxdesign/core/Card'
-import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
-import { dataVars } from '@astryxdesign/core/theme/dataTokens.stylex'
+import { HStack, VStack } from '@astryxdesign/core/Stack'
 import type { LegendPayload, TooltipPayloadEntry } from 'recharts'
+import { dataVars } from '@astryxdesign/core/theme/dataTokens.stylex'
 
 export const chartColors = {
   teal: dataVars['--color-data-categorical-teal'],
@@ -27,8 +27,9 @@ export const tooltipProps = {
 }
 export const legendProps = { wrapperStyle: { paddingTop: 'var(--spacing-3)' } }
 
-export const shortMonth = (period: string) =>
-  new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' }).format(new Date(period + '-01'))
+export const shortMonth = (period: string) => {
+  return new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' }).format(new Date(period + '-01'))
+}
 
 function Swatch({ color }: { color: string | undefined }) {
   return (
@@ -57,12 +58,14 @@ export function chartTooltip<T extends Row>(
     if (!active || !payload?.length) return null
     const row = payload[0]!.payload as T
     const rows: TooltipRow[] = [
-      ...payload.map((entry) => ({
-        key: String(entry.dataKey),
-        color: entry.color,
-        label: entry.name,
-        value: value(entry.value, entry),
-      })),
+      ...payload.map(entry => {
+        return {
+          key: String(entry.dataKey),
+          color: entry.color,
+          label: entry.name,
+          value: value(entry.value, entry),
+        }
+      }),
       ...extra(row),
     ]
     return (
@@ -71,19 +74,21 @@ export function chartTooltip<T extends Row>(
           <Text size="sm" weight="medium">
             {title(row)}
           </Text>
-          {rows.map((item) => (
-            <HStack key={item.key} gap={4} hAlign="between" vAlign="center">
-              <HStack gap={1.5} vAlign="center">
-                <Swatch color={item.color} />
-                <Text size="sm" color="secondary">
-                  {item.label}
+          {rows.map(item => {
+            return (
+              <HStack key={item.key} gap={4} hAlign="between" vAlign="center">
+                <HStack gap={1.5} vAlign="center">
+                  <Swatch color={item.color} />
+                  <Text size="sm" color="secondary">
+                    {item.label}
+                  </Text>
+                </HStack>
+                <Text size="sm" weight="medium" hasTabularNumbers>
+                  {item.value}
                 </Text>
               </HStack>
-              <Text size="sm" weight="medium" hasTabularNumbers>
-                {item.value}
-              </Text>
-            </HStack>
-          ))}
+            )
+          })}
         </VStack>
       </Card>
     )
@@ -93,14 +98,16 @@ export function chartTooltip<T extends Row>(
 export function ChartLegend({ payload }: { payload?: ReadonlyArray<LegendPayload> }) {
   return (
     <HStack gap={4} hAlign="center" wrap="wrap">
-      {payload?.map((entry) => (
-        <HStack key={String(entry.value)} gap={1.5} vAlign="center">
-          <Swatch color={entry.color} />
-          <Text size="sm" color="secondary">
-            {entry.value}
-          </Text>
-        </HStack>
-      ))}
+      {payload?.map(entry => {
+        return (
+          <HStack key={String(entry.value)} gap={1.5} vAlign="center">
+            <Swatch color={entry.color} />
+            <Text size="sm" color="secondary">
+              {entry.value}
+            </Text>
+          </HStack>
+        )
+      })}
     </HStack>
   )
 }

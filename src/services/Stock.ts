@@ -1,8 +1,10 @@
 import { Context, Effect, Layer } from 'effect'
-import { manager } from '../domain/CurrentUser.ts'
+
 import type { Me } from '../domain/accounts.ts'
-import { currentDay, now } from '../domain/clock.ts'
+import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
+import { currentDay, now } from '../domain/clock.ts'
+import { folded, onViolation, searchPattern, sql, Sql } from './Database.ts'
 import {
   MAX_ITEM_CATEGORIES,
   MAX_VIEW_CATEGORIES,
@@ -25,16 +27,17 @@ import {
   StockViewNotFound,
   uniqueCategoryNames,
 } from '../domain/stock.ts'
-import { folded, onViolation, searchPattern, sql, Sql } from './Database.ts'
 
 type ItemRow = Omit<StockItem, 'categories'> & { categories: string }
 const level = `CASE WHEN i.quantity=0 THEN 'out' WHEN i.quantity<=i.threshold THEN 'low' ELSE 'ok' END`
 const categoryNames = `(SELECT json_group_array(name) FROM (SELECT c.name FROM stock_item_categories l JOIN stock_categories c ON c.id=l.category_id
   WHERE l.item_id=i.id AND l.residence_id=i.residence_id ORDER BY c.name COLLATE NOCASE))`
-const parseCategories = <A extends { categories: string }>(row: A) => ({
-  ...row,
-  categories: JSON.parse(row.categories) as string[],
-})
+const parseCategories = <A extends { categories: string }>(row: A) => {
+  return {
+    ...row,
+    categories: JSON.parse(row.categories) as string[],
+  }
+}
 
 const cleanItem = Effect.fn('Stock.cleanItem')(function* (input: typeof StockItemInput.Type) {
   const categories = uniqueCategoryNames(input.categories)
@@ -42,25 +45,29 @@ const cleanItem = Effect.fn('Stock.cleanItem')(function* (input: typeof StockIte
     return yield* new InvalidInput({ message: 'Vingt catégories au maximum par article.' })
   return { name: input.name, categories, unit: input.unit, threshold: input.threshold }
 })
-const linkCategories = (me: Me, itemId: string, categories: readonly string[]) => [
-  sql('DELETE FROM stock_item_categories WHERE item_id=? AND residence_id=?', itemId, me.residenceId),
-  ...categories.flatMap((name) => [
-    sql(
-      'INSERT OR IGNORE INTO stock_categories(id,residence_id,name) VALUES(?,?,?)',
-      crypto.randomUUID(),
-      me.residenceId,
-      name,
-    ),
-    sql(
-      'INSERT INTO stock_item_categories(residence_id,item_id,category_id) SELECT residence_id,?,id FROM stock_categories WHERE residence_id=? AND name=?',
-      itemId,
-      me.residenceId,
-      name,
-    ),
-  ]),
-]
-const itemChange = (me: Me, at: string, itemId: string, before: unknown, after: unknown) =>
-  sql(
+const linkCategories = (me: Me, itemId: string, categories: readonly string[]) => {
+  return [
+    sql('DELETE FROM stock_item_categories WHERE item_id=? AND residence_id=?', itemId, me.residenceId),
+    ...categories.flatMap(name => {
+      return [
+        sql(
+          'INSERT OR IGNORE INTO stock_categories(id,residence_id,name) VALUES(?,?,?)',
+          crypto.randomUUID(),
+          me.residenceId,
+          name,
+        ),
+        sql(
+          'INSERT INTO stock_item_categories(residence_id,item_id,category_id) SELECT residence_id,?,id FROM stock_categories WHERE residence_id=? AND name=?',
+          itemId,
+          me.residenceId,
+          name,
+        ),
+      ]
+    }),
+  ]
+}
+const itemChange = (me: Me, at: string, itemId: string, before: unknown, after: unknown) => {
+  return sql(
     'INSERT INTO stock_item_changes(id,residence_id,item_id,actor_id,before_json,after_json,created_at) VALUES(?,?,?,?,?,?,?)',
     crypto.randomUUID(),
     me.residenceId,
@@ -70,6 +77,7 @@ const itemChange = (me: Me, at: string, itemId: string, before: unknown, after: 
     JSON.stringify(after),
     at,
   )
+}
 const movementStatements = (me: Me, at: string, itemId: string, input: typeof MovementInput.Type) => {
   const delta = movementDelta(input.kind, input.quantity)
   return [
@@ -211,14 +219,14 @@ const make = Effect.gen(function* () {
           ? sql('UPDATE stock_views SET name=? WHERE id=? AND residence_id=?', input.name, id, me.residenceId)
           : sql('INSERT INTO stock_views(id,residence_id,name) VALUES(?,?,?)', id, me.residenceId, input.name),
         sql('DELETE FROM stock_view_categories WHERE view_id=? AND residence_id=?', id, me.residenceId),
-        ...categories.map((category) =>
-          sql(
+        ...categories.map(category => {
+          return sql(
             'INSERT INTO stock_view_categories(residence_id,view_id,category_id) VALUES(?,?,?)',
             me.residenceId,
             id,
             category,
-          ),
-        ),
+          )
+        }),
       ])
       .pipe(onViolation('UNIQUE constraint failed: stock_views.', () => new StockViewNameTaken()))
     return { ok: true }

@@ -1,6 +1,7 @@
-import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
 import { database } from './helpers/database.ts'
 
 test('migration des priorités : données existantes conservées et niveaux contraints', () => {
@@ -19,7 +20,7 @@ test('migration des priorités : données existantes conservées et niveaux cont
         VALUES('t','r','l','u','2026-01-01','Consigne','u','2026-01-01');
     `)
     const tables = ['works', 'issues', 'cleaning_tasks']
-    const before = tables.map((table) => sqlite.prepare('SELECT * FROM ' + table).get())
+    const before = tables.map(table => sqlite.prepare('SELECT * FROM ' + table).get())
     sqlite.exec(readFileSync(new URL('../migrations/0018_priorities.sql', import.meta.url), 'utf8'))
     for (const [index, table] of tables.entries()) {
       assert.deepEqual({ ...sqlite.prepare('SELECT * FROM ' + table).get() }, { ...before[index], priority: 'normal' })

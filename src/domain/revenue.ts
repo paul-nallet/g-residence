@@ -1,6 +1,7 @@
 import { Schema } from 'effect'
-import type { InvalidInput } from './errors.ts'
+
 import { toTSV } from './rules.ts'
+import type { InvalidInput } from './errors.ts'
 import { OptionalText, RequiredText } from './shared.ts'
 
 const periodMessage = 'Mois invalide (AAAA-MM).'
@@ -107,14 +108,16 @@ export type RevenueError =
 
 export const PAGE_SIZE = 20
 
-export const periodsOf = (year: number) =>
-  Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`)
+export const periodsOf = (year: number) => {
+  return Array.from({ length: 12 }, (_, index) => `${year}-${String(index + 1).padStart(2, '0')}`)
+}
 
-export const netOf = (amount: number, rate: number) =>
-  Math.floor((2 * amount * 10000 + 10000 + rate) / (2 * (10000 + rate)))
+export const netOf = (amount: number, rate: number) => {
+  return Math.floor((2 * amount * 10000 + 10000 + rate) / (2 * (10000 + rate)))
+}
 
-export const vatBreakdown = (amount: number, mode: VatMode, rate: number | null) =>
-  mode === 'ht' || rate === null
+export const vatBreakdown = (amount: number, mode: VatMode, rate: number | null) => {
+  return mode === 'ht' || rate === null
     ? { vat_mode: 'ht' as const, vat_rate: null, net_cents: amount, vat_cents: null }
     : {
         vat_mode: 'ttc' as const,
@@ -122,14 +125,19 @@ export const vatBreakdown = (amount: number, mode: VatMode, rate: number | null)
         net_cents: netOf(amount, rate),
         vat_cents: amount - netOf(amount, rate),
       }
+}
 
 const percent = (rate: number) => (rate / 100).toLocaleString('fr-FR') + ' %'
-export const vatLabel = (mode: VatMode, rate: number | null) =>
-  mode === 'ht' ? 'HT' : 'TTC' + (rate === null ? '' : ' ' + percent(rate))
+export const vatLabel = (mode: VatMode, rate: number | null) => {
+  return mode === 'ht' ? 'HT' : 'TTC' + (rate === null ? '' : ' ' + percent(rate))
+}
 
 const euros = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
-const periodHeader = (period: string) =>
-  new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(period + '-01'))
+const periodHeader = (period: string) => {
+  return new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(period + '-01'),
+  )
+}
 
 type YearEntry = {
   source_id: string
@@ -148,38 +156,42 @@ export const revenueYear = (
   entries: ReadonlyArray<YearEntry>,
 ) => {
   const periods = periodsOf(year)
-  const cells = (source: string) =>
-    periods.map((period) => entries.find((entry) => entry.source_id === source && entry.period === period) ?? null)
-  const rows = sources.map((source) => {
+  const cells = (source: string) => {
+    return periods.map(period => entries.find(entry => entry.source_id === source && entry.period === period) ?? null)
+  }
+  const rows = sources.map(source => {
     const found = cells(source.id)
-    const ttc = found.filter((entry) => entry?.vat_mode === 'ttc')
+    const ttc = found.filter(entry => entry?.vat_mode === 'ttc')
     return {
       id: source.id,
       name: source.name,
       vat_mode: source.vat_mode,
       vat_rate: source.vat_rate,
-      months: found.map((entry) => entry?.amount_cents ?? null),
-      net: found.map((entry) => entry?.net_cents ?? null),
-      total: sum(found.map((entry) => entry?.amount_cents ?? null)),
-      total_net: sum(found.map((entry) => entry?.net_cents ?? null)),
-      total_vat: ttc.length ? sum(ttc.map((entry) => entry?.vat_cents ?? null)) : null,
+      months: found.map(entry => entry?.amount_cents ?? null),
+      net: found.map(entry => entry?.net_cents ?? null),
+      total: sum(found.map(entry => entry?.amount_cents ?? null)),
+      total_net: sum(found.map(entry => entry?.net_cents ?? null)),
+      total_vat: ttc.length ? sum(ttc.map(entry => entry?.vat_cents ?? null)) : null,
     }
   })
-  const column = (pick: (entry: YearEntry) => number | null) =>
-    totals(periods.map((period) => sum(entries.filter((entry) => entry.period === period).map(pick))))
-  const net = column((entry) => entry.net_cents),
-    gross = column((entry) => (entry.vat_mode === 'ttc' ? entry.amount_cents : null)),
-    vat = column((entry) => entry.vat_cents)
+  const column = (pick: (entry: YearEntry) => number | null) => {
+    return totals(periods.map(period => sum(entries.filter(entry => entry.period === period).map(pick))))
+  }
+  const net = column(entry => entry.net_cents),
+    gross = column(entry => (entry.vat_mode === 'ttc' ? entry.amount_cents : null)),
+    vat = column(entry => entry.vat_cents)
   const tsv = toTSV([
     ['Source', 'Saisie', ...periods.map(periodHeader), 'Total saisi', 'Total HT', 'TVA'],
-    ...rows.map((row) => [
-      row.name,
-      vatLabel(row.vat_mode, row.vat_rate),
-      ...row.months.map((value) => (value === null ? '' : euros(value))),
-      euros(row.total),
-      euros(row.total_net),
-      row.total_vat === null ? '' : euros(row.total_vat),
-    ]),
+    ...rows.map(row => {
+      return [
+        row.name,
+        vatLabel(row.vat_mode, row.vat_rate),
+        ...row.months.map(value => (value === null ? '' : euros(value))),
+        euros(row.total),
+        euros(row.total_net),
+        row.total_vat === null ? '' : euros(row.total_vat),
+      ]
+    }),
     ['Total HT', 'toutes sources', ...net.months.map(euros), '', euros(net.total), ''],
     ['Total TTC', 'sources TTC', ...gross.months.map(euros), euros(gross.total), '', ''],
     ['TVA', 'sources TTC', ...vat.months.map(euros), '', '', euros(vat.total)],

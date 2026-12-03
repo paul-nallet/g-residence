@@ -1,13 +1,14 @@
-import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createApiHandler } from '../src/server/Http.ts'
+import assert from 'node:assert/strict'
+
 import { database } from './helpers/database.ts'
+import { createApiHandler } from '../src/server/Http.ts'
 
 test('boîte à idées : envoi, filtre et visibilité limitée pour le ménage', async () => {
   const { port, sqlite } = database(),
     web = createApiHandler(port)
-  const request = (path: string, session: string, method = 'GET', body?: unknown) =>
-    web.handler(
+  const request = (path: string, session: string, method = 'GET', body?: unknown) => {
+    return web.handler(
       new Request('http://localhost/api' + path, {
         method,
         headers: {
@@ -18,6 +19,7 @@ test('boîte à idées : envoi, filtre et visibilité limitée pour le ménage',
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     )
+  }
   try {
     const setup = await request('/auth/setup', '', 'POST', {
       name: 'Gestionnaire',
@@ -51,7 +53,7 @@ test('boîte à idées : envoi, filtre et visibilité limitée pour le ménage',
       total: number
     }
     assert.equal(all.total, 2)
-    assert.ok(all.items.some((item) => item.message === 'Le calendrier saute' && item.author === 'Gestionnaire'))
+    assert.ok(all.items.some(item => item.message === 'Le calendrier saute' && item.author === 'Gestionnaire'))
     const bugs = (await (await request('/feedback?kind=bug', admin)).json()) as { total: number }
     assert.equal(bugs.total, 1)
     const own = (await (await request('/feedback', cleaner)).json()) as { items: { author: string }[]; total: number }

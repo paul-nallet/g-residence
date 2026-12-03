@@ -1,6 +1,7 @@
-import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
 import { database } from './helpers/database.ts'
 
 test('migration des catégories de stock existantes vers plusieurs catégories', () => {
@@ -13,14 +14,14 @@ test('migration des catégories de stock existantes vers plusieurs catégories',
     sqlite
       .prepare('SELECT name FROM stock_categories')
       .all()
-      .map((row) => row.name),
+      .map(row => row.name),
     ['Literie'],
   )
   assert.deepEqual(
     sqlite
       .prepare('SELECT item_id FROM stock_item_categories ORDER BY item_id')
       .all()
-      .map((row) => row.item_id),
+      .map(row => row.item_id),
     ['a', 'b'],
   )
   assert.equal(
@@ -38,14 +39,14 @@ test('migration des catégories affichées en vue vers des vues nommées', () =>
     sqlite
       .prepare('SELECT id,name FROM stock_views')
       .all()
-      .map((row) => [row.id, row.name]),
+      .map(row => [row.id, row.name]),
     [['c1', 'Stock Coworking']],
   )
   assert.deepEqual(
     sqlite
       .prepare('SELECT view_id,category_id FROM stock_view_categories')
       .all()
-      .map((row) => [row.view_id, row.category_id]),
+      .map(row => [row.view_id, row.category_id]),
     [['c1', 'c1']],
   )
 })

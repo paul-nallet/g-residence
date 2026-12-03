@@ -1,10 +1,12 @@
-import type { Priority } from '../domain/priority.ts'
 import { Context, Effect, Layer } from 'effect'
+
 import type { Me } from '../domain/accounts.ts'
-import { currentDay, now } from '../domain/clock.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
+import { currentDay, now } from '../domain/clock.ts'
+import type { Priority } from '../domain/priority.ts'
 import { appointmentInstant } from '../domain/rules.ts'
+import { onViolation, sql, Sql, type Statement } from './Database.ts'
 import {
   actionNotes,
   BuildingUnavailable,
@@ -43,11 +45,10 @@ import {
   type WorkSummary,
   workTransition,
 } from '../domain/technical.ts'
-import { onViolation, sql, Sql, type Statement } from './Database.ts'
 
 type Entity = 'place' | 'supplier' | 'issue' | 'work' | 'intervention'
-const change = (me: Me, at: string, entity: Entity, id: string, before: unknown, after: unknown) =>
-  sql(
+const change = (me: Me, at: string, entity: Entity, id: string, before: unknown, after: unknown) => {
+  return sql(
     'INSERT INTO technical_changes(id,residence_id,entity,entity_id,actor_id,before_json,after_json,created_at) VALUES(?,?,?,?,?,?,?,?)',
     crypto.randomUUID(),
     me.residenceId,
@@ -58,6 +59,7 @@ const change = (me: Me, at: string, entity: Entity, id: string, before: unknown,
     JSON.stringify(after),
     at,
   )
+}
 const pattern = (q?: string) => '%' + (q ?? '').trim().replace(/[\\%_]/g, '\\$&') + '%'
 const placeholders = (count: number) => Array.from({ length: count }, () => '?').join(',')
 const labelOf = `CASE WHEN x.lot_id IS NOT NULL THEN 'Lot ' || l.number ELSE p.name END`
@@ -81,20 +83,24 @@ type IssueRow = Omit<Issue, 'location'> & {
   place_name: string | null
   place_archived: number | null
 }
-const issueOf = ({ lot_id, lot_number, lot_archived, place_id, place_name, place_archived, ...row }: IssueRow) => ({
-  ...row,
-  location: lot_id
-    ? { ref: 'lot:' + lot_id, label: 'Lot ' + lot_number, archived: !!lot_archived }
-    : place_id
-      ? { ref: 'place:' + place_id, label: place_name ?? '', archived: !!place_archived }
-      : null,
-})
+const issueOf = ({ lot_id, lot_number, lot_archived, place_id, place_name, place_archived, ...row }: IssueRow) => {
+  return {
+    ...row,
+    location: lot_id
+      ? { ref: 'lot:' + lot_id, label: 'Lot ' + lot_number, archived: !!lot_archived }
+      : place_id
+        ? { ref: 'place:' + place_id, label: place_name ?? '', archived: !!place_archived }
+        : null,
+  }
+}
 type SummaryRow = Omit<WorkSummary, 'locations' | 'suppliers'> & { locations: string; suppliers: string }
-const summaryOf = (row: SummaryRow): WorkSummary => ({
-  ...row,
-  locations: JSON.parse(row.locations) as string[],
-  suppliers: JSON.parse(row.suppliers) as string[],
-})
+const summaryOf = (row: SummaryRow): WorkSummary => {
+  return {
+    ...row,
+    locations: JSON.parse(row.locations) as string[],
+    suppliers: JSON.parse(row.suppliers) as string[],
+  }
+}
 const toBoolean = <A extends { archived: number | boolean }>(row: A) => ({ ...row, archived: !!row.archived })
 
 const placeNameTaken = onViolation('UNIQUE constraint failed: places.', () => new PlaceNameTaken())
@@ -103,40 +109,43 @@ const buildingScope = onViolation('building_scope', () => new BuildingUnavailabl
 const locationScope = onViolation('location_unavailable', () => new LocationUnavailable())
 const supplierScope = onViolation('intervention_supplier', () => new SupplierUnavailable())
 
-const notFuture = (date: string, message: string) =>
-  Effect.gen(function* () {
+const notFuture = (date: string, message: string) => {
+  return Effect.gen(function* () {
     if (date > (yield* currentDay)) return yield* new InvalidInput({ message })
   })
+}
 
 const relations = (
   me: Me,
   workId: string,
   locations: ReadonlyArray<{ kind: 'lot' | 'place'; id: string }>,
   supplierIds: ReadonlyArray<string>,
-): Statement[] => [
-  sql('DELETE FROM work_locations WHERE work_id=? AND residence_id=?', workId, me.residenceId),
-  sql('DELETE FROM work_suppliers WHERE work_id=? AND residence_id=?', workId, me.residenceId),
-  ...locations.map((location) =>
-    sql(
-      'INSERT INTO work_locations(id,residence_id,work_id,lot_id,place_id) VALUES(?,?,?,?,?)',
-      crypto.randomUUID(),
-      me.residenceId,
-      workId,
-      location.kind === 'lot' ? location.id : null,
-      location.kind === 'place' ? location.id : null,
-    ),
-  ),
-  ...supplierIds.map((supplierId) =>
-    sql(
-      'INSERT INTO work_suppliers(residence_id,work_id,supplier_id) VALUES(?,?,?)',
-      me.residenceId,
-      workId,
-      supplierId,
-    ),
-  ),
-]
-const note = (me: Me, at: string, workId: string, kind: 'note' | 'problem' | 'status', body: string) =>
-  sql(
+): Statement[] => {
+  return [
+    sql('DELETE FROM work_locations WHERE work_id=? AND residence_id=?', workId, me.residenceId),
+    sql('DELETE FROM work_suppliers WHERE work_id=? AND residence_id=?', workId, me.residenceId),
+    ...locations.map(location => {
+      return sql(
+        'INSERT INTO work_locations(id,residence_id,work_id,lot_id,place_id) VALUES(?,?,?,?,?)',
+        crypto.randomUUID(),
+        me.residenceId,
+        workId,
+        location.kind === 'lot' ? location.id : null,
+        location.kind === 'place' ? location.id : null,
+      )
+    }),
+    ...supplierIds.map(supplierId => {
+      return sql(
+        'INSERT INTO work_suppliers(residence_id,work_id,supplier_id) VALUES(?,?,?)',
+        me.residenceId,
+        workId,
+        supplierId,
+      )
+    }),
+  ]
+}
+const note = (me: Me, at: string, workId: string, kind: 'note' | 'problem' | 'status', body: string) => {
+  return sql(
     'INSERT INTO work_notes(id,residence_id,work_id,kind,body,actor_id,created_at) VALUES(?,?,?,?,?,?,?)',
     crypto.randomUUID(),
     me.residenceId,
@@ -146,10 +155,12 @@ const note = (me: Me, at: string, workId: string, kind: 'note' | 'problem' | 'st
     me.id,
     at,
   )
-const checkPlanning = (input: typeof WorkInput.Type) =>
-  input.planned_start && input.planned_end && input.planned_end < input.planned_start
+}
+const checkPlanning = (input: typeof WorkInput.Type) => {
+  return input.planned_start && input.planned_end && input.planned_end < input.planned_start
     ? Effect.fail(new InvalidInput({ message: 'La fin prévue ne peut pas précéder le début prévu.' }))
     : Effect.void
+}
 
 const make = Effect.gen(function* () {
   const db = yield* Sql
@@ -160,8 +171,8 @@ const make = Effect.gen(function* () {
     current: ReadonlyArray<string> = [],
   ) {
     const unique = [...new Set(refs)].map(parseLocation)
-    const lots = unique.filter((ref) => ref.kind === 'lot').map((ref) => ref.id),
-      places = unique.filter((ref) => ref.kind === 'place').map((ref) => ref.id)
+    const lots = unique.filter(ref => ref.kind === 'lot').map(ref => ref.id),
+      places = unique.filter(ref => ref.kind === 'place').map(ref => ref.id)
     const [lotRows, placeRows] = yield* Effect.all([
       lots.length
         ? db.all<{ id: string; archived: number }>(
@@ -182,9 +193,11 @@ const make = Effect.gen(function* () {
           )
         : Effect.succeed([]),
     ])
-    const usable = (kind: string, rows: ReadonlyArray<{ id: string; archived: number }>) => (id: string) => {
-      const row = rows.find((item) => item.id === id)
-      return !!row && (!row.archived || current.includes(kind + ':' + id))
+    const usable = (kind: string, rows: ReadonlyArray<{ id: string; archived: number }>) => {
+      return (id: string) => {
+        const row = rows.find(item => item.id === id)
+        return !!row && (!row.archived || current.includes(kind + ':' + id))
+      }
     }
     if (!lots.every(usable('lot', lotRows)) || !places.every(usable('place', placeRows)))
       return yield* new LocationUnavailable()
@@ -206,7 +219,7 @@ const make = Effect.gen(function* () {
       ),
     )
     const usable = (id: string) => {
-      const row = rows.find((item) => item.id === id)
+      const row = rows.find(item => item.id === id)
       return !!row && (!row.archived || current.includes(id))
     }
     if (!unique.every(usable)) return yield* new SupplierUnavailable()
@@ -239,12 +252,14 @@ const make = Effect.gen(function* () {
     ])
     return {
       locations: [
-        ...places.map((place) => ({
-          ref: 'place:' + place.id,
-          label: place.name,
-          group: place.building ? 'Lieu · ' + place.building : 'Lieu',
-        })),
-        ...lots.map((lot) => ({ ref: 'lot:' + lot.id, label: 'Lot ' + lot.number, group: lot.building || 'Lot' })),
+        ...places.map(place => {
+          return {
+            ref: 'place:' + place.id,
+            label: place.name,
+            group: place.building ? 'Lieu · ' + place.building : 'Lieu',
+          }
+        }),
+        ...lots.map(lot => ({ ref: 'lot:' + lot.id, label: 'Lot ' + lot.number, group: lot.building || 'Lot' })),
       ],
       suppliers,
     }
@@ -579,8 +594,8 @@ const make = Effect.gen(function* () {
     ])
     return {
       ...work,
-      locations: locations.map((row) => (row.lot_id ? 'lot:' + row.lot_id : 'place:' + row.place_id)),
-      supplier_ids: partners.map((row) => row.supplier_id),
+      locations: locations.map(row => (row.lot_id ? 'lot:' + row.lot_id : 'place:' + row.place_id)),
+      supplier_ids: partners.map(row => row.supplier_id),
     }
   })
 
@@ -639,11 +654,13 @@ const make = Effect.gen(function* () {
       planned_end: row.planned_end,
       actual_start: row.actual_start,
       actual_end: row.actual_end,
-      locations: locations.map((location): Location => ({
-        ref: location.lot_id ? 'lot:' + location.lot_id : 'place:' + location.place_id,
-        label: location.label,
-        archived: !!location.archived,
-      })),
+      locations: locations.map((location): Location => {
+        return {
+          ref: location.lot_id ? 'lot:' + location.lot_id : 'place:' + location.place_id,
+          label: location.label,
+          archived: !!location.archived,
+        }
+      }),
       suppliers: partners.map(toBoolean),
       notes,
       interventions,

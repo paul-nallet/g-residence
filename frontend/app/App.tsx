@@ -1,15 +1,27 @@
-import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { AppShell } from '@astryxdesign/core/AppShell'
-import { Breadcrumbs, BreadcrumbItem } from '@astryxdesign/core/Breadcrumbs'
-import { Button } from '@astryxdesign/core/Button'
-import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
-import { Layout, LayoutContent, LayoutHeader, LayoutPanel } from '@astryxdesign/core/Layout'
-import { MoreMenu } from '@astryxdesign/core/MoreMenu'
-import { SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { Text } from '@astryxdesign/core/Text'
+import { Button } from '@astryxdesign/core/Button'
 import { TopNav } from '@astryxdesign/core/TopNav'
+import { Heading } from '@astryxdesign/core/Heading'
+import { AppShell } from '@astryxdesign/core/AppShell'
+import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { Breadcrumbs, BreadcrumbItem } from '@astryxdesign/core/Breadcrumbs'
+import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { Layout, LayoutContent, LayoutHeader, LayoutPanel } from '@astryxdesign/core/Layout'
 import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Sparkles, UserRound } from 'lucide-react'
+import { SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
+
+import { useCrumb } from './crumb.ts'
+import { PageLayout } from './PageLayout.tsx'
+import { useMobile } from '../lib/useMobile.ts'
+import { call, SESSION_EXPIRED } from '../lib/api.ts'
+import { useMutation, useQuery } from '../lib/data.ts'
+import { CommandBar } from '../command/CommandBar.tsx'
+import { install, useInstallPrompt } from '../lib/install.ts'
+import { forgetSession, loadSession } from '../lib/session.ts'
+import { navGroups, sectionPages, sections } from './sections.ts'
+import { ThemeSelector, type ThemeMode } from './ThemeSelector.tsx'
+import { Feedback, Loading, roleLabels } from '../features/status.tsx'
 import {
   Auth,
   Calendar,
@@ -43,17 +55,6 @@ import {
   TechnicalWork,
   TechnicalWorks,
 } from './pages.tsx'
-import { Feedback, Loading, roleLabels } from '../features/status.tsx'
-import { call, SESSION_EXPIRED } from '../lib/api.ts'
-import { useMutation, useQuery } from '../lib/data.ts'
-import { install, useInstallPrompt } from '../lib/install.ts'
-import { forgetSession, loadSession } from '../lib/session.ts'
-import { CommandBar } from '../command/CommandBar.tsx'
-import { useMobile } from '../lib/useMobile.ts'
-import { useCrumb } from './crumb.ts'
-import { PageLayout } from './PageLayout.tsx'
-import { navGroups, sectionPages, sections } from './sections.ts'
-import { ThemeSelector, type ThemeMode } from './ThemeSelector.tsx'
 
 const subscribe = (notify: () => void) => {
   window.addEventListener('hashchange', notify)
@@ -106,14 +107,14 @@ export function App({ themeMode, onThemeChange }: { themeMode: ThemeMode; onThem
   const me = auth.data.me,
     [path = '', query = ''] = route.split('?'),
     [destination, id, sub] = path.split('/'),
-    section = sections.find((item) => item.id === destination) ?? sections[0]
-  const visible = sections.filter((item) =>
-    me.role === 'cleaner'
+    section = sections.find(item => item.id === destination) ?? sections[0]
+  const visible = sections.filter(item => {
+    return me.role === 'cleaner'
       ? ['overview', 'lots', 'calendar', 'cleaning', 'ideas'].includes(item.id)
-      : item.id !== 'team' || me.role === 'admin',
-  )
+      : item.id !== 'team' || me.role === 'admin'
+  })
   const allowed =
-    visible.some((item) => item.id === section.id) &&
+    visible.some(item => item.id === section.id) &&
     !(section.id === 'cleaning' && id === 'fiches' && me.role === 'cleaner')
   const content = !allowed ? (
     <PageLayout header={<Heading level={1}>Accès réservé</Heading>}>
@@ -214,16 +215,18 @@ export function App({ themeMode, onThemeChange }: { themeMode: ThemeMode; onThem
           footer={
             <SideNavSection title="Retours" isHeaderHidden>
               {visible
-                .filter((item) => item.group === 'feedback')
-                .map((item) => (
-                  <SideNavItem
-                    key={item.id}
-                    label={item.label}
-                    icon={item.icon}
-                    href={'#' + item.id}
-                    isSelected={item.id === section.id}
-                  />
-                ))}
+                .filter(item => item.group === 'feedback')
+                .map(item => {
+                  return (
+                    <SideNavItem
+                      key={item.id}
+                      label={item.label}
+                      icon={item.icon}
+                      href={'#' + item.id}
+                      isSelected={item.id === section.id}
+                    />
+                  )
+                })}
             </SideNavSection>
           }
           footerIcons={
@@ -232,27 +235,27 @@ export function App({ themeMode, onThemeChange }: { themeMode: ThemeMode; onThem
             </SideNavCollapseButton>
           }
         >
-          {navGroups.map((group) => {
-            const items = visible.filter((item) => item.group === group.id)
+          {navGroups.map(group => {
+            const items = visible.filter(item => item.group === group.id)
             return items.length ? (
               <SideNavSection key={group.id} title={group.title} isHeaderHidden={group.isHeaderHidden}>
-                {items.map((item) => {
-                  const pages = (sectionPages[item.id] ?? []).filter(
-                    (page) => !page.managerOnly || me.role !== 'cleaner',
-                  )
+                {items.map(item => {
+                  const pages = (sectionPages[item.id] ?? []).filter(page => !page.managerOnly || me.role !== 'cleaner')
                   return pages.length > 1 ? (
                     <SideNavItem key={item.id} label={item.label} icon={item.icon}>
-                      {pages.map((page) => (
-                        <SideNavItem
-                          key={page.id}
-                          label={page.label}
-                          href={'#' + item.id + (page.id ? '/' + page.id : '')}
-                          isSelected={
-                            item.id === section.id &&
-                            (page.id ? id === page.id : !pages.some((other) => other.id && other.id === id))
-                          }
-                        />
-                      ))}
+                      {pages.map(page => {
+                        return (
+                          <SideNavItem
+                            key={page.id}
+                            label={page.label}
+                            href={'#' + item.id + (page.id ? '/' + page.id : '')}
+                            isSelected={
+                              item.id === section.id &&
+                              (page.id ? id === page.id : !pages.some(other => other.id && other.id === id))
+                            }
+                          />
+                        )
+                      })}
                     </SideNavItem>
                   ) : (
                     <SideNavItem
@@ -310,7 +313,7 @@ export function App({ themeMode, onThemeChange }: { themeMode: ThemeMode; onThem
                         variant={isStudioOpen ? 'secondary' : 'ghost'}
                         isIconOnly
                         icon={<Icon icon={Sparkles} />}
-                        onClick={() => setIsStudioOpen((open) => !open)}
+                        onClick={() => setIsStudioOpen(open => !open)}
                       />
                       <CommandBar me={me} destinations={visible} />
                       <ThemeSelector mode={themeMode} onChange={onThemeChange} />
@@ -332,14 +335,15 @@ export function App({ themeMode, onThemeChange }: { themeMode: ThemeMode; onThem
                             : []),
                           {
                             label: 'Se déconnecter',
-                            onClick: () =>
-                              void mutation.run(
-                                () => call((client) => client.auth.logout()),
+                            onClick: () => {
+                              return void mutation.run(
+                                () => call(client => client.auth.logout()),
                                 () => {
                                   forgetSession()
                                   void auth.refresh()
                                 },
-                              ),
+                              )
+                            },
                           },
                         ],
                       },

@@ -1,8 +1,9 @@
 import { Context, Effect, Layer } from 'effect'
+
 import { now } from '../domain/clock.ts'
+import { sql, Sql } from './Database.ts'
 import { CurrentUser } from '../domain/CurrentUser.ts'
 import { type FeedbackEntry, type FeedbackInput, type FeedbackKind, PAGE_SIZE } from '../domain/feedback.ts'
-import { sql, Sql } from './Database.ts'
 
 const make = Effect.gen(function* () {
   const db = yield* Sql

@@ -1,23 +1,24 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+
+import { database } from './helpers/database.ts'
 import { createApiHandler } from '../src/server/Http.ts'
 import { memoryReadCache, withReadCache } from '../src/server/ReadCache.ts'
-import { database } from './helpers/database.ts'
 
 const environment = async () => {
   const { port, sqlite } = database()
   const web = createApiHandler(port)
   let calls = 0
   const handler = withReadCache(
-    (request) => {
+    request => {
       calls++
       return web.handler(request)
     },
     port,
     memoryReadCache(),
   )
-  const request = (path: string, cookie: string, method = 'GET', body?: unknown) =>
-    handler(
+  const request = (path: string, cookie: string, method = 'GET', body?: unknown) => {
+    return handler(
       new Request('http://localhost/api' + path, {
         method,
         headers: {
@@ -28,6 +29,7 @@ const environment = async () => {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     )
+  }
   const setup = await request('/auth/setup', '', 'POST', {
     name: 'Gestionnaire',
     residenceName: 'Résidence test',
@@ -56,22 +58,22 @@ describe('synchronisation', () => {
     const tables = sqlite
       .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
       .all()
-      .map((row) => String(row.name))
-      .filter((name) =>
-        sqlite
+      .map(row => String(row.name))
+      .filter(name => {
+        return sqlite
           .prepare(`PRAGMA table_info(${name})`)
           .all()
-          .some((column) => column.name === 'residence_id' && name !== 'residence_sync'),
-      )
+          .some(column => column.name === 'residence_id' && name !== 'residence_sync')
+      })
     const triggers = new Set(
       sqlite
         .prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'sync_%'")
         .all()
-        .map((row) => String(row.name)),
+        .map(row => String(row.name)),
     )
-    const missing = tables.flatMap((table) =>
-      ['insert', 'update', 'delete'].map((event) => `sync_${table}_${event}`).filter((name) => !triggers.has(name)),
-    )
+    const missing = tables.flatMap(table => {
+      return ['insert', 'update', 'delete'].map(event => `sync_${table}_${event}`).filter(name => !triggers.has(name))
+    })
     assert.ok(tables.length > 30)
     assert.deepEqual(missing, [], 'Ajouter les triggers de synchronisation dans une migration.')
     sqlite.close()
@@ -113,7 +115,7 @@ describe('synchronisation', () => {
       const fresh = await e.request('/stock', e.cookie)
       assert.equal(fresh.headers.get('x-cache'), 'miss')
       assert.deepEqual(
-        ((await fresh.json()) as { items: { name: string }[] }).items.map((entry) => entry.name),
+        ((await fresh.json()) as { items: { name: string }[] }).items.map(entry => entry.name),
         ['Café'],
       )
 

@@ -1,8 +1,10 @@
 import { Context, Effect, Layer } from 'effect'
-import { manager } from '../domain/CurrentUser.ts'
-import { currentDay, now } from '../domain/clock.ts'
-import { InvalidInput } from '../domain/errors.ts'
+
 import type { Me } from '../domain/accounts.ts'
+import { manager } from '../domain/CurrentUser.ts'
+import { InvalidInput } from '../domain/errors.ts'
+import { currentDay, now } from '../domain/clock.ts'
+import { onViolation, sql, Sql } from './Database.ts'
 import {
   PAGE_SIZE,
   type RevenueEntry,
@@ -17,19 +19,19 @@ import {
   vatBreakdown,
   type VatMode,
 } from '../domain/revenue.ts'
-import { onViolation, sql, Sql } from './Database.ts'
 
-const latest = (column: string) =>
-  `(SELECT e.${column} FROM revenue_entries e WHERE e.source_id=s.id AND e.residence_id=s.residence_id ORDER BY e.period DESC LIMIT 1)`
-const month = (column: string) =>
-  `(SELECT e.${column} FROM revenue_entries e WHERE e.source_id=s.id AND e.residence_id=s.residence_id AND e.period=?1)`
+const latest = (column: string) => {
+  return `(SELECT e.${column} FROM revenue_entries e WHERE e.source_id=s.id AND e.residence_id=s.residence_id ORDER BY e.period DESC LIMIT 1)`
+}
+const month = (column: string) => {
+  return `(SELECT e.${column} FROM revenue_entries e WHERE e.source_id=s.id AND e.residence_id=s.residence_id AND e.period=?1)`
+}
 const sourceFields = `s.id,s.name,s.description,s.vat_mode,s.vat_rate,${latest('period')} AS latest_period,
   ${latest('amount_cents')} AS latest_amount,${latest('vat_mode')} AS latest_vat_mode,
   ${month('amount_cents')} AS month_amount,${month('vat_mode')} AS month_vat_mode`
-const change =
-  (table: 'revenue_source_changes' | 'revenue_entry_changes', column: 'source_id' | 'entry_id') =>
-  (me: Me, at: string, id: string, before: unknown, after: unknown) =>
-    sql(
+const change = (table: 'revenue_source_changes' | 'revenue_entry_changes', column: 'source_id' | 'entry_id') => {
+  return (me: Me, at: string, id: string, before: unknown, after: unknown) => {
+    return sql(
       `INSERT INTO ${table}(id,residence_id,${column},actor_id,before_json,after_json,created_at) VALUES(?,?,?,?,?,?,?)`,
       crypto.randomUUID(),
       me.residenceId,
@@ -39,6 +41,8 @@ const change =
       JSON.stringify(after),
       at,
     )
+  }
+}
 const sourceChange = change('revenue_source_changes', 'source_id')
 const entryChange = change('revenue_entry_changes', 'entry_id')
 const sourceNameTaken = onViolation('UNIQUE constraint failed: revenue_sources.', () => new RevenueSourceNameTaken())

@@ -1,6 +1,7 @@
 import { Schema } from 'effect'
-import type { InvalidInput } from './errors.ts'
+
 import type { LotNotFound } from './lots.ts'
+import type { InvalidInput } from './errors.ts'
 import { CivilDate, IntegerBetween, LocalDateTime, OptionalText, RequiredText } from './shared.ts'
 
 export const StayInput = Schema.Struct({
@@ -86,11 +87,12 @@ export type StaysError =
   | DepartureFromNotice
   | InvalidInput
 
-export const inspectionAction = (status: 'planned' | 'done' | 'cancelled', updated: boolean) =>
-  status === 'done'
+export const inspectionAction = (status: 'planned' | 'done' | 'cancelled', updated: boolean) => {
+  return status === 'done'
     ? 'État des lieux réalisé'
     : status === 'cancelled'
       ? 'État des lieux annulé'
       : updated
         ? 'État des lieux déplacé ou modifié'
         : 'État des lieux planifié'
+}

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import type { CleaningDay, CleaningTaskDetail } from '../../src/domain/cleaning.ts'
-import { call, isNetworkError } from './api.ts'
-import { applyOps, type CleaningOp, isSatisfied, type NewCleaningOp } from './cleaningOps.ts'
+
 import { useQuery } from './data.ts'
-import { isReachable, reportReachable, subscribeToNetwork } from './network.ts'
 import { checkForChanges } from './sync.ts'
+import { call, isNetworkError } from './api.ts'
+import { isReachable, reportReachable, subscribeToNetwork } from './network.ts'
+import type { CleaningDay, CleaningTaskDetail } from '../../src/domain/cleaning.ts'
+import { applyOps, type CleaningOp, isSatisfied, type NewCleaningOp } from './cleaningOps.ts'
 
 const PREFIX = 'gresidence:offline:'
 const KEPT_DAYS = 4
@@ -52,8 +53,8 @@ const open = (id: string) => {
   if (stored.ops.length) queueMicrotask(() => void flush())
 }
 
-const send = (op: CleaningOp) =>
-  call((client) => {
+const send = (op: CleaningOp) => {
+  return call(client => {
     if (op.kind === 'item')
       return client.cleaning.item({ params: { id: op.itemId }, payload: { state: op.state, note: op.note, at: op.at } })
     if (op.kind === 'checkAll')
@@ -65,15 +66,48 @@ const send = (op: CleaningOp) =>
       })
     return client.cleaning.comment({ params: { id: op.taskId }, payload: { body: op.body, id: op.id, at: op.at } })
   })
+}
 
 const settle = (op: CleaningOp, failure?: string) => {
   stored = {
     ...stored,
-    ops: stored.ops.filter((candidate) => candidate.id !== op.id),
+    ops: stored.ops.filter(candidate => candidate.id !== op.id),
     failed: failure ? [...stored.failed, { op, message: failure }] : stored.failed,
   }
   persist()
   publish(failure ? {} : { sent: [...outbox.sent, { op, at: Date.now() }] })
+}
+
+const reconcile = async (op: CleaningOp, error: unknown): Promise<'sent' | 'failed' | 'offline'> => {
+  if (isNetworkError(error)) {
+    reportReachable(false)
+    return 'offline'
+  }
+  const message = error instanceof Error ? error.message : 'Envoi refusé.'
+  try {
+    const detail = await call(client => client.cleaning.task({ params: { id: op.taskId } }))
+    if (!isSatisfied(detail, op)) {
+      settle(op, message)
+      return 'failed'
+    }
+    settle(op)
+    return 'sent'
+  } catch (cause) {
+    if (isNetworkError(cause)) return 'offline'
+    settle(op, message)
+    return 'failed'
+  }
+}
+
+const flushOne = async (op: CleaningOp): Promise<'sent' | 'failed' | 'offline'> => {
+  try {
+    await send(op)
+  } catch (error) {
+    return reconcile(op, error)
+  }
+  reportReachable(true)
+  settle(op)
+  return 'sent'
 }
 
 export const flush = async () => {
@@ -82,28 +116,9 @@ export const flush = async () => {
   let sent = 0
   try {
     for (let op = stored.ops[0]; op; op = stored.ops[0]) {
-      try {
-        await send(op)
-        reportReachable(true)
-        settle(op)
-        sent++
-      } catch (error) {
-        if (isNetworkError(error)) {
-          reportReachable(false)
-          return
-        }
-        const message = error instanceof Error ? error.message : 'Envoi refusé.'
-        try {
-          const detail = await call((client) => client.cleaning.task({ params: { id: op.taskId } }))
-          if (isSatisfied(detail, op)) {
-            settle(op)
-            sent++
-          } else settle(op, message)
-        } catch (cause) {
-          if (isNetworkError(cause)) return
-          settle(op, message)
-        }
-      }
+      const outcome = await flushOne(op)
+      if (outcome === 'offline') return
+      if (outcome === 'sent') sent++
     }
   } finally {
     publish({ flushing: false })
@@ -128,7 +143,7 @@ export const enqueue = (userId: string, op: NewCleaningOp) => {
 
 export const dismissFailure = (userId: string, opId: string) => {
   open(userId)
-  stored = { ...stored, failed: stored.failed.filter((failure) => failure.op.id !== opId) }
+  stored = { ...stored, failed: stored.failed.filter(failure => failure.op.id !== opId) }
   persist()
   publish({})
 }
@@ -149,14 +164,14 @@ const saveDay = (userId: string, day: CleaningDay) => {
   open(userId)
   const days = { ...stored.days, [day.day]: { day, savedAt: new Date().toISOString() } }
   const kept = Object.keys(days).sort().slice(-KEPT_DAYS)
-  stored = { ...stored, days: Object.fromEntries(kept.map((key) => [key, days[key]!])) }
+  stored = { ...stored, days: Object.fromEntries(kept.map(key => [key, days[key]!])) }
   persist()
 }
 
 const saveTask = (userId: string, detail: CleaningTaskDetail) => {
   open(userId)
   const snapshot = stored.days[detail.task.day]
-  if (!snapshot?.day.tasks.some((other) => other.task.id === detail.task.id)) return
+  if (!snapshot?.day.tasks.some(other => other.task.id === detail.task.id)) return
   stored = {
     ...stored,
     days: {
@@ -165,7 +180,7 @@ const saveTask = (userId: string, detail: CleaningTaskDetail) => {
         ...snapshot,
         day: {
           ...snapshot.day,
-          tasks: snapshot.day.tasks.map((other) => (other.task.id === detail.task.id ? detail : other)),
+          tasks: snapshot.day.tasks.map(other => (other.task.id === detail.task.id ? detail : other)),
         },
       },
     },
@@ -185,7 +200,7 @@ type Loaded<A> = { value: A; savedAt: string | null; loadedAt: number }
 
 const loadDay = async (userId: string, date: string): Promise<Loaded<CleaningDay>> => {
   try {
-    const day = await call((client) => client.cleaning.day({ query: { day: date } }))
+    const day = await call(client => client.cleaning.day({ query: { day: date } }))
     saveDay(userId, day)
     return { value: day, savedAt: null, loadedAt: Date.now() }
   } catch (error) {
@@ -196,14 +211,14 @@ const loadDay = async (userId: string, date: string): Promise<Loaded<CleaningDay
 
 const loadTask = async (userId: string, id: string): Promise<Loaded<CleaningTaskDetail>> => {
   try {
-    const detail = await call((client) => client.cleaning.task({ params: { id } }))
+    const detail = await call(client => client.cleaning.task({ params: { id } }))
     saveTask(userId, detail)
     return { value: detail, savedAt: null, loadedAt: Date.now() }
   } catch (error) {
     return offlineCopy(error, () => {
       open(userId)
       for (const snapshot of Object.values(stored.days)) {
-        const detail = snapshot.day.tasks.find((other) => other.task.id === id)
+        const detail = snapshot.day.tasks.find(other => other.task.id === id)
         if (detail) return { value: detail, savedAt: snapshot.savedAt, loadedAt: Date.now() }
       }
       return undefined
@@ -223,19 +238,16 @@ export function useOutbox(userId: string) {
   return useSyncExternalStore(subscribe, () => outbox)
 }
 
-const pendingSince = (box: Outbox, loadedAt: number) => [
-  ...box.sent.filter((entry) => entry.at > loadedAt).map((entry) => entry.op),
-  ...box.ops,
-]
+const pendingSince = (box: Outbox, loadedAt: number) => {
+  return [...box.sent.filter(entry => entry.at > loadedAt).map(entry => entry.op), ...box.ops]
+}
 
 function useReconnect(refresh: () => Promise<void>) {
-  useEffect(
-    () =>
-      subscribeToNetwork(() => {
-        if (isReachable()) void refresh()
-      }),
-    [refresh],
-  )
+  useEffect(() => {
+    return subscribeToNetwork(() => {
+      if (isReachable()) void refresh()
+    })
+  }, [refresh])
 }
 
 const nothing = () => Promise.resolve(null)
@@ -253,22 +265,20 @@ export function useCleaningDay(userId: string, author: string, date: string) {
   return {
     ...result,
     savedAt: loaded?.savedAt ?? null,
-    data: loaded ? { ...loaded.value, tasks: loaded.value.tasks.map((detail) => applyOps(detail, ops, author)) } : null,
+    data: loaded ? { ...loaded.value, tasks: loaded.value.tasks.map(detail => applyOps(detail, ops, author)) } : null,
   }
 }
 
 export function useCleaningTask(userId: string, author: string, id: string, online: boolean) {
-  const load = useCallback(
-    async (): Promise<Loaded<CleaningTaskDetail>> =>
-      online
-        ? {
-            value: await call((client) => client.cleaning.task({ params: { id } })),
-            savedAt: null,
-            loadedAt: Date.now(),
-          }
-        : loadTask(userId, id),
-    [userId, id, online],
-  )
+  const load = useCallback(async (): Promise<Loaded<CleaningTaskDetail>> => {
+    return online
+      ? {
+          value: await call(client => client.cleaning.task({ params: { id } })),
+          savedAt: null,
+          loadedAt: Date.now(),
+        }
+      : loadTask(userId, id)
+  }, [userId, id, online])
   const result = useQuery('cleaning-task:' + id, load)
   const box = useOutbox(userId)
   useReconnect(result.refresh)

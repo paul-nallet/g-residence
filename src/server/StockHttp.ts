@@ -1,8 +1,9 @@
 import { Effect } from 'effect'
 import { HttpApiBuilder } from 'effect/http-api'
+
 import { Api } from '../api/Api.ts'
-import type { StockError } from '../domain/stock.ts'
 import { Stock } from '../services/Stock.ts'
+import type { StockError } from '../domain/stock.ts'
 import { conflict, httpErrors, notFound } from './errors.ts'
 
 const toHttp = httpErrors<StockError>({

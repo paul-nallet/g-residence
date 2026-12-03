@@ -1,9 +1,10 @@
-import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { netOf, revenueYear, vatBreakdown } from '../src/domain/revenue.ts'
-import { createApiHandler } from '../src/server/Http.ts'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
 import { database } from './helpers/database.ts'
+import { createApiHandler } from '../src/server/Http.ts'
+import { netOf, revenueYear, vatBreakdown } from '../src/domain/revenue.ts'
 
 type Page = {
   items: {
@@ -26,8 +27,8 @@ const environment = async () => {
   const { port, sqlite } = database(),
     web = createApiHandler(port)
   let cookie = ''
-  const request = (path: string, method = 'GET', body?: unknown, session = cookie, origin = 'http://localhost') =>
-    web.handler(
+  const request = (path: string, method = 'GET', body?: unknown, session = cookie, origin = 'http://localhost') => {
+    return web.handler(
       new Request('http://localhost/api' + path, {
         method,
         headers: {
@@ -38,6 +39,7 @@ const environment = async () => {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     )
+  }
   const setup = await request('/auth/setup', 'POST', {
     name: 'Gestionnaire',
     residenceName: 'Résidence test',
@@ -71,12 +73,14 @@ test('TVA : HT arrondi au centime le plus proche, TVA par différence, source HT
   assert.deepEqual(vatBreakdown(510, 'ht', null), { vat_mode: 'ht', vat_rate: null, net_cents: 510, vat_cents: null })
 })
 
-const entry = (source_id: string, period: string, amount_cents: number, mode: 'ttc' | 'ht' = 'ttc') => ({
-  source_id,
-  period,
-  amount_cents,
-  ...vatBreakdown(amount_cents, mode, mode === 'ttc' ? 2000 : null),
-})
+const entry = (source_id: string, period: string, amount_cents: number, mode: 'ttc' | 'ht' = 'ttc') => {
+  return {
+    source_id,
+    period,
+    amount_cents,
+    ...vatBreakdown(amount_cents, mode, mode === 'ttc' ? 2000 : null),
+  }
+}
 
 test('récapitulatif annuel : totaux par source et par mois, HT, TTC et TVA, export protégé', () => {
   const recap = revenueYear(
@@ -128,11 +132,11 @@ test('prestations : sources, saisie mensuelle, corrections, récapitulatif et is
     assert.equal((await e.request('/revenue', 'POST', { name: 'Laverie', description: '', ...ht })).status, 200)
     let list = (await (await e.request('/revenue?month=2026-09')).json()) as Page
     assert.deepEqual(
-      list.items.map((item) => item.name),
+      list.items.map(item => item.name),
       ['Café', 'Laverie'],
     )
     assert.equal(list.pending, 2)
-    const [cafe, laverie] = list.items.map((item) => item.id)
+    const [cafe, laverie] = list.items.map(item => item.id)
     const path = '/revenue/' + cafe + '/entries'
     for (const period of ['2026-13', '2026-9', '2999-01'])
       assert.equal((await e.request(path, 'POST', { period, amount_cents: 100, comment: '' })).status, 400)
@@ -167,7 +171,7 @@ test('prestations : sources, saisie mensuelle, corrections, récapitulatif et is
       total: number
     }
     assert.deepEqual(
-      history.items.map((row) => row.period),
+      history.items.map(row => row.period),
       ['2026-09', '2026-08'],
     )
     assert.equal(history.items[0]!.actor, 'Gestionnaire')
@@ -183,7 +187,7 @@ test('prestations : sources, saisie mensuelle, corrections, récapitulatif et is
     )
     history = (await (await e.request(path)).json()) as typeof history
     assert.deepEqual(
-      history.items.map((row) => [row.period, row.amount_cents]),
+      history.items.map(row => [row.period, row.amount_cents]),
       [
         ['2026-09', 15490],
         ['2026-07', 9950],
@@ -205,7 +209,7 @@ test('prestations : sources, saisie mensuelle, corrections, récapitulatif et is
       tsv: string
     }
     assert.deepEqual(
-      recap.rows.map((row) => [row.name, row.total, row.total_net]),
+      recap.rows.map(row => [row.name, row.total, row.total_net]),
       [
         ['Café et snacks', 25440, 12908 + 8292],
         ['Laverie', 510, 510],
@@ -305,7 +309,7 @@ test('TVA : nature et taux figés à la saisie, repris à la correction et trac�
     }
     let history = (await (await e.request(path)).json()) as History
     assert.deepEqual(
-      history.items.map((row) => [row.period, row.vat_rate, row.net_cents, row.vat_cents]),
+      history.items.map(row => [row.period, row.vat_rate, row.net_cents, row.vat_cents]),
       [
         ['2026-09', 1000, 10000, 1000],
         ['2026-08', 2000, 9167, 1833],
@@ -323,7 +327,7 @@ test('TVA : nature et taux figés à la saisie, repris à la correction et trac�
     )
     history = (await (await e.request(path)).json()) as History
     assert.deepEqual(
-      history.items.map((row) => [row.period, row.vat_mode, row.vat_rate, row.net_cents, row.vat_cents]),
+      history.items.map(row => [row.period, row.vat_mode, row.vat_rate, row.net_cents, row.vat_cents]),
       [
         ['2026-09', 'ttc', 1000, 10000, 1000],
         ['2026-08', 'ht', null, 9000, null],
@@ -366,7 +370,7 @@ test('migration TVA : saisies existantes passées TTC au taux par défaut', () =
     sqlite
       .prepare('SELECT vat_mode,vat_rate,net_cents,vat_cents FROM revenue_entries ORDER BY id')
       .all()
-      .map((row) => ({ ...row })),
+      .map(row => ({ ...row })),
     [
       { vat_mode: 'ttc', vat_rate: 2000, net_cents: 10000, vat_cents: 2000 },
       { vat_mode: 'ttc', vat_rate: 2000, net_cents: 3, vat_cents: 0 },

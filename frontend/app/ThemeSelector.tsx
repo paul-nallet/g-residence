@@ -1,5 +1,5 @@
-import { Selector } from '@astryxdesign/core/Selector'
 import { Monitor, Moon, Sun } from 'lucide-react'
+import { Selector } from '@astryxdesign/core/Selector'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
@@ -17,7 +17,7 @@ export function ThemeSelector({ mode, onChange }: { mode: ThemeMode; onChange: (
         { value: 'dark', label: 'Sombre', icon: Moon },
         { value: 'system', label: 'Système', icon: Monitor },
       ]}
-      onChange={(value) => {
+      onChange={value => {
         if (value === 'light' || value === 'dark' || value === 'system') onChange(value)
       }}
     />

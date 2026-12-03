@@ -11,7 +11,7 @@ const set = (value: InstallPrompt | null) => {
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('beforeinstallprompt', (event) => {
+  window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault()
     set(event as InstallPrompt)
   })

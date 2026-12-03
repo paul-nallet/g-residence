@@ -1,5 +1,6 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SearchSource } from '@astryxdesign/core/Typeahead'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+
 import { messageOf } from '../lib/api.ts'
 import { checkForChanges } from '../lib/sync.ts'
 import { expand, secondaryView } from './engine.ts'
@@ -31,13 +32,13 @@ export function useCommandBar(root: CommandView) {
       const { view } = topRef.current
       try {
         const groups = await view.search(query)
-        return groups.flatMap((group) =>
-          group.items.map((item) => {
+        return groups.flatMap(group => {
+          return group.items.map(item => {
             const id = view.id + '|' + group.title + '|' + item.id
             rows.current.set(id, item)
             return { id, label: item.title, auxiliaryData: { group: group.title, item } }
-          }),
-        )
+          })
+        })
       } catch (error) {
         setNotice({ tone: 'error', text: messageOf(error) })
         return []
@@ -49,7 +50,7 @@ export function useCommandBar(root: CommandView) {
   const push = useCallback(
     (view: CommandView, query: string) => {
       setNotice(null)
-      setFrames((current) => {
+      setFrames(current => {
         const base = anchored(current, root)
         return [...base.slice(0, -1), { view: base.at(-1)?.view ?? root, query }, { view, query: '' }]
       })
@@ -58,16 +59,14 @@ export function useCommandBar(root: CommandView) {
   )
   const pop = useCallback(() => {
     setNotice(null)
-    setFrames((current) => (current.length > 1 ? current.slice(0, -1) : current))
+    setFrames(current => (current.length > 1 ? current.slice(0, -1) : current))
   }, [])
-  const popToList = useCallback(
-    () =>
-      setFrames((current) => {
-        const index = current.findLastIndex((frame) => frame.view.kind === 'list')
-        return current.slice(0, Math.max(index, 0) + 1)
-      }),
-    [],
-  )
+  const popToList = useCallback(() => {
+    return setFrames(current => {
+      const index = current.findLastIndex(frame => frame.view.kind === 'list')
+      return current.slice(0, Math.max(index, 0) + 1)
+    })
+  }, [])
   const reset = useCallback(() => {
     setFrames([{ view: root, query: '' }])
     setNotice(null)
@@ -100,7 +99,7 @@ export function useCommandBar(root: CommandView) {
     top,
     trail: stack
       .slice(1)
-      .map((frame) => frame.view.title)
+      .map(frame => frame.view.title)
       .filter((title, index, titles) => title !== titles[index - 1]),
     busy,
     notice,

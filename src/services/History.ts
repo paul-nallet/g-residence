@@ -8,8 +8,8 @@ export const auditStatement = (
   action: string,
   before: unknown,
   after: unknown,
-): Statement =>
-  sql(
+): Statement => {
+  return sql(
     'INSERT INTO history(id,residence_id,lot_id,actor_id,action,before_json,after_json,created_at) VALUES(?,?,?,?,?,?,?,?)',
     crypto.randomUUID(),
     me.residenceId,
@@ -20,3 +20,4 @@ export const auditStatement = (
     JSON.stringify(after),
     at,
   )
+}

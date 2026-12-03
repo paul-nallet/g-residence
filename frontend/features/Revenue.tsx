@@ -1,16 +1,25 @@
 import { useCallback, useState } from 'react'
-import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
-import { Heading } from '@astryxdesign/core/Heading'
 import { Link } from '@astryxdesign/core/Link'
-import { Selector } from '@astryxdesign/core/Selector'
-import { HStack, VStack } from '@astryxdesign/core/Stack'
-import { Table, proportional, useTablePagination } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
+import { Button } from '@astryxdesign/core/Button'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Selector } from '@astryxdesign/core/Selector'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { Token } from '@astryxdesign/core/Token'
+import { HStack, VStack } from '@astryxdesign/core/Stack'
+import { Table, proportional, useTablePagination } from '@astryxdesign/core/Table'
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+
+import { call } from '../lib/api.ts'
+import { copyText } from '../lib/clipboard.ts'
+import { useDetailCrumb } from '../app/crumb.ts'
+import { today } from '../../src/domain/rules.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
+import { useMutation, useQuery } from '../lib/data.ts'
+import { useHashPage, useHashParam } from '../lib/hashParams.ts'
+import { Editor, Feedback, Loading, PeriodNav } from './shared.tsx'
 import {
   DEFAULT_VAT_RATE,
   type RevenueEntry,
@@ -22,13 +31,6 @@ import {
   vatRates,
   type VatRate,
 } from '../../src/domain/revenue.ts'
-import { today } from '../../src/domain/rules.ts'
-import { useDetailCrumb } from '../app/crumb.ts'
-import { PageLayout } from '../app/PageLayout.tsx'
-import { call } from '../lib/api.ts'
-import { useHashPage, useHashParam } from '../lib/hashParams.ts'
-import { copyText } from '../lib/clipboard.ts'
-import { useMutation, useQuery } from '../lib/data.ts'
 import {
   barRadius,
   chartColors,
@@ -44,7 +46,6 @@ import {
   xAxisProps,
   yAxisProps,
 } from './charts.tsx'
-import { Editor, Feedback, Loading, PeriodNav } from './shared.tsx'
 
 const money = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 const euros = (cents: number) => money.format(cents / 100)
@@ -53,15 +54,16 @@ const modeOptions = [
   { value: 'ttc', label: 'TTC, avec taux de TVA' },
   { value: 'ht', label: 'HT, sans taux' },
 ]
-const rateOptions = vatRates.map((rate) => ({ value: String(rate), label: vatLabel('ttc', rate).slice(4) }))
+const rateOptions = vatRates.map(rate => ({ value: String(rate), label: vatLabel('ttc', rate).slice(4) }))
 const compact = new Intl.NumberFormat('fr-FR', {
   style: 'currency',
   currency: 'EUR',
   notation: 'compact',
   maximumFractionDigits: 1,
 })
-const periodLabel = (period: string, month: 'long' | 'short' = 'long') =>
-  new Intl.DateTimeFormat('fr-FR', { month, year: 'numeric', timeZone: 'UTC' }).format(new Date(period + '-01'))
+const periodLabel = (period: string, month: 'long' | 'short' = 'long') => {
+  return new Intl.DateTimeFormat('fr-FR', { month, year: 'numeric', timeZone: 'UTC' }).format(new Date(period + '-01'))
+}
 const shiftPeriod = (period: string, amount: number) => {
   const date = new Date(period + '-01')
   date.setUTCMonth(date.getUTCMonth() + amount)
@@ -100,17 +102,15 @@ function SourceEditor({ source, close, saved }: { source?: RevenueSource; close:
       close={close}
       busy={mutation.busy}
       error={mutation.error}
-      submit={() =>
-        void mutation.run(
-          () =>
-            call((client) =>
-              source
-                ? client.revenue.update({ params: { id: source.id }, payload })
-                : client.revenue.create({ payload }),
-            ),
-          saved,
-        )
-      }
+      submit={() => {
+        return void mutation.run(() => {
+          return call(client => {
+            return source
+              ? client.revenue.update({ params: { id: source.id }, payload })
+              : client.revenue.create({ payload })
+          })
+        }, saved)
+      }}
     >
       <TextInput
         label="Nom de la source"
@@ -124,7 +124,7 @@ function SourceEditor({ source, close, saved }: { source?: RevenueSource; close:
       <Selector
         label="Saisie des montants"
         value={mode}
-        onChange={(value) => setMode(value === 'ht' ? 'ht' : 'ttc')}
+        onChange={value => setMode(value === 'ht' ? 'ht' : 'ttc')}
         options={modeOptions}
       />
       {mode === 'ttc' && <Selector label="Taux de TVA" value={rate} onChange={setRate} options={rateOptions} />}
@@ -172,15 +172,13 @@ function EntryEditor({
       submit={() => {
         if (cents === null) return
         const payload = { period: selected, amount_cents: cents, comment }
-        void mutation.run(
-          () =>
-            call((client) =>
-              entry
-                ? client.revenue.correct({ params: { id: source.id, entryId: entry.id }, payload })
-                : client.revenue.record({ params: { id: source.id }, payload }),
-            ),
-          saved,
-        )
+        void mutation.run(() => {
+          return call(client => {
+            return entry
+              ? client.revenue.correct({ params: { id: source.id, entryId: entry.id }, payload })
+              : client.revenue.record({ params: { id: source.id }, payload })
+          })
+        }, saved)
       }}
     >
       <Text>{source.name}</Text>
@@ -190,7 +188,7 @@ function EntryEditor({
           label="Année"
           value={year}
           onChange={setYear}
-          options={years.map((value) => ({ value, label: value }))}
+          options={years.map(value => ({ value, label: value }))}
         />
       </HStack>
       {future && <Feedback error="Le mois saisi ne peut pas être dans le futur." />}
@@ -236,7 +234,7 @@ function RevenueChart({
 }) {
   const current = today()
   const last = Math.max(
-    months.findLastIndex((value) => value !== null),
+    months.findLastIndex(value => value !== null),
     year === Number(current.slice(0, 4))
       ? Number(current.slice(5, 7)) - 1
       : year < Number(current.slice(0, 4))
@@ -263,17 +261,17 @@ function RevenueChart({
       >
         <CartesianGrid {...gridProps} />
         <XAxis dataKey="month" {...xAxisProps} />
-        <YAxis yAxisId="month" {...yAxisProps} tickFormatter={(value) => compact.format(value)} />
+        <YAxis yAxisId="month" {...yAxisProps} tickFormatter={value => compact.format(value)} />
         <YAxis
           yAxisId="cumulative"
           orientation="right"
           {...yAxisProps}
           tick={coloredTick(chartColors.orange)}
-          tickFormatter={(value) => compact.format(value)}
+          tickFormatter={value => compact.format(value)}
         />
         <Tooltip
           {...tooltipProps}
-          content={chartTooltip<(typeof data)[number]>((row) => periodLabel(row.period), tooltipValue)}
+          content={chartTooltip<(typeof data)[number]>(row => periodLabel(row.period), tooltipValue)}
         />
         <Legend {...legendProps} content={<ChartLegend />} />
         <Bar
@@ -299,9 +297,9 @@ function RevenueChart({
 
 function SourceRecap({ source, version }: { source: RevenueSource; version: number }) {
   const [year, setYear] = useState(Number(today().slice(0, 4)))
-  const load = useCallback(() => call((client) => client.revenue.year({ params: { year } })), [year])
+  const load = useCallback(() => call(client => client.revenue.year({ params: { year } })), [year])
   const result = useQuery(`revenue-year:${year}:${version}`, load)
-  const row = result.data?.rows.find((item) => item.id === source.id)
+  const row = result.data?.rows.find(item => item.id === source.id)
   return (
     <VStack gap={3}>
       <HStack gap={3} wrap="wrap" hAlign="between" vAlign="center">
@@ -336,7 +334,7 @@ function SourceRecap({ source, version }: { source: RevenueSource; version: numb
 }
 
 export function RevenueSourceDetail({ id }: { id: string }) {
-  const load = useCallback(() => call((client) => client.revenue.detail({ params: { id } })), [id]),
+  const load = useCallback(() => call(client => client.revenue.detail({ params: { id } })), [id]),
     result = useQuery('revenue-source:' + id, load)
   useDetailCrumb(result.data?.name ?? '')
   if (!result.data)
@@ -355,7 +353,7 @@ function SourceHistory({ source, changed }: { source: RevenueSource; changed: ()
     [success, setSuccess] = useState(''),
     [version, setVersion] = useState(0)
   const load = useCallback(
-    () => call((client) => client.revenue.entries({ params: { id: source.id }, query: { page } })),
+    () => call(client => client.revenue.entries({ params: { id: source.id }, query: { page } })),
     [source.id, page],
   )
   const result = useQuery(`revenue-entries:${source.id}:${page}`, load)
@@ -404,30 +402,32 @@ function SourceHistory({ source, changed }: { source: RevenueSource; changed: ()
               key: 'period',
               header: 'Mois',
               width: proportional(1),
-              renderCell: (row) => <Text>{periodLabel(row.period)}</Text>,
+              renderCell: row => <Text>{periodLabel(row.period)}</Text>,
             },
             {
               key: 'amount_cents',
               header: 'Montant saisi',
               width: proportional(1),
-              renderCell: (row) => (
-                <VStack gap={1}>
-                  <Text>{amountLabel(row.amount_cents, row.vat_mode)}</Text>
-                  {row.vat_mode === 'ttc' && <Text type="supporting">{vatLabel(row.vat_mode, row.vat_rate)}</Text>}
-                </VStack>
-              ),
+              renderCell: row => {
+                return (
+                  <VStack gap={1}>
+                    <Text>{amountLabel(row.amount_cents, row.vat_mode)}</Text>
+                    {row.vat_mode === 'ttc' && <Text type="supporting">{vatLabel(row.vat_mode, row.vat_rate)}</Text>}
+                  </VStack>
+                )
+              },
             },
             {
               key: 'net_cents',
               header: 'HT',
               width: proportional(1),
-              renderCell: (row) => <Text>{euros(row.net_cents)}</Text>,
+              renderCell: row => <Text>{euros(row.net_cents)}</Text>,
             },
             {
               key: 'vat_cents',
               header: 'TVA',
               width: proportional(1),
-              renderCell: (row) => <Text>{row.vat_cents === null ? '—' : euros(row.vat_cents)}</Text>,
+              renderCell: row => <Text>{row.vat_cents === null ? '—' : euros(row.vat_cents)}</Text>,
             },
             { key: 'comment', header: 'Commentaire', width: proportional(2) },
             { key: 'actor', header: 'Saisi ou corrigé par', width: proportional(1) },
@@ -435,13 +435,15 @@ function SourceHistory({ source, changed }: { source: RevenueSource; changed: ()
               key: 'actions',
               header: 'Actions',
               width: proportional(1),
-              renderCell: (row) => (
-                <Button
-                  label="Corriger"
-                  aria-label={'Corriger la saisie de ' + periodLabel(row.period)}
-                  onClick={() => setEditor(row)}
-                />
-              ),
+              renderCell: row => {
+                return (
+                  <Button
+                    label="Corriger"
+                    aria-label={'Corriger la saisie de ' + periodLabel(row.period)}
+                    onClick={() => setEditor(row)}
+                  />
+                )
+              },
             },
           ]}
         />
@@ -493,50 +495,54 @@ type YearData = {
   gross: { months: ReadonlyArray<number>; total: number }
   vat: { months: ReadonlyArray<number>; total: number }
 }
-const yearLines = (data: YearData): YearLine[] => [
-  ...data.rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    nature: 'Saisie ' + vatLabel(row.vat_mode, row.vat_rate),
-    footer: false,
-    months: row.months,
-    net: row.total_net,
-    vat: row.total_vat,
-  })),
-  {
-    id: 'net',
-    name: 'Total HT',
-    nature: 'Toutes sources',
-    footer: true,
-    months: data.net.months,
-    net: data.net.total,
-    vat: null,
-  },
-  {
-    id: 'gross',
-    name: 'Total TTC',
-    nature: 'Sources saisies TTC',
-    footer: true,
-    months: data.gross.months,
-    net: null,
-    vat: null,
-  },
-  {
-    id: 'vat',
-    name: 'TVA',
-    nature: 'Sources saisies TTC',
-    footer: true,
-    months: data.vat.months,
-    net: null,
-    vat: data.vat.total,
-  },
-]
+const yearLines = (data: YearData): YearLine[] => {
+  return [
+    ...data.rows.map(row => {
+      return {
+        id: row.id,
+        name: row.name,
+        nature: 'Saisie ' + vatLabel(row.vat_mode, row.vat_rate),
+        footer: false,
+        months: row.months,
+        net: row.total_net,
+        vat: row.total_vat,
+      }
+    }),
+    {
+      id: 'net',
+      name: 'Total HT',
+      nature: 'Toutes sources',
+      footer: true,
+      months: data.net.months,
+      net: data.net.total,
+      vat: null,
+    },
+    {
+      id: 'gross',
+      name: 'Total TTC',
+      nature: 'Sources saisies TTC',
+      footer: true,
+      months: data.gross.months,
+      net: null,
+      vat: null,
+    },
+    {
+      id: 'vat',
+      name: 'TVA',
+      nature: 'Sources saisies TTC',
+      footer: true,
+      months: data.vat.months,
+      net: null,
+      vat: data.vat.total,
+    },
+  ]
+}
 
 export function RevenueYear() {
   const [year, setYear] = useState(Number(today().slice(0, 4))),
     [copied, setCopied] = useState(''),
     [manual, setManual] = useState(false)
-  const load = useCallback(() => call((client) => client.revenue.year({ params: { year } })), [year]),
+  const load = useCallback(() => call(client => client.revenue.year({ params: { year } })), [year]),
     result = useQuery('revenue-year:' + year, load)
   useDetailCrumb('Récapitulatif ' + year)
   const select = (next: number) => {
@@ -546,7 +552,8 @@ export function RevenueYear() {
   }
   const copy = async () => {
     setCopied('')
-    if (await copyText(result.data!.tsv, navigator.clipboard)) {
+    const copied = await copyText(result.data!.tsv, navigator.clipboard)
+    if (copied) {
       setCopied('Tableau copié. Vous pouvez le coller dans Excel.')
       setManual(false)
     } else {
@@ -554,7 +561,7 @@ export function RevenueYear() {
       setCopied('La copie automatique est indisponible. Sélectionnez le tableau ci-dessous et copiez-le manuellement.')
     }
   }
-  const periods = monthOptions.map((option) => `${year}-${option.value}`)
+  const periods = monthOptions.map(option => `${year}-${option.value}`)
   return (
     <PageLayout
       header={
@@ -589,9 +596,9 @@ export function RevenueYear() {
               <RevenueChart
                 year={year}
                 unit="HT"
-                months={result.data.net.months.map((value, index) =>
-                  result.data!.rows.some((row) => row.months[index] !== null) ? value : null,
-                )}
+                months={result.data.net.months.map((value, index) => {
+                  return result.data!.rows.some(row => row.months[index] !== null) ? value : null
+                })}
               />
             </VStack>
           </Card>
@@ -605,8 +612,8 @@ export function RevenueYear() {
                   key: 'name',
                   header: 'Source',
                   width: proportional(2),
-                  renderCell: (row: YearLine) =>
-                    row.footer ? (
+                  renderCell: (row: YearLine) => {
+                    return row.footer ? (
                       <VStack gap={1}>
                         <Text type="label">{row.name}</Text>
                         <Text type="supporting">{row.nature}</Text>
@@ -616,16 +623,19 @@ export function RevenueYear() {
                         <Link href={'#services/' + row.id}>{row.name}</Link>
                         <Text type="supporting">{row.nature}</Text>
                       </VStack>
-                    ),
+                    )
+                  },
                 },
-                ...periods.map((period, index) => ({
-                  key: period,
-                  header: periodLabel(period, 'short'),
-                  width: proportional(1),
-                  renderCell: (row: YearLine) => (
-                    <Text>{row.months[index] === null ? '—' : euros(row.months[index]!)}</Text>
-                  ),
-                })),
+                ...periods.map((period, index) => {
+                  return {
+                    key: period,
+                    header: periodLabel(period, 'short'),
+                    width: proportional(1),
+                    renderCell: (row: YearLine) => {
+                      return <Text>{row.months[index] === null ? '—' : euros(row.months[index]!)}</Text>
+                    },
+                  }
+                }),
                 {
                   key: 'net',
                   header: 'Total HT',
@@ -670,7 +680,7 @@ export function Revenue() {
     [adding, setAdding] = useState(false),
     [recording, setRecording] = useState<RevenueSource | null>(null),
     [success, setSuccess] = useState('')
-  const load = useCallback(() => call((client) => client.revenue.list({ query: { month, page } })), [month, page])
+  const load = useCallback(() => call(client => client.revenue.list({ query: { month, page } })), [month, page])
   const result = useQuery(`revenue:${month}:${page}`, load)
   const pagination = useTablePagination<RevenueSource>({
     page,
@@ -730,53 +740,62 @@ export function Revenue() {
               key: 'name',
               header: 'Source',
               width: proportional(2),
-              renderCell: (row) => (
-                <VStack gap={1}>
-                  <Link href={'#services/' + row.id}>{row.name}</Link>
-                  <Text type="supporting">
-                    {'Saisie ' +
-                      vatLabel(row.vat_mode, row.vat_rate) +
-                      (row.description ? ' · ' + row.description : '')}
-                  </Text>
-                </VStack>
-              ),
+              renderCell: row => {
+                return (
+                  <VStack gap={1}>
+                    <Link href={'#services/' + row.id}>{row.name}</Link>
+                    <Text type="supporting">
+                      {'Saisie ' +
+                        vatLabel(row.vat_mode, row.vat_rate) +
+                        (row.description ? ' · ' + row.description : '')}
+                    </Text>
+                  </VStack>
+                )
+              },
             },
             {
               key: 'latest_amount',
               header: 'Dernière saisie',
               width: proportional(2),
-              renderCell: (row) => (
-                <VStack gap={1}>
-                  <Text>
-                    {row.latest_amount === null ? 'Aucune saisie' : amountLabel(row.latest_amount, row.latest_vat_mode)}
-                  </Text>
-                  {row.latest_period && <Text type="supporting">{periodLabel(row.latest_period)}</Text>}
-                </VStack>
-              ),
+              renderCell: row => {
+                return (
+                  <VStack gap={1}>
+                    <Text>
+                      {row.latest_amount === null
+                        ? 'Aucune saisie'
+                        : amountLabel(row.latest_amount, row.latest_vat_mode)}
+                    </Text>
+                    {row.latest_period && <Text type="supporting">{periodLabel(row.latest_period)}</Text>}
+                  </VStack>
+                )
+              },
             },
             {
               key: 'month_amount',
               header: 'Mois suivi',
               width: proportional(1),
-              renderCell: (row) =>
-                row.month_amount === null ? (
+              renderCell: row => {
+                return row.month_amount === null ? (
                   <Token label="À saisir" color="gray" />
                 ) : (
                   <Token label={amountLabel(row.month_amount, row.month_vat_mode)} color="green" />
-                ),
+                )
+              },
             },
             {
               key: 'actions',
               header: 'Actions',
               width: proportional(2),
-              renderCell: (row) => (
-                <HStack gap={2} wrap="wrap">
-                  {row.month_amount === null && month <= today().slice(0, 7) && (
-                    <Button label="Saisir" aria-label={'Saisir ' + row.name} onClick={() => setRecording(row)} />
-                  )}
-                  <Button label="Historique" aria-label={'Historique de ' + row.name} href={'#services/' + row.id} />
-                </HStack>
-              ),
+              renderCell: row => {
+                return (
+                  <HStack gap={2} wrap="wrap">
+                    {row.month_amount === null && month <= today().slice(0, 7) && (
+                      <Button label="Saisir" aria-label={'Saisir ' + row.name} onClick={() => setRecording(row)} />
+                    )}
+                    <Button label="Historique" aria-label={'Historique de ' + row.name} href={'#services/' + row.id} />
+                  </HStack>
+                )
+              },
             },
           ]}
         />

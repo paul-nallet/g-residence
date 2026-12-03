@@ -1,8 +1,9 @@
 import { Effect } from 'effect'
+
+import { sql, type Sql } from './Database.ts'
 import type { Me } from '../domain/accounts.ts'
 import type { ReportRow } from '../domain/agenda.ts'
 import { addDays, appointmentInstant, parisDate } from '../domain/rules.ts'
-import { sql, type Sql } from './Database.ts'
 
 type Activity = Omit<ReportRow, 'firstName' | 'lastName'>
 
@@ -98,10 +99,12 @@ export const reportActivities = Effect.fn('Agenda.activities')(function* (
           FROM users WHERE residence_id=? AND created_at>=? AND created_at<?`)
       : Effect.succeed([]),
   ])
-  return groups.flat().map((row): ReportRow => ({
-    ...row,
-    date: row.date.includes('T') ? parisDate(row.date) : row.date,
-    lastName: '',
-    firstName: '',
-  }))
+  return groups.flat().map((row): ReportRow => {
+    return {
+      ...row,
+      date: row.date.includes('T') ? parisDate(row.date) : row.date,
+      lastName: '',
+      firstName: '',
+    }
+  })
 })

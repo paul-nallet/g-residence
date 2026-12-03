@@ -1,18 +1,19 @@
 import { useCallback, useState } from 'react'
+import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { TextArea } from '@astryxdesign/core/TextArea'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Table, proportional, useTablePagination } from '@astryxdesign/core/Table'
-import { Text } from '@astryxdesign/core/Text'
-import { TextArea } from '@astryxdesign/core/TextArea'
-import { Token } from '@astryxdesign/core/Token'
-import type { Me } from '../../src/domain/accounts.ts'
-import type { FeedbackEntry, FeedbackKind } from '../../src/domain/feedback.ts'
-import { PageLayout } from '../app/PageLayout.tsx'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+
 import { call } from '../lib/api.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
+import type { Me } from '../../src/domain/accounts.ts'
 import { useMutation, useQuery } from '../lib/data.ts'
 import { dateLabel, Editor, Feedback, Loading } from './shared.tsx'
+import type { FeedbackEntry, FeedbackKind } from '../../src/domain/feedback.ts'
 
 const kinds = {
   idea: { label: 'Idée', plural: 'Idées', color: 'blue' },
@@ -32,14 +33,14 @@ function IdeaEditor({ close, saved }: { close: () => void; saved: () => void }) 
       busy={mutation.busy}
       error={mutation.error}
       disabled={!message.trim()}
-      submit={() =>
-        void mutation.run(() => call((client) => client.feedback.create({ payload: { kind, message } })), saved)
-      }
+      submit={() => {
+        return void mutation.run(() => call(client => client.feedback.create({ payload: { kind, message } })), saved)
+      }}
     >
-      <SegmentedControl label="Type de retour" value={kind} onChange={(value) => setKind(value as FeedbackKind)}>
-        {Object.entries(kinds).map(([value, { label }]) => (
-          <SegmentedControlItem key={value} value={value} label={label} />
-        ))}
+      <SegmentedControl label="Type de retour" value={kind} onChange={value => setKind(value as FeedbackKind)}>
+        {Object.entries(kinds).map(([value, { label }]) => {
+          return <SegmentedControlItem key={value} value={value} label={label} />
+        })}
       </SegmentedControl>
       <TextArea
         label={kind === 'bug' ? 'Que s’est-il passé ?' : 'Votre proposition'}
@@ -65,7 +66,7 @@ export function Ideas({ me }: { me: Me }) {
     [adding, setAdding] = useState(false),
     [success, setSuccess] = useState('')
   const load = useCallback(
-    () => call((client) => client.feedback.list({ query: { page, ...(kind ? { kind } : {}) } })),
+    () => call(client => client.feedback.list({ query: { page, ...(kind ? { kind } : {}) } })),
     [kind, page],
   )
   const result = useQuery(`feedback:${kind}:${page}`, load)
@@ -101,15 +102,15 @@ export function Ideas({ me }: { me: Me }) {
       <SegmentedControl
         label="Filtrer par type"
         value={kind || 'all'}
-        onChange={(value) => {
+        onChange={value => {
           setKind(value === 'all' ? '' : (value as FeedbackKind))
           setPage(1)
         }}
       >
         <SegmentedControlItem value="all" label="Tout" />
-        {Object.entries(kinds).map(([value, { plural }]) => (
-          <SegmentedControlItem key={value} value={value} label={plural} />
-        ))}
+        {Object.entries(kinds).map(([value, { plural }]) => {
+          return <SegmentedControlItem key={value} value={value} label={plural} />
+        })}
       </SegmentedControl>
       <Feedback success={success} />
       {!result.data ? (
@@ -127,7 +128,7 @@ export function Ideas({ me }: { me: Me }) {
               key: 'kind',
               header: 'Type',
               width: proportional(1),
-              renderCell: (row) => <Token label={kinds[row.kind].label} color={kinds[row.kind].color} size="sm" />,
+              renderCell: row => <Token label={kinds[row.kind].label} color={kinds[row.kind].color} size="sm" />,
             },
             { key: 'message', header: 'Message', width: proportional(4) },
             ...(me.role === 'cleaner' ? [] : [{ key: 'author' as const, header: 'Auteur', width: proportional(1) }]),
@@ -135,7 +136,7 @@ export function Ideas({ me }: { me: Me }) {
               key: 'created_at',
               header: 'Date',
               width: proportional(1),
-              renderCell: (row) => dateLabel(row.created_at),
+              renderCell: row => dateLabel(row.created_at),
             },
           ]}
         />

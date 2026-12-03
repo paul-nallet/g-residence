@@ -1,8 +1,9 @@
 import { Effect } from 'effect'
 import { HttpApiBuilder } from 'effect/http-api'
+
 import { Api } from '../api/Api.ts'
-import { Sync } from '../services/Sync.ts'
 import { httpErrors } from './errors.ts'
+import { Sync } from '../services/Sync.ts'
 
 const toHttp = httpErrors<never>({})
 

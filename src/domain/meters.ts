@@ -1,4 +1,5 @@
 import { Schema } from 'effect'
+
 import type { InvalidInput } from './errors.ts'
 import { CivilDate, OptionalText, RequiredText } from './shared.ts'
 
@@ -54,5 +55,6 @@ export class ReadingDateTaken extends Schema.TaggedError<ReadingDateTaken>()('Re
 export type MetersError = MeterNotFound | ReadingNotFound | MeterNameTaken | ReadingDateTaken | InvalidInput
 
 export const PAGE_SIZE = 20
-export const unitMatchesKind = (kind: 'water' | 'electricity' | 'gas', unit: 'm3' | 'kWh') =>
-  !((kind === 'water' && unit !== 'm3') || (kind === 'electricity' && unit !== 'kWh'))
+export const unitMatchesKind = (kind: 'water' | 'electricity' | 'gas', unit: 'm3' | 'kWh') => {
+  return !((kind === 'water' && unit !== 'm3') || (kind === 'electricity' && unit !== 'kWh'))
+}

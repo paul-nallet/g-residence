@@ -1,7 +1,11 @@
 import { Context, Effect, Layer } from 'effect'
-import { currentDay, now } from '../domain/clock.ts'
+
+import type { Me } from '../domain/accounts.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
+import { currentDay, now } from '../domain/clock.ts'
+import { consumptionYear } from '../domain/rules.ts'
+import { onViolation, sql, Sql } from './Database.ts'
 import {
   type Meter,
   type MeterInput,
@@ -14,14 +18,13 @@ import {
   ReadingNotFound,
   unitMatchesKind,
 } from '../domain/meters.ts'
-import type { Me } from '../domain/accounts.ts'
-import { consumptionYear } from '../domain/rules.ts'
-import { onViolation, sql, Sql } from './Database.ts'
 
-const meterColumns = (monthParameter: string) => `m.id,m.name,m.location,m.reference,m.kind,m.unit,
+const meterColumns = (monthParameter: string) => {
+  return `m.id,m.name,m.location,m.reference,m.kind,m.unit,
   (SELECT observed_on FROM meter_readings r WHERE r.meter_id=m.id AND r.residence_id=m.residence_id ORDER BY observed_on DESC LIMIT 1) AS latest_date,
   (SELECT value FROM meter_readings r WHERE r.meter_id=m.id AND r.residence_id=m.residence_id ORDER BY observed_on DESC LIMIT 1) AS latest_value,
   (SELECT observed_on FROM meter_readings r WHERE r.meter_id=m.id AND r.residence_id=m.residence_id AND substr(observed_on,1,7)=${monthParameter} ORDER BY observed_on DESC LIMIT 1) AS month_date`
+}
 
 const make = Effect.gen(function* () {
   const db = yield* Sql

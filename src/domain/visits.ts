@@ -1,7 +1,8 @@
 import { Schema } from 'effect'
-import { CivilDate, OptionalText, PageNumber, RequiredText } from './shared.ts'
+
 import { LocationRef } from './technical.ts'
 import { addDays, monthLast, shiftMonth } from './rules.ts'
+import { CivilDate, OptionalText, PageNumber, RequiredText } from './shared.ts'
 
 export const VisitFrequency = Schema.Literals(['weekly', 'monthly', 'quarterly', 'once'])
 export type VisitFrequency = typeof VisitFrequency.Type

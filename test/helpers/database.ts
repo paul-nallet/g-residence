@@ -1,5 +1,6 @@
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { readFileSync, readdirSync } from 'node:fs'
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+
 import type { DatabasePort } from '../../src/services/Database.ts'
 
 const d1MaxExpressionDepth = 100
@@ -19,7 +20,7 @@ export const database = (through = '9999') => {
   sqlite.exec('PRAGMA foreign_keys=ON')
   const directory = new URL('../../migrations/', import.meta.url)
   for (const file of readdirSync(directory)
-    .filter((entry) => entry.endsWith('.sql') && entry <= through)
+    .filter(entry => entry.endsWith('.sql') && entry <= through)
     .sort()) {
     sqlite.exec('BEGIN')
     sqlite.exec(readFileSync(new URL(file, directory), 'utf8'))
@@ -32,9 +33,10 @@ export const database = (through = '9999') => {
   }
   const port: DatabasePort = {
     all: async <A>(s: { sql: string; values: SQLInputValue[] }) => prepare(s.sql).all(...s.values) as A[],
-    first: async <A>(s: { sql: string; values: SQLInputValue[] }) =>
-      (prepare(s.sql).get(...s.values) as A | undefined) ?? null,
-    batch: async (statements) => {
+    first: async <A>(s: { sql: string; values: SQLInputValue[] }) => {
+      return (prepare(s.sql).get(...s.values) as A | undefined) ?? null
+    },
+    batch: async statements => {
       sqlite.exec('BEGIN IMMEDIATE')
       try {
         for (const statement of statements) prepare(statement.sql).run(...statement.values)

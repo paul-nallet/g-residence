@@ -1,6 +1,12 @@
 import { Context, Effect, Layer } from 'effect'
+
+import { Agenda } from './Agenda.ts'
+import { addDays } from '../domain/rules.ts'
+import { auditStatement } from './History.ts'
 import { currentDay, now } from '../domain/clock.ts'
 import { CurrentUser, manager } from '../domain/CurrentUser.ts'
+import type { Inspection, Notice, Stay } from '../domain/stays.ts'
+import { folded, onViolation, searchPattern, sql, Sql, type SqlError } from './Database.ts'
 import {
   type Building,
   BuildingNameTaken,
@@ -18,11 +24,6 @@ import {
   type LotRow,
   PAGE_SIZE,
 } from '../domain/lots.ts'
-import type { Inspection, Notice, Stay } from '../domain/stays.ts'
-import { addDays } from '../domain/rules.ts'
-import { Agenda } from './Agenda.ts'
-import { folded, onViolation, searchPattern, sql, Sql, type SqlError } from './Database.ts'
-import { auditStatement } from './History.ts'
 
 type Query = { readonly [K in keyof typeof LotQuery]?: (typeof LotQuery)[K]['Type'] }
 
@@ -31,20 +32,22 @@ const occupancy =
 const lotColumns = `l.id,l.number,l.floor,l.type,l.archived,l.building_id,(SELECT name FROM buildings WHERE id=l.building_id AND residence_id=l.residence_id) AS building_name,${occupancy} AS occupancy,l.cleanliness,l.cleanliness_at`
 const currentStay =
   '(SELECT s.id FROM stays s WHERE s.lot_id=l.id AND s.cancelled=0 AND s.actual_end IS NULL ORDER BY s.actual_start IS NULL,s.planned_start LIMIT 1)'
-const rowColumns = (hidden: boolean) =>
-  `${lotColumns},${hidden ? "''" : `COALESCE((SELECT first_name || ' ' || last_name FROM stays WHERE id=${currentStay}),'')`} AS resident,
+const rowColumns = (hidden: boolean) => {
+  return `${lotColumns},${hidden ? "''" : `COALESCE((SELECT first_name || ' ' || last_name FROM stays WHERE id=${currentStay}),'')`} AS resident,
   (SELECT COALESCE(actual_start,planned_start) FROM stays WHERE id=${currentStay}) AS stay_start,
   (SELECT planned_end FROM stays WHERE id=${currentStay}) AS stay_end,
   EXISTS(SELECT 1 FROM notices n WHERE n.stay_id=${currentStay} AND n.withdrawn=0) AS notice`
+}
 const stayFields = 'id,lot_id,first_name,last_name,planned_start,planned_end,actual_start,actual_end,cancelled'
 const noticeFields = 'id,stay_id,received_on,departure_on,comment,withdrawn'
 const inspectionFields = 'id,stay_id,kind,starts_at,duration,status,completed_on,comment'
 
-const buildingViolations = <A, E, R>(self: Effect.Effect<A, E | SqlError, R>) =>
-  self.pipe(
+const buildingViolations = <A, E, R>(self: Effect.Effect<A, E | SqlError, R>) => {
+  return self.pipe(
     onViolation('building_required', () => new BuildingRequired()),
     onViolation('building_scope', () => new BuildingOutOfScope()),
   )
+}
 
 const make = Effect.gen(function* () {
   const db = yield* Sql

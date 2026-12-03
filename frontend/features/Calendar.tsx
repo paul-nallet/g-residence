@@ -1,24 +1,25 @@
-import { PageLayout } from '../app/PageLayout.tsx'
 import { useCallback, useState } from 'react'
-import { useMediaQuery } from '@astryxdesign/core/hooks'
-import { Badge } from '@astryxdesign/core/Badge'
-import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Grid } from '@astryxdesign/core/Grid'
-import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { List, ListItem } from '@astryxdesign/core/List'
-import { Popover } from '@astryxdesign/core/Popover'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
+import { Badge } from '@astryxdesign/core/Badge'
 import { Token } from '@astryxdesign/core/Token'
-import type { Event } from '../../src/domain/agenda.ts'
-import { addDays, monday, today, monthLast, shiftMonth } from '../../src/domain/rules.ts'
+import { Button } from '@astryxdesign/core/Button'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Popover } from '@astryxdesign/core/Popover'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
+import { List, ListItem } from '@astryxdesign/core/List'
+import { HStack, VStack } from '@astryxdesign/core/Stack'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+
 import { call } from '../lib/api.ts'
 import { useQuery } from '../lib/data.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
 import { useHashParam } from '../lib/hashParams.ts'
+import type { Event } from '../../src/domain/agenda.ts'
+import { addDays, monday, today, monthLast, shiftMonth } from '../../src/domain/rules.ts'
 import {
   DateField,
   dateLabel,
@@ -30,8 +31,9 @@ import {
   Loading,
 } from './shared.tsx'
 
-const format = (date: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...options }).format(new Date(date))
+const format = (date: string, options: Intl.DateTimeFormatOptions) => {
+  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', ...options }).format(new Date(date))
+}
 const kindTokens = {
   entry: { label: 'Entrée', color: 'green' },
   exit: { label: 'Départ', color: 'orange' },
@@ -59,7 +61,7 @@ function MonthPicker({ label, date, select }: { label: string; date: string; sel
     <Popover
       label="Choisir le mois et l’année"
       isOpen={isOpen}
-      onOpenChange={(open) => {
+      onOpenChange={open => {
         if (open) setYear(Number(date.slice(0, 4)))
         setOpen(open)
       }}
@@ -83,7 +85,7 @@ function MonthPicker({ label, date, select }: { label: string; date: string; sel
             />
           </HStack>
           <Grid columns={3} gap={1}>
-            {months.map((month) => {
+            {months.map(month => {
               const value = `${year}-${month}`
               return (
                 <Button
@@ -149,26 +151,28 @@ function DayCell({
         </HStack>
         {visible.length > 0 && (
           <List density="compact">
-            {visible.map((event) => (
-              <ListItem
-                key={event.id}
-                href={eventHref(event)}
-                label={`${eventSubject(event)}${event.time ? ' · ' + event.time : ''}`}
-                description={
-                  <VStack gap={1}>
-                    <HStack gap={1} wrap="wrap">
-                      <Token label={kindTokens[event.kind].label} color={kindTokens[event.kind].color} size="sm" />
-                      {(event.status !== 'planned' || isOverdue(event)) && <EventStateToken event={event} />}
-                    </HStack>
-                    {!compact && event.resident && (
-                      <Text type="supporting" maxLines={2}>
-                        {event.resident}
-                      </Text>
-                    )}
-                  </VStack>
-                }
-              />
-            ))}
+            {visible.map(event => {
+              return (
+                <ListItem
+                  key={event.id}
+                  href={eventHref(event)}
+                  label={`${eventSubject(event)}${event.time ? ' · ' + event.time : ''}`}
+                  description={
+                    <VStack gap={1}>
+                      <HStack gap={1} wrap="wrap">
+                        <Token label={kindTokens[event.kind].label} color={kindTokens[event.kind].color} size="sm" />
+                        {(event.status !== 'planned' || isOverdue(event)) && <EventStateToken event={event} />}
+                      </HStack>
+                      {!compact && event.resident && (
+                        <Text type="supporting" maxLines={2}>
+                          {event.resident}
+                        </Text>
+                      )}
+                    </VStack>
+                  }
+                />
+              )
+            })}
           </List>
         )}
         {hidden > 0 && (
@@ -188,11 +192,11 @@ export function Calendar() {
     last = monthLast(monthStart)
   const from = view === 'month' ? monday(monthStart) : view === 'week' ? monday(date) : date,
     to = view === 'month' ? addDays(monday(last), 6) : view === 'week' ? addDays(from, 6) : date
-  const load = useCallback(() => call((client) => client.calendar.list({ query: { from, to } })), [from, to]),
+  const load = useCallback(() => call(client => client.calendar.list({ query: { from, to } })), [from, to]),
     result = useQuery('calendar:' + from + ':' + to, load)
-  const dates = Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1 }, (_, index) =>
-    addDays(from, index),
-  )
+  const dates = Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1 }, (_, index) => {
+    return addDays(from, index)
+  })
   const step = (direction: number) => {
     if (view === 'month') setDate(shiftMonth(date, direction))
     else setDate(addDays(date, direction * (view === 'week' ? 7 : 1)))
@@ -201,7 +205,7 @@ export function Calendar() {
     setDate(day)
     setView('day')
   }
-  const eventsOf = (day: string) => result.data!.filter((event) => event.date === day)
+  const eventsOf = (day: string) => result.data!.filter(event => event.date === day)
   return (
     <PageLayout
       header={
@@ -229,14 +233,14 @@ export function Calendar() {
           <MonthPicker
             label={periodLabel(view, date, from, to)}
             date={date}
-            select={(month) => setDate(current.startsWith(month) ? current : month + '-01')}
+            select={month => setDate(current.startsWith(month) ? current : month + '-01')}
           />
         </HStack>
         <HStack gap={2} wrap="wrap" vAlign="end">
           <DateField
             label="Aller au"
             value={date}
-            onChange={(value) => {
+            onChange={value => {
               if (value) setDate(value)
             }}
           />
@@ -254,36 +258,42 @@ export function Calendar() {
         <VStack gap={4}>
           {!result.data.length && <Text>Aucun événement sur cette période.</Text>}
           {dates
-            .filter((day) => view === 'day' || eventsOf(day).length > 0)
-            .map((day) => (
-              <EventList
-                key={day}
-                events={eventsOf(day)}
-                title={(day === current ? 'Aujourd’hui · ' : '') + dateLabel(day)}
-              />
-            ))}
+            .filter(day => view === 'day' || eventsOf(day).length > 0)
+            .map(day => {
+              return (
+                <EventList
+                  key={day}
+                  events={eventsOf(day)}
+                  title={(day === current ? 'Aujourd’hui · ' : '') + dateLabel(day)}
+                />
+              )
+            })}
         </VStack>
       ) : (
         <VStack gap={2}>
           <Grid columns={7} gap={2}>
-            {weekdays.map((day) => (
-              <Text key={day} type="label" color="secondary">
-                {format(day, { weekday: 'short' })}
-              </Text>
-            ))}
+            {weekdays.map(day => {
+              return (
+                <Text key={day} type="label" color="secondary">
+                  {format(day, { weekday: 'short' })}
+                </Text>
+              )
+            })}
           </Grid>
           <Grid columns={7} gap={2}>
-            {dates.map((day) => (
-              <DayCell
-                key={day}
-                day={day}
-                events={eventsOf(day)}
-                isToday={day === current}
-                isOutside={view === 'month' && day.slice(0, 7) !== date.slice(0, 7)}
-                compact={view === 'month'}
-                open={() => openDay(day)}
-              />
-            ))}
+            {dates.map(day => {
+              return (
+                <DayCell
+                  key={day}
+                  day={day}
+                  events={eventsOf(day)}
+                  isToday={day === current}
+                  isOutside={view === 'month' && day.slice(0, 7) !== date.slice(0, 7)}
+                  compact={view === 'month'}
+                  open={() => openDay(day)}
+                />
+              )
+            })}
           </Grid>
         </VStack>
       )}

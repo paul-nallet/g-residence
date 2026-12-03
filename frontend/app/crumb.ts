@@ -12,8 +12,9 @@ const subscribe = (listener: () => void) => {
 }
 
 export const useCrumb = () => useSyncExternalStore(subscribe, () => current)
-export const useDetailCrumb = (label: string) =>
-  useEffect(() => {
+export const useDetailCrumb = (label: string) => {
+  return useEffect(() => {
     publish(label)
     return () => publish('')
   }, [label])
+}

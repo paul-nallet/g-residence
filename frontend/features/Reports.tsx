@@ -1,18 +1,19 @@
-import { PageLayout } from '../app/PageLayout.tsx'
 import { useCallback, useState } from 'react'
+import { Text } from '@astryxdesign/core/Text'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
+import { TextArea } from '@astryxdesign/core/TextArea'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Table, proportional, useTablePagination } from '@astryxdesign/core/Table'
-import { Text } from '@astryxdesign/core/Text'
-import { TextArea } from '@astryxdesign/core/TextArea'
-import { addDays, monday, today } from '../../src/domain/rules.ts'
-import { REPORT_PAGE_SIZE, type ReportRow } from '../../src/domain/agenda.ts'
-import { copyText } from '../lib/clipboard.ts'
+
 import { call } from '../lib/api.ts'
 import { useQuery } from '../lib/data.ts'
+import { copyText } from '../lib/clipboard.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
 import { useHashPage, useHashParam } from '../lib/hashParams.ts'
+import { addDays, monday, today } from '../../src/domain/rules.ts'
 import { DateField, dateLabel, Loading, PeriodNav } from './shared.tsx'
+import { REPORT_PAGE_SIZE, type ReportRow } from '../../src/domain/agenda.ts'
 
 export function Reports() {
   const current = monday(today()),
@@ -27,7 +28,7 @@ export function Reports() {
     setCopied('')
     setManual(false)
   }
-  const load = useCallback(() => call((client) => client.reports.weekly({ query: { date, page } })), [date, page]),
+  const load = useCallback(() => call(client => client.reports.weekly({ query: { date, page } })), [date, page]),
     result = useQuery(`report:${date}:${page}`, load)
   const pagination = useTablePagination<ReportRow>({
     page,
@@ -39,7 +40,8 @@ export function Reports() {
   })
   const copy = async () => {
     setCopied('')
-    if (await copyText(result.data!.tsv, navigator.clipboard)) {
+    const copied = await copyText(result.data!.tsv, navigator.clipboard)
+    if (copied) {
       setCopied('Tableau copié. Vous pouvez le coller dans Excel.')
       setManual(false)
     } else {
@@ -72,7 +74,7 @@ export function Reports() {
         <DateField
           label="Une date de la semaine"
           value={date}
-          onChange={(value) => {
+          onChange={value => {
             if (value) show(value)
           }}
         />
@@ -108,7 +110,7 @@ export function Reports() {
               rowIndexStart={(page - 1) * REPORT_PAGE_SIZE + 1}
               plugins={{ pagination }}
               columns={[
-                { key: 'date', header: 'Date', width: proportional(1), renderCell: (row) => dateLabel(row.date) },
+                { key: 'date', header: 'Date', width: proportional(1), renderCell: row => dateLabel(row.date) },
                 { key: 'module', header: 'Module', width: proportional(1) },
                 { key: 'lot', header: 'Lot', width: proportional(1) },
                 { key: 'subject', header: 'Objet / lieu', width: proportional(2) },

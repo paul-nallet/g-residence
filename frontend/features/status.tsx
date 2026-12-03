@@ -1,7 +1,7 @@
+import { Text } from '@astryxdesign/core/Text'
+import { VStack } from '@astryxdesign/core/Stack'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { VStack } from '@astryxdesign/core/Stack'
-import { Text } from '@astryxdesign/core/Text'
 
 export const roleLabels = { admin: 'Administrateur', manager: 'Gestionnaire', cleaner: 'Ménage' }
 export function Feedback({ error, success }: { error?: string; success?: string }) {

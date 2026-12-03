@@ -1,7 +1,8 @@
 import { Schema } from 'effect'
-import { CleaningStatusInput } from './cleaning.ts'
+
 import { ReadingInput } from './meters.ts'
 import { MovementInput } from './stock.ts'
+import { CleaningStatusInput } from './cleaning.ts'
 
 export const StudioMessage = Schema.Struct({
   role: Schema.Literals(['user', 'assistant']),

@@ -1,4 +1,5 @@
 import type { IconName, IconType } from '@astryxdesign/core/Icon'
+
 import type { Me } from '../../src/domain/accounts.ts'
 
 export type CommandIcon = IconType | IconName

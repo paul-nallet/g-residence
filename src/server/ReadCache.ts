@@ -11,7 +11,7 @@ export interface ReadCachePort {
 export const memoryReadCache = ({ capacity = 500, ttl = 60_000, clock = Date.now } = {}): ReadCachePort => {
   const entries = new Map<string, CachedResponse & { readonly storedAt: number }>()
   return {
-    get: (key) => {
+    get: key => {
       const entry = entries.get(key)
       if (!entry) return undefined
       entries.delete(key)
@@ -30,19 +30,23 @@ export const memoryReadCache = ({ capacity = 500, ttl = 60_000, clock = Date.now
   }
 }
 
-const sessionToken = (request: Request) =>
-  (request.headers.get('cookie') ?? '')
-    .split(';')
-    .map((part) => part.trim().split('='))
-    .find(([name]) => name === Session.key)?.[1] ?? ''
+const sessionToken = (request: Request) => {
+  return (
+    (request.headers.get('cookie') ?? '')
+      .split(';')
+      .map(part => part.trim().split('='))
+      .find(([name]) => name === Session.key)?.[1] ?? ''
+  )
+}
 
-const stamp = (digest: string, at: string) =>
-  sql(
+const stamp = (digest: string, at: string) => {
+  return sql(
     `SELECT u.id AS user,COALESCE(v.version,0) AS version FROM sessions s JOIN users u ON u.id=s.user_id
     LEFT JOIN residence_sync v ON v.residence_id=u.residence_id WHERE s.hash=? AND s.expires_at>? AND u.disabled=0`,
     digest,
     at,
   )
+}
 
 const withCacheHeader = (headers: CachedResponse['headers'], state: 'hit' | 'miss') => {
   const result = new Headers(headers.map(([name, value]) => [name, value]))
@@ -50,14 +54,13 @@ const withCacheHeader = (headers: CachedResponse['headers'], state: 'hit' | 'mis
   return result
 }
 
-export const withReadCache =
-  (
-    handle: (request: Request) => Promise<Response>,
-    db: DatabasePort,
-    cache: ReadCachePort,
-    now = () => new Date().toISOString(),
-  ) =>
-  async (request: Request) => {
+export const withReadCache = (
+  handle: (request: Request) => Promise<Response>,
+  db: DatabasePort,
+  cache: ReadCachePort,
+  now = () => new Date().toISOString(),
+) => {
+  return async (request: Request) => {
     const url = new URL(request.url)
     const token = request.method === 'GET' && !url.pathname.startsWith('/api/auth/') ? sessionToken(request) : ''
     if (!token) return handle(request)
@@ -79,3 +82,4 @@ export const withReadCache =
     cache.set(key, cached)
     return new Response(cached.body, { status: 200, headers: withCacheHeader(cached.headers, 'miss') })
   }
+}
