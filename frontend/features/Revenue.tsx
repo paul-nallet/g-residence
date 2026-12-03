@@ -225,15 +225,17 @@ interface RevenueChartProps {
   unit: 'HT' | 'TTC'
 }
 
+const lastElapsedMonth = (year: number, current: string) => {
+  const currentYear = Number(current.slice(0, 4))
+  if (year === currentYear) return Number(current.slice(5, 7)) - 1
+  return year < currentYear ? 11 : -1
+}
+
 function RevenueChart({ year, months, unit }: RevenueChartProps) {
   const current = today()
   const last = Math.max(
     months.findLastIndex(value => value !== null),
-    year === Number(current.slice(0, 4))
-      ? Number(current.slice(5, 7)) - 1
-      : year < Number(current.slice(0, 4))
-        ? 11
-        : -1,
+    lastElapsedMonth(year, current),
   )
   const sums = months.reduce<number[]>((all, value) => [...all, (all.at(-1) ?? 0) + (value ?? 0)], [])
   const data = months.map((value, index) => {
@@ -381,69 +383,69 @@ function SourceHistory({ source, changed }: { source: RevenueSource; changed: ()
       <SourceRecap source={source} version={version} />
       <Heading level={2}>Historique mensuel</Heading>
       <Text color="secondary">Chiffre d’affaires par mois, du plus récent au plus ancien.</Text>
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * 20 + 1}
-          plugins={{ pagination }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'period',
-              header: 'Mois',
-              width: proportional(1),
-              renderCell: row => <Text>{periodLabel(row.period)}</Text>,
-            },
-            {
-              key: 'amount_cents',
-              header: 'Montant saisi',
-              width: proportional(1),
-              renderCell: row => {
-                return (
-                  <VStack gap={1}>
-                    <Text>{amountLabel(row.amount_cents, row.vat_mode)}</Text>
-                    {row.vat_mode === 'ttc' && <Text type="supporting">{vatLabel(row.vat_mode, row.vat_rate)}</Text>}
-                  </VStack>
-                )
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * 20 + 1}
+            plugins={{ pagination }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'period',
+                header: 'Mois',
+                width: proportional(1),
+                renderCell: row => <Text>{periodLabel(row.period)}</Text>,
               },
-            },
-            {
-              key: 'net_cents',
-              header: 'HT',
-              width: proportional(1),
-              renderCell: row => <Text>{euros(row.net_cents)}</Text>,
-            },
-            {
-              key: 'vat_cents',
-              header: 'TVA',
-              width: proportional(1),
-              renderCell: row => <Text>{row.vat_cents === null ? '—' : euros(row.vat_cents)}</Text>,
-            },
-            { key: 'comment', header: 'Commentaire', width: proportional(2) },
-            { key: 'actor', header: 'Saisi ou corrigé par', width: proportional(1) },
-            {
-              key: 'actions',
-              header: 'Actions',
-              width: proportional(1),
-              renderCell: row => {
-                return (
-                  <Button
-                    label="Corriger"
-                    aria-label={'Corriger la saisie de ' + periodLabel(row.period)}
-                    onClick={() => setEditor(row)}
-                  />
-                )
+              {
+                key: 'amount_cents',
+                header: 'Montant saisi',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Text>{amountLabel(row.amount_cents, row.vat_mode)}</Text>
+                      {row.vat_mode === 'ttc' && <Text type="supporting">{vatLabel(row.vat_mode, row.vat_rate)}</Text>}
+                    </VStack>
+                  )
+                },
               },
-            },
-          ]}
-        />
-      ) : (
-        <Text>Aucune saisie pour cette source. Saisissez le chiffre d’affaires d’un premier mois.</Text>
-      )}
+              {
+                key: 'net_cents',
+                header: 'HT',
+                width: proportional(1),
+                renderCell: row => <Text>{euros(row.net_cents)}</Text>,
+              },
+              {
+                key: 'vat_cents',
+                header: 'TVA',
+                width: proportional(1),
+                renderCell: row => <Text>{row.vat_cents === null ? '—' : euros(row.vat_cents)}</Text>,
+              },
+              { key: 'comment', header: 'Commentaire', width: proportional(2) },
+              { key: 'actor', header: 'Saisi ou corrigé par', width: proportional(1) },
+              {
+                key: 'actions',
+                header: 'Actions',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Button
+                      label="Corriger"
+                      aria-label={'Corriger la saisie de ' + periodLabel(row.period)}
+                      onClick={() => setEditor(row)}
+                    />
+                  )
+                },
+              },
+            ]}
+          />
+        ) : (
+          <Text>Aucune saisie pour cette source. Saisissez le chiffre d’affaires d’un premier mois.</Text>
+        ))}
       {editor && (
         <EntryEditor
           source={source}
@@ -719,83 +721,87 @@ export function Revenue() {
           : '.'}
       </Text>
       <Feedback success={success} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * 20 + 1}
-          plugins={{ pagination }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'name',
-              header: 'Source',
-              width: proportional(2),
-              renderCell: row => {
-                return (
-                  <VStack gap={1}>
-                    <Link href={'#services/' + row.id}>{row.name}</Link>
-                    <Text type="supporting">
-                      {'Saisie ' +
-                        vatLabel(row.vat_mode, row.vat_rate) +
-                        (row.description ? ' · ' + row.description : '')}
-                    </Text>
-                  </VStack>
-                )
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * 20 + 1}
+            plugins={{ pagination }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'name',
+                header: 'Source',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Link href={'#services/' + row.id}>{row.name}</Link>
+                      <Text type="supporting">
+                        {'Saisie ' +
+                          vatLabel(row.vat_mode, row.vat_rate) +
+                          (row.description ? ' · ' + row.description : '')}
+                      </Text>
+                    </VStack>
+                  )
+                },
               },
-            },
-            {
-              key: 'latest_amount',
-              header: 'Dernière saisie',
-              width: proportional(2),
-              renderCell: row => {
-                return (
-                  <VStack gap={1}>
-                    <Text>
-                      {row.latest_amount === null
-                        ? 'Aucune saisie'
-                        : amountLabel(row.latest_amount, row.latest_vat_mode)}
-                    </Text>
-                    {row.latest_period && <Text type="supporting">{periodLabel(row.latest_period)}</Text>}
-                  </VStack>
-                )
+              {
+                key: 'latest_amount',
+                header: 'Dernière saisie',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Text>
+                        {row.latest_amount === null
+                          ? 'Aucune saisie'
+                          : amountLabel(row.latest_amount, row.latest_vat_mode)}
+                      </Text>
+                      {row.latest_period && <Text type="supporting">{periodLabel(row.latest_period)}</Text>}
+                    </VStack>
+                  )
+                },
               },
-            },
-            {
-              key: 'month_amount',
-              header: 'Mois suivi',
-              width: proportional(1),
-              renderCell: row => {
-                return row.month_amount === null ? (
-                  <Token label="À saisir" color="gray" />
-                ) : (
-                  <Token label={amountLabel(row.month_amount, row.month_vat_mode)} color="green" />
-                )
+              {
+                key: 'month_amount',
+                header: 'Mois suivi',
+                width: proportional(1),
+                renderCell: row => {
+                  return row.month_amount === null ? (
+                    <Token label="À saisir" color="gray" />
+                  ) : (
+                    <Token label={amountLabel(row.month_amount, row.month_vat_mode)} color="green" />
+                  )
+                },
               },
-            },
-            {
-              key: 'actions',
-              header: 'Actions',
-              width: proportional(2),
-              renderCell: row => {
-                return (
-                  <HStack gap={2} wrap="wrap">
-                    {row.month_amount === null && month <= today().slice(0, 7) && (
-                      <Button label="Saisir" aria-label={'Saisir ' + row.name} onClick={() => setRecording(row)} />
-                    )}
-                    <Button label="Historique" aria-label={'Historique de ' + row.name} href={'#services/' + row.id} />
-                  </HStack>
-                )
+              {
+                key: 'actions',
+                header: 'Actions',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <HStack gap={2} wrap="wrap">
+                      {row.month_amount === null && month <= today().slice(0, 7) && (
+                        <Button label="Saisir" aria-label={'Saisir ' + row.name} onClick={() => setRecording(row)} />
+                      )}
+                      <Button
+                        label="Historique"
+                        aria-label={'Historique de ' + row.name}
+                        href={'#services/' + row.id}
+                      />
+                    </HStack>
+                  )
+                },
               },
-            },
-          ]}
-        />
-      ) : (
-        <Text>Aucune source configurée. Ajoutez le café, la laverie ou une autre prestation pour commencer.</Text>
-      )}
+            ]}
+          />
+        ) : (
+          <Text>Aucune source configurée. Ajoutez le café, la laverie ou une autre prestation pour commencer.</Text>
+        ))}
       {adding && (
         <SourceEditor
           close={() => setAdding(false)}

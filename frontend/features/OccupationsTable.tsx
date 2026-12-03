@@ -3,8 +3,8 @@ import { useState, type ReactNode } from 'react'
 import { VStack } from '@astryxdesign/core/Stack'
 import { Table, proportional, useTableRowExpansion } from '@astryxdesign/core/Table'
 
-import { dateLabel, StateToken } from './shared.tsx'
 import type { Notice, Stay } from '../../src/domain/stays.ts'
+import { dateLabel, StateToken, stayState } from './shared.tsx'
 
 interface OccupationsTableProps {
   stays: readonly Stay[]
@@ -50,19 +50,7 @@ export function OccupationsTable({ stays, notices, renderDetails, expanded }: Oc
           header: 'Statut',
           width: proportional(1),
           renderCell: stay => {
-            return (
-              <StateToken
-                state={
-                  stay.cancelled
-                    ? 'cancelled'
-                    : stay.actual_end
-                      ? 'Terminé'
-                      : stay.actual_start
-                        ? 'occupied'
-                        : 'planned'
-                }
-              />
-            )
+            return <StateToken state={stayState(stay)} />
           },
         },
         {

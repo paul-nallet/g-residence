@@ -283,9 +283,12 @@ export function useCleaningTask(userId: string, author: string, id: string, onli
   const box = useOutbox(userId)
   useReconnect(result.refresh)
   const loaded = result.data
+  const currentValue = ({ value, loadedAt }: Loaded<CleaningTaskDetail>) => {
+    return online ? value : applyOps(value, pendingSince(box, loadedAt), author)
+  }
   return {
     ...result,
     savedAt: loaded?.savedAt ?? null,
-    data: loaded ? (online ? loaded.value : applyOps(loaded.value, pendingSince(box, loaded.loadedAt), author)) : null,
+    data: loaded ? currentValue(loaded) : null,
   }
 }

@@ -31,6 +31,7 @@ import {
 
 const loadBuildings = () => call(c => c.buildings.list())
 const visitHref = (id: string) => '#visits/' + id
+const pointColors: Partial<Record<VisitPointState, 'orange' | 'green'>> = { issue: 'orange', ok: 'green' }
 const go = (id: string) => {
   window.location.hash = visitHref(id)
 }
@@ -158,62 +159,62 @@ export function TechnicalVisits() {
                       hasClear
                     />
                   </HStack>
-                  {!result.data ? (
-                    <Loading error={result.error} retry={() => void result.refresh()} />
-                  ) : result.data.total === 0 ? (
-                    <Text>Aucune visite. Planifiez votre première tournée pour commencer le suivi du bâtiment.</Text>
-                  ) : (
-                    <Table
-                      data={[...result.data.items]}
-                      idKey="id"
-                      rowCount={result.data.total}
-                      rowIndexStart={(page - 1) * 20 + 1}
-                      dividers="rows"
-                      plugins={{ pagination }}
-                      columns={[
-                        {
-                          key: 'name',
-                          header: 'Visite',
-                          width: proportional(3),
-                          renderCell: v => <Link href={visitHref(v.id)}>{v.name}</Link>,
-                        },
-                        { key: 'building', header: 'Bâtiment', width: proportional(2) },
-                        {
-                          key: 'scheduled_on',
-                          header: 'Date',
-                          width: proportional(2),
-                          renderCell: v => {
-                            return (
-                              <VStack gap={1}>
-                                <Text>{dateLabel(v.completed_on ?? v.scheduled_on)}</Text>
-                                {v.status === 'planned' && v.scheduled_on < today() && (
-                                  <Token label="En retard" color="orange" size="sm" />
-                                )}
-                              </VStack>
-                            )
+                  {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+                  {result.data &&
+                    (result.data.total === 0 ? (
+                      <Text>Aucune visite. Planifiez votre première tournée pour commencer le suivi du bâtiment.</Text>
+                    ) : (
+                      <Table
+                        data={[...result.data.items]}
+                        idKey="id"
+                        rowCount={result.data.total}
+                        rowIndexStart={(page - 1) * 20 + 1}
+                        dividers="rows"
+                        plugins={{ pagination }}
+                        columns={[
+                          {
+                            key: 'name',
+                            header: 'Visite',
+                            width: proportional(3),
+                            renderCell: v => <Link href={visitHref(v.id)}>{v.name}</Link>,
                           },
-                        },
-                        {
-                          key: 'status',
-                          header: 'Statut',
-                          width: proportional(2),
-                          renderCell: v => <StateToken state={v.status} />,
-                        },
-                        {
-                          key: 'handled',
-                          header: 'Points traités',
-                          width: proportional(2),
-                          renderCell: v => {
-                            return (
-                              <Text>
-                                {v.handled}/{v.total} · {v.anomalies} anomalie(s)
-                              </Text>
-                            )
+                          { key: 'building', header: 'Bâtiment', width: proportional(2) },
+                          {
+                            key: 'scheduled_on',
+                            header: 'Date',
+                            width: proportional(2),
+                            renderCell: v => {
+                              return (
+                                <VStack gap={1}>
+                                  <Text>{dateLabel(v.completed_on ?? v.scheduled_on)}</Text>
+                                  {v.status === 'planned' && v.scheduled_on < today() && (
+                                    <Token label="En retard" color="orange" size="sm" />
+                                  )}
+                                </VStack>
+                              )
+                            },
                           },
-                        },
-                      ]}
-                    />
-                  )}
+                          {
+                            key: 'status',
+                            header: 'Statut',
+                            width: proportional(2),
+                            renderCell: v => <StateToken state={v.status} />,
+                          },
+                          {
+                            key: 'handled',
+                            header: 'Points traités',
+                            width: proportional(2),
+                            renderCell: v => {
+                              return (
+                                <Text>
+                                  {v.handled}/{v.total} · {v.anomalies} anomalie(s)
+                                </Text>
+                              )
+                            },
+                          },
+                        ]}
+                      />
+                    ))}
                 </>
               )}
             </VStack>
@@ -263,67 +264,74 @@ function VisitDue({ building, setBuilding, plan, schedule }: VisitDueProps) {
           setPage(1)
         }}
       />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.total === 0 ? (
-        <Text>Les prochaines échéances apparaîtront après avoir planifié une visite récurrente.</Text>
-      ) : (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * 20 + 1}
-          dividers="rows"
-          plugins={{ pagination }}
-          columns={[
-            { key: 'name', header: 'Tournée', width: proportional(3) },
-            { key: 'building', header: 'Bâtiment', width: proportional(2) },
-            {
-              key: 'frequency',
-              header: 'Fréquence',
-              width: proportional(2),
-              renderCell: v => {
-                return (
-                  <Button label={frequencyLabels[v.frequency]} size="sm" variant="ghost" onClick={() => schedule(v)} />
-                )
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.total === 0 ? (
+          <Text>Les prochaines échéances apparaîtront après avoir planifié une visite récurrente.</Text>
+        ) : (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * 20 + 1}
+            dividers="rows"
+            plugins={{ pagination }}
+            columns={[
+              { key: 'name', header: 'Tournée', width: proportional(3) },
+              { key: 'building', header: 'Bâtiment', width: proportional(2) },
+              {
+                key: 'frequency',
+                header: 'Fréquence',
+                width: proportional(2),
+                renderCell: v => {
+                  return (
+                    <Button
+                      label={frequencyLabels[v.frequency]}
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => schedule(v)}
+                    />
+                  )
+                },
               },
-            },
-            {
-              key: 'last_completed',
-              header: 'Dernière visite',
-              width: proportional(2),
-              renderCell: v => <Text>{v.last_completed ? dateLabel(v.last_completed) : 'Aucune'}</Text>,
-            },
-            {
-              key: 'next_due',
-              header: 'Prochaine échéance',
-              width: proportional(2),
-              renderCell: v => {
-                return (
-                  <VStack gap={1}>
-                    <Text>{v.next_due ? dateLabel(v.next_due) : 'À la demande'}</Text>
-                    {v.next_due && v.next_due < today() && <Token label="Échéance dépassée" color="orange" size="sm" />}
-                    {v.planned_on && <Text type="supporting">Prévue le {dateLabel(v.planned_on)}</Text>}
-                  </VStack>
-                )
+              {
+                key: 'last_completed',
+                header: 'Dernière visite',
+                width: proportional(2),
+                renderCell: v => <Text>{v.last_completed ? dateLabel(v.last_completed) : 'Aucune'}</Text>,
               },
-            },
-            {
-              key: 'id',
-              header: 'Actions',
-              width: proportional(2),
-              align: 'end',
-              renderCell: v => {
-                return v.planned_id ? (
-                  <Button label="Ouvrir" size="sm" href={visitHref(v.planned_id)} />
-                ) : (
-                  <Button label="Planifier la prochaine" size="sm" onClick={() => plan(v)} />
-                )
+              {
+                key: 'next_due',
+                header: 'Prochaine échéance',
+                width: proportional(2),
+                renderCell: v => {
+                  return (
+                    <VStack gap={1}>
+                      <Text>{v.next_due ? dateLabel(v.next_due) : 'À la demande'}</Text>
+                      {v.next_due && v.next_due < today() && (
+                        <Token label="Échéance dépassée" color="orange" size="sm" />
+                      )}
+                      {v.planned_on && <Text type="supporting">Prévue le {dateLabel(v.planned_on)}</Text>}
+                    </VStack>
+                  )
+                },
               },
-            },
-          ]}
-        />
-      )}
+              {
+                key: 'id',
+                header: 'Actions',
+                width: proportional(2),
+                align: 'end',
+                renderCell: v => {
+                  return v.planned_id ? (
+                    <Button label="Ouvrir" size="sm" href={visitHref(v.planned_id)} />
+                  ) : (
+                    <Button label="Planifier la prochaine" size="sm" onClick={() => plan(v)} />
+                  )
+                },
+              },
+            ]}
+          />
+        ))}
       <Text type="supporting">
         La fréquence part de la dernière visite réalisée. La prochaine tournée reprend les mêmes points à contrôler.
       </Text>
@@ -348,8 +356,9 @@ function NewVisitEditor({ buildingId, close }: { buildingId: string; close: () =
     [points, setPoints] = useState(startingPoints),
     mutation = useMutation()
   const buildings = useQuery('buildings', loadBuildings)
-  const valid =
-    !!building && !!day && !!name.trim() && points.length > 0 && points.every(p => p.zone.trim() && p.label.trim())
+  const basics = !!building && !!day && !!name.trim()
+  const pointsValid = points.length > 0 && points.every(p => p.zone.trim() && p.label.trim())
+  const valid = basics && pointsValid
   return (
     <Editor
       title={step === 0 ? 'Planifier une visite' : 'Points à contrôler'}
@@ -357,7 +366,7 @@ function NewVisitEditor({ buildingId, close }: { buildingId: string; close: () =
       close={close}
       busy={mutation.busy}
       error={mutation.error}
-      disabled={step === 0 ? !building || !day || !name.trim() : !valid}
+      disabled={step === 0 ? !basics : !valid}
       submit={() => {
         if (step === 0) setStep(1)
         else
@@ -617,6 +626,24 @@ export function TechnicalVisit({ id }: { id: string }) {
       setCopyMessage('Compte rendu copié pour Excel.')
     })
   }
+  const pointAction = (p: VisitPoint) => {
+    if (editable) return <Button label="Saisir le constat" size="sm" onClick={() => setPoint(p)} />
+    if (p.issue_id)
+      return (
+        <Link href={'#technical/signalements?statut=all&q=' + encodeURIComponent(p.label)}>Voir le signalement</Link>
+      )
+    if (p.state !== 'issue' || visit.status !== 'done') return null
+    return (
+      <Button
+        label="Créer un signalement"
+        size="sm"
+        isDisabled={mutation.busy}
+        onClick={() => {
+          return void mutation.run(() => call(c => c.visits.issue({ params: { id, pointId: p.id } })), refresh)
+        }}
+      />
+    )
+  }
   return (
     <PageLayout
       header={
@@ -675,30 +702,8 @@ export function TechnicalVisit({ id }: { id: string }) {
                       description={[p.note, p.actor && 'Constat par ' + p.actor].filter(Boolean).join(' · ')}
                       endContent={
                         <HStack gap={2} wrap="wrap">
-                          <Token
-                            label={pointStateLabels[p.state]}
-                            size="sm"
-                            color={p.state === 'issue' ? 'orange' : p.state === 'ok' ? 'green' : 'gray'}
-                          />
-                          {editable ? (
-                            <Button label="Saisir le constat" size="sm" onClick={() => setPoint(p)} />
-                          ) : p.issue_id ? (
-                            <Link href={'#technical/signalements?statut=all&q=' + encodeURIComponent(p.label)}>
-                              Voir le signalement
-                            </Link>
-                          ) : p.state === 'issue' && visit.status === 'done' ? (
-                            <Button
-                              label="Créer un signalement"
-                              size="sm"
-                              isDisabled={mutation.busy}
-                              onClick={() => {
-                                return void mutation.run(
-                                  () => call(c => c.visits.issue({ params: { id, pointId: p.id } })),
-                                  refresh,
-                                )
-                              }}
-                            />
-                          ) : null}
+                          <Token label={pointStateLabels[p.state]} size="sm" color={pointColors[p.state] ?? 'gray'} />
+                          {pointAction(p)}
                         </HStack>
                       }
                     />
@@ -793,49 +798,54 @@ export function VisitTemplates() {
             ]}
           />
         </HStack>
-        {!result.data ? (
-          <Loading error={result.error} retry={() => void result.refresh()} />
-        ) : result.data.total === 0 ? (
-          <Text>Aucun modèle. Vous pouvez en créer un ou planifier directement une visite.</Text>
-        ) : (
-          <Table
-            data={[...result.data.items]}
-            idKey="id"
-            rowCount={result.data.total}
-            rowIndexStart={(page - 1) * 20 + 1}
-            dividers="rows"
-            plugins={{ pagination }}
-            columns={[
-              {
-                key: 'name',
-                header: 'Modèle',
-                width: proportional(3),
-                renderCell: v => <Link href={'#visits/templates/' + v.id}>{v.name}</Link>,
-              },
-              { key: 'building', header: 'Bâtiment', width: proportional(2) },
-              {
-                key: 'frequency',
-                header: 'Fréquence',
-                width: proportional(2),
-                renderCell: v => <Text>{frequencyLabels[v.frequency]}</Text>,
-              },
-              { key: 'point_count', header: 'Points', width: proportional(1) },
-              {
-                key: 'id',
-                header: 'Actions',
-                width: proportional(2),
-                align: 'end',
-                renderCell: v => {
-                  return v.planned_id ? (
-                    <Button size="sm" label="Ouvrir la visite" href={visitHref(v.planned_id)} />
-                  ) : (
-                    <Button size="sm" label="Planifier une visite" isDisabled={v.archived} onClick={() => setPlan(v)} />
-                  )
+        {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+        {result.data &&
+          (result.data.total === 0 ? (
+            <Text>Aucun modèle. Vous pouvez en créer un ou planifier directement une visite.</Text>
+          ) : (
+            <Table
+              data={[...result.data.items]}
+              idKey="id"
+              rowCount={result.data.total}
+              rowIndexStart={(page - 1) * 20 + 1}
+              dividers="rows"
+              plugins={{ pagination }}
+              columns={[
+                {
+                  key: 'name',
+                  header: 'Modèle',
+                  width: proportional(3),
+                  renderCell: v => <Link href={'#visits/templates/' + v.id}>{v.name}</Link>,
                 },
-              },
-            ]}
-          />
-        )}
+                { key: 'building', header: 'Bâtiment', width: proportional(2) },
+                {
+                  key: 'frequency',
+                  header: 'Fréquence',
+                  width: proportional(2),
+                  renderCell: v => <Text>{frequencyLabels[v.frequency]}</Text>,
+                },
+                { key: 'point_count', header: 'Points', width: proportional(1) },
+                {
+                  key: 'id',
+                  header: 'Actions',
+                  width: proportional(2),
+                  align: 'end',
+                  renderCell: v => {
+                    return v.planned_id ? (
+                      <Button size="sm" label="Ouvrir la visite" href={visitHref(v.planned_id)} />
+                    ) : (
+                      <Button
+                        size="sm"
+                        label="Planifier une visite"
+                        isDisabled={v.archived}
+                        onClick={() => setPlan(v)}
+                      />
+                    )
+                  },
+                },
+              ]}
+            />
+          ))}
       </VStack>
       {plan && <PlanEditor model={plan} close={() => setPlan(null)} />}
     </VisitsPage>

@@ -43,7 +43,8 @@ const movements = {
 } satisfies Record<MovementKind, { title: string; icon: typeof Package; min: number }>
 
 const after = (item: StockItem, kind: MovementKind, quantity: number) => {
-  return kind === 'count' ? quantity : kind === 'in' ? item.quantity + quantity : item.quantity - quantity
+  if (kind === 'count') return quantity
+  return kind === 'in' ? item.quantity + quantity : item.quantity - quantity
 }
 
 const movementForm = (item: StockItem, kind: MovementKind): CommandForm => {
@@ -98,11 +99,8 @@ const createForm = (values?: CommandValues): CommandForm => {
         id: 'name',
         label: 'Nom de l’article',
         describe: input => {
-          return !input
-            ? { isValid: false, text: 'Nom de l’article : valeur obligatoire.' }
-            : input.length > 160
-              ? tooLong('Nom de l’article', 160)
-              : { isValid: true, text: 'Nom de l’article' }
+          if (!input) return { isValid: false, text: 'Nom de l’article : valeur obligatoire.' }
+          return input.length > 160 ? tooLong('Nom de l’article', 160) : { isValid: true, text: 'Nom de l’article' }
         },
       },
       {

@@ -27,7 +27,13 @@ const MANAGER = 'seed-user-manager'
 const CLEANERS = ['seed-user-cleaner-1', 'seed-user-cleaner-2'] as const
 
 const literal = (value: Value) => {
-  return value === null ? 'NULL' : typeof value === 'number' ? String(value) : `'${value.replaceAll("'", "''")}'`
+  if (value === null) return 'NULL'
+  return typeof value === 'number' ? String(value) : `'${value.replaceAll("'", "''")}'`
+}
+
+const cleaningItemState = (done: boolean, flagged: boolean) => {
+  if (!done) return 'todo'
+  return flagged ? 'issue' : 'done'
 }
 
 const insert = (table: string, row: Record<string, Value>) => {
@@ -484,11 +490,8 @@ export const seedSql = async (today: string) => {
         created_at: at(addDays(day, -3), '08:00'),
       })
       template.items.forEach(([kind, label], position) => {
-        const state = !done
-          ? 'todo'
-          : issue && kind === 'check' && position === template.items.length - 1
-            ? 'issue'
-            : 'done'
+        const flagged = issue && kind === 'check' && position === template.items.length - 1
+        const state = cleaningItemState(done, flagged)
         const itemId = id('cleaning-item')
         if (state === 'issue') issueItems.push({ id: itemId, lot: lot.id, day })
         add('cleaning_task_items', {
@@ -913,7 +916,8 @@ export const seedSql = async (today: string) => {
       created_at: at(addDays(scheduled, -7), '09:00'),
     })
     points.forEach((point, position) => {
-      const state = !done ? 'pending' : position === 3 ? 'issue' : 'ok'
+      const finding = position === 3 ? 'issue' : 'ok'
+      const state = done ? finding : 'pending'
       add('visit_points', {
         id: id('visit-point'),
         residence_id: R,

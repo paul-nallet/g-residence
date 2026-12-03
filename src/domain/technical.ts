@@ -245,7 +245,8 @@ export type TechnicalError =
   | InvalidInput
 
 export const workStatus = (state: WorkState, plannedStart: string | null): WorkStatus => {
-  return state === 'open' ? (plannedStart ? 'planned' : 'to_plan') : state
+  if (state !== 'open') return state
+  return plannedStart ? 'planned' : 'to_plan'
 }
 
 export const workStatusLabels: Record<WorkStatus, string> = {

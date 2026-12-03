@@ -122,7 +122,8 @@ export const uniqueCategoryNames = (names: ReadonlyArray<string>) => {
 }
 
 export const movementDelta = (kind: 'in' | 'out' | 'count', quantity: number) => {
-  return kind === 'count' ? null : kind === 'in' ? quantity : -quantity
+  if (kind === 'count') return null
+  return kind === 'in' ? quantity : -quantity
 }
 
 export const movementYear = (

@@ -46,7 +46,8 @@ const pluginItems = async (plugin: CommandPlugin, query: string, context: Comman
   const results = inScope ? await search() : await search().catch((): readonly CommandItem[] => [])
   const term = query.trim()
   const isExact = results.some(result => fold(result.title) === fold(term))
-  const fallbacks = inScope && term && !isExact ? (plugin.fallbacks?.(term, context) ?? []) : []
+  const wantsFallbacks = inScope && term && !isExact
+  const fallbacks = wantsFallbacks ? (plugin.fallbacks?.(term, context) ?? []) : []
   return [...commandsOf(plugin, query, context), ...results, ...fallbacks]
 }
 
@@ -135,14 +136,12 @@ export const actionsView = (item: CommandItem): CommandView => {
 }
 
 const checkField = (field: CommandField, input: string, values: CommandValues): CommandCheck => {
-  return (
-    field.describe?.(input, values) ??
-    (input
-      ? { isValid: true, text: field.label }
-      : field.isOptional
-        ? { isValid: true, text: 'Facultatif : Entrée pour passer.' }
-        : { isValid: false, text: field.label + ' : valeur obligatoire.' })
-  )
+  const described = field.describe?.(input, values)
+  if (described) return described
+  if (input) return { isValid: true, text: field.label }
+  return field.isOptional
+    ? { isValid: true, text: 'Facultatif : Entrée pour passer.' }
+    : { isValid: false, text: field.label + ' : valeur obligatoire.' }
 }
 
 const firstMissing = (form: CommandForm) => {
@@ -170,11 +169,13 @@ export const formView = (
       const input = query.trim()
       const { isValid, text } = checkField(field, input, values)
       const next = { ...values, [field.id]: input }
-      const step: CommandAction = !isValid
-        ? { kind: 'run', id: 'invalid', title: 'Valider', run: () => Promise.reject(new Error(text)) }
-        : isLast
-          ? { kind: 'run', id: 'submit', title: 'Valider', run: () => form.submit(next) }
-          : { kind: 'push', id: 'next', title: 'Suivant', view: formView(item, action, form, index + 1, next) }
+      const nextStep = (): CommandAction => {
+        if (!isValid)
+          return { kind: 'run', id: 'invalid', title: 'Valider', run: () => Promise.reject(new Error(text)) }
+        if (isLast) return { kind: 'run', id: 'submit', title: 'Valider', run: () => form.submit(next) }
+        return { kind: 'push', id: 'next', title: 'Suivant', view: formView(item, action, form, index + 1, next) }
+      }
+      const step = nextStep()
       const counter = form.fields.length > 1 ? ' (' + (index + 1) + '/' + form.fields.length + ')' : ''
       return [
         {

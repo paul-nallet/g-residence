@@ -64,23 +64,29 @@ import {
 } from './charts.tsx'
 
 const movementLabels = { in: 'Entrée', out: 'Sortie', count: 'Inventaire' }
+const quantityLabels = { in: 'Quantité reçue', out: 'Quantité sortie', count: 'Quantité comptée' }
+const commentPlaceholders = { in: 'Livraison, fournisseur…', out: 'Lot 204, remplacement…', count: '' }
+const levelOf = (quantity: number, threshold: number) => {
+  if (quantity === 0) return 'out'
+  return quantity <= threshold ? 'low' : 'ok'
+}
+const quantityAfter = (item: StockItem, kind: MovementKind, quantity: number) => {
+  if (kind === 'count') return quantity
+  return kind === 'in' ? item.quantity + quantity : item.quantity - quantity
+}
 const withQuantity = (item: StockItem, quantity: number): StockItem => {
   return {
     ...item,
     quantity,
-    level: quantity === 0 ? 'out' : quantity <= item.threshold ? 'low' : 'ok',
+    level: levelOf(quantity, item.threshold),
   }
 }
 const amount = (value: number, unit: string) => value.toLocaleString('fr-FR') + (unit ? ' ' + unit : '')
 
 function LevelToken({ item }: { item: StockItem }) {
-  return item.level === 'out' ? (
-    <Token label="Rupture" color="red" size="sm" />
-  ) : item.level === 'low' ? (
-    <Token label="Stock faible" color="orange" size="sm" />
-  ) : (
-    <Text type="supporting">Suffisant</Text>
-  )
+  if (item.level === 'out') return <Token label="Rupture" color="red" size="sm" />
+  if (item.level === 'low') return <Token label="Stock faible" color="orange" size="sm" />
+  return <Text type="supporting">Suffisant</Text>
 }
 
 interface CategoryFieldProps {
@@ -200,7 +206,7 @@ function MovementEditor({ item, initialKind, close, saved }: MovementEditorProps
     [date, setDate] = useState(today()),
     [comment, setComment] = useState('')
   const mutation = useMutation()
-  const after = kind === 'count' ? quantity : kind === 'in' ? item.quantity + quantity : item.quantity - quantity
+  const after = quantityAfter(item, kind, quantity)
   const invalid = (kind !== 'count' && quantity < 1) || after < 0
   return (
     <Editor
@@ -236,7 +242,7 @@ function MovementEditor({ item, initialKind, close, saved }: MovementEditorProps
         <SegmentedControlItem value="count" label="Inventaire" />
       </SegmentedControl>
       <NumberInput
-        label={kind === 'count' ? 'Quantité comptée' : kind === 'in' ? 'Quantité reçue' : 'Quantité sortie'}
+        label={quantityLabels[kind]}
         value={quantity}
         onChange={value => setQuantity(value ?? 0)}
         min={kind === 'count' ? 0 : 1}
@@ -263,7 +269,7 @@ function MovementEditor({ item, initialKind, close, saved }: MovementEditorProps
         value={comment}
         onChange={setComment}
         isOptional
-        placeholder={kind === 'out' ? 'Lot 204, remplacement…' : kind === 'in' ? 'Livraison, fournisseur…' : ''}
+        placeholder={commentPlaceholders[kind]}
       />
     </Editor>
   )
@@ -639,48 +645,48 @@ function ItemHistory({ item, categories, changed }: ItemHistoryProps) {
           }}
         />
       )}
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * 20 + 1}
-          plugins={{ pagination }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'occurred_on',
-              header: 'Date',
-              width: proportional(1),
-              renderCell: row => <Text>{dateLabel(row.occurred_on)}</Text>,
-            },
-            {
-              key: 'kind',
-              header: 'Mouvement',
-              width: proportional(1),
-              renderCell: row => <Text>{movementLabels[row.kind]}</Text>,
-            },
-            {
-              key: 'delta',
-              header: 'Variation',
-              width: proportional(1),
-              renderCell: row => <Text>{(row.delta > 0 ? '+' : '') + row.delta.toLocaleString('fr-FR')}</Text>,
-            },
-            {
-              key: 'quantity_after',
-              header: 'Stock après',
-              width: proportional(1),
-              renderCell: row => <Text>{amount(row.quantity_after, item.unit)}</Text>,
-            },
-            { key: 'comment', header: 'Commentaire', width: proportional(2) },
-            { key: 'actor', header: 'Saisi par', width: proportional(1) },
-          ]}
-        />
-      ) : (
-        <Text>Aucun mouvement pour cet article.</Text>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * 20 + 1}
+            plugins={{ pagination }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'occurred_on',
+                header: 'Date',
+                width: proportional(1),
+                renderCell: row => <Text>{dateLabel(row.occurred_on)}</Text>,
+              },
+              {
+                key: 'kind',
+                header: 'Mouvement',
+                width: proportional(1),
+                renderCell: row => <Text>{movementLabels[row.kind]}</Text>,
+              },
+              {
+                key: 'delta',
+                header: 'Variation',
+                width: proportional(1),
+                renderCell: row => <Text>{(row.delta > 0 ? '+' : '') + row.delta.toLocaleString('fr-FR')}</Text>,
+              },
+              {
+                key: 'quantity_after',
+                header: 'Stock après',
+                width: proportional(1),
+                renderCell: row => <Text>{amount(row.quantity_after, item.unit)}</Text>,
+              },
+              { key: 'comment', header: 'Commentaire', width: proportional(2) },
+              { key: 'actor', header: 'Saisi par', width: proportional(1) },
+            ]}
+          />
+        ) : (
+          <Text>Aucun mouvement pour cet article.</Text>
+        ))}
       {moving && (
         <MovementEditor
           item={item}
@@ -759,6 +765,11 @@ export function Stock({ view }: { view: string }) {
   const scopedCategories = current ? categories.filter(item => current.categories.includes(item.id)) : categories
   useDetailCrumb(current?.name ?? '')
   const low = result.data?.low ?? 0
+  const emptyText = () => {
+    if (q || category || level !== 'all') return 'Aucun article ne correspond à ces critères.'
+    if (current) return 'Aucun article dans la vue ' + current.name + '.'
+    return 'Aucun article. Ajoutez le premier : couette, tabouret, brosse à toilette…'
+  }
   return (
     <PageLayout
       header={
@@ -857,97 +868,93 @@ export function Stock({ view }: { view: string }) {
         </SegmentedControl>
       </HStack>
       <Feedback success={success} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * 20 + 1}
-          plugins={{ pagination }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'name',
-              header: 'Article',
-              width: proportional(2),
-              renderCell: row => {
-                return (
-                  <VStack gap={1}>
-                    <Link href={'#stock/' + row.id}>{row.name}</Link>
-                    {row.categories.length > 0 && <Text type="supporting">{row.categories.join(' · ')}</Text>}
-                  </VStack>
-                )
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * 20 + 1}
+            plugins={{ pagination }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'name',
+                header: 'Article',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Link href={'#stock/' + row.id}>{row.name}</Link>
+                      {row.categories.length > 0 && <Text type="supporting">{row.categories.join(' · ')}</Text>}
+                    </VStack>
+                  )
+                },
               },
-            },
-            {
-              key: 'quantity',
-              header: 'En stock',
-              width: proportional(1),
-              renderCell: row => {
-                return (
-                  <VStack gap={1}>
-                    <Text weight="bold">{amount(row.quantity, row.unit)}</Text>
-                    <Text type="supporting">Seuil {row.threshold}</Text>
-                  </VStack>
-                )
+              {
+                key: 'quantity',
+                header: 'En stock',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Text weight="bold">{amount(row.quantity, row.unit)}</Text>
+                      <Text type="supporting">Seuil {row.threshold}</Text>
+                    </VStack>
+                  )
+                },
               },
-            },
-            {
-              key: 'level',
-              header: 'État',
-              width: proportional(1),
-              renderCell: row => <LevelToken item={row} />,
-            },
-            {
-              key: 'actions',
-              header: 'Actions',
-              width: proportional(3),
-              renderCell: row => {
-                return (
-                  <HStack gap={2} wrap="wrap">
-                    <Button
-                      label="Entrée"
-                      aria-label={'Entrée de ' + row.name}
-                      onClick={() => setMoving({ item: row, kind: 'in' })}
-                    />
-                    <Button
-                      label="Sortie"
-                      aria-label={'Sortie de ' + row.name}
-                      isDisabled={row.quantity === 0}
-                      onClick={() => setMoving({ item: row, kind: 'out' })}
-                    />
-                    <Button
-                      label="Mettre à jour"
-                      aria-label={'Mettre à jour le stock de ' + row.name}
-                      onClick={() => setMoving({ item: row, kind: 'count' })}
-                    />
-                    <MoreMenu
-                      label={'Autres actions pour ' + row.name}
-                      alignment="end"
-                      presentation="adaptive"
-                      items={[
-                        { label: 'Modifier le seuil', onClick: () => setThresholdFor(row) },
-                        { label: 'Modifier l’article', onClick: () => setEditing(row) },
-                        { label: 'Ouvrir la fiche', href: '#stock/' + row.id },
-                        { type: 'divider' },
-                        { label: 'Supprimer l’article', variant: 'destructive', onClick: () => setDeleting(row) },
-                      ]}
-                    />
-                  </HStack>
-                )
+              {
+                key: 'level',
+                header: 'État',
+                width: proportional(1),
+                renderCell: row => <LevelToken item={row} />,
               },
-            },
-          ]}
-        />
-      ) : q || category || level !== 'all' ? (
-        <Text>Aucun article ne correspond à ces critères.</Text>
-      ) : current ? (
-        <Text>Aucun article dans la vue {current.name}.</Text>
-      ) : (
-        <Text>Aucun article. Ajoutez le premier : couette, tabouret, brosse à toilette…</Text>
-      )}
+              {
+                key: 'actions',
+                header: 'Actions',
+                width: proportional(3),
+                renderCell: row => {
+                  return (
+                    <HStack gap={2} wrap="wrap">
+                      <Button
+                        label="Entrée"
+                        aria-label={'Entrée de ' + row.name}
+                        onClick={() => setMoving({ item: row, kind: 'in' })}
+                      />
+                      <Button
+                        label="Sortie"
+                        aria-label={'Sortie de ' + row.name}
+                        isDisabled={row.quantity === 0}
+                        onClick={() => setMoving({ item: row, kind: 'out' })}
+                      />
+                      <Button
+                        label="Mettre à jour"
+                        aria-label={'Mettre à jour le stock de ' + row.name}
+                        onClick={() => setMoving({ item: row, kind: 'count' })}
+                      />
+                      <MoreMenu
+                        label={'Autres actions pour ' + row.name}
+                        alignment="end"
+                        presentation="adaptive"
+                        items={[
+                          { label: 'Modifier le seuil', onClick: () => setThresholdFor(row) },
+                          { label: 'Modifier l’article', onClick: () => setEditing(row) },
+                          { label: 'Ouvrir la fiche', href: '#stock/' + row.id },
+                          { type: 'divider' },
+                          { label: 'Supprimer l’article', variant: 'destructive', onClick: () => setDeleting(row) },
+                        ]}
+                      />
+                    </HStack>
+                  )
+                },
+              },
+            ]}
+          />
+        ) : (
+          <Text>{emptyText()}</Text>
+        ))}
       {adding && (
         <ItemEditor
           categories={categoryNames}

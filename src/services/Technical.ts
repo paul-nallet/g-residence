@@ -83,15 +83,24 @@ type IssueRow = Omit<Issue, 'location'> & {
   place_name: string | null
   place_archived: number | null
 }
+type IssueLocationRow = Pick<
+  IssueRow,
+  'lot_id' | 'lot_number' | 'lot_archived' | 'place_id' | 'place_name' | 'place_archived'
+>
+const issueLocation = ({
+  lot_id,
+  lot_number,
+  lot_archived,
+  place_id,
+  place_name,
+  place_archived,
+}: IssueLocationRow) => {
+  if (lot_id) return { ref: 'lot:' + lot_id, label: 'Lot ' + lot_number, archived: !!lot_archived }
+  if (place_id) return { ref: 'place:' + place_id, label: place_name ?? '', archived: !!place_archived }
+  return null
+}
 const issueOf = ({ lot_id, lot_number, lot_archived, place_id, place_name, place_archived, ...row }: IssueRow) => {
-  return {
-    ...row,
-    location: lot_id
-      ? { ref: 'lot:' + lot_id, label: 'Lot ' + lot_number, archived: !!lot_archived }
-      : place_id
-        ? { ref: 'place:' + place_id, label: place_name ?? '', archived: !!place_archived }
-        : null,
-  }
+  return { ...row, location: issueLocation({ lot_id, lot_number, lot_archived, place_id, place_name, place_archived }) }
 }
 type SummaryRow = Omit<WorkSummary, 'locations' | 'suppliers'> & { locations: string; suppliers: string }
 const summaryOf = (row: SummaryRow): WorkSummary => {

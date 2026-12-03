@@ -88,11 +88,7 @@ export type StaysError =
   | InvalidInput
 
 export const inspectionAction = (status: 'planned' | 'done' | 'cancelled', updated: boolean) => {
-  return status === 'done'
-    ? 'État des lieux réalisé'
-    : status === 'cancelled'
-      ? 'État des lieux annulé'
-      : updated
-        ? 'État des lieux déplacé ou modifié'
-        : 'État des lieux planifié'
+  if (status === 'done') return 'État des lieux réalisé'
+  if (status === 'cancelled') return 'État des lieux annulé'
+  return updated ? 'État des lieux déplacé ou modifié' : 'État des lieux planifié'
 }

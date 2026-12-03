@@ -60,6 +60,10 @@ type TemplateRow = Omit<VisitTemplateSummary, 'archived' | 'next_due' | 'point_c
 const pointsOf = (row: TemplateRow) => {
   return Schema.decodeUnknownSync(Schema.Array(VisitPointInput))(JSON.parse(row.points_json))
 }
+const nextDueOf = (row: TemplateRow) => {
+  if (row.archived || row.frequency === 'once') return null
+  return row.last_completed ? nextVisitDate(row.last_completed, row.frequency) : row.first_due
+}
 const templateOf = (row: TemplateRow): VisitTemplateSummary => {
   return {
     id: row.id,
@@ -70,12 +74,7 @@ const templateOf = (row: TemplateRow): VisitTemplateSummary => {
     first_due: row.first_due,
     archived: !!row.archived,
     last_completed: row.last_completed,
-    next_due:
-      row.archived || row.frequency === 'once'
-        ? null
-        : row.last_completed
-          ? nextVisitDate(row.last_completed, row.frequency)
-          : row.first_due,
+    next_due: nextDueOf(row),
     planned_id: row.planned_id,
     planned_on: row.planned_on,
     point_count: pointsOf(row).length,

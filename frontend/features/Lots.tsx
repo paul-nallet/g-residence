@@ -43,17 +43,17 @@ function BuildingEditor({ close, saved }: { close: () => void; saved: () => void
       error={mutation.error}
       submit={() => void mutation.run(() => call(client => client.buildings.create({ payload: { name } })), saved)}
     >
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.length ? (
-        <List hasDividers>
-          {result.data.map(building => {
-            return <ListItem key={building.id} label={building.name} />
-          })}
-        </List>
-      ) : (
-        <Text>Créez un bâtiment avant d’ajouter des lots à la résidence.</Text>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.length ? (
+          <List hasDividers>
+            {result.data.map(building => {
+              return <ListItem key={building.id} label={building.name} />
+            })}
+          </List>
+        ) : (
+          <Text>Créez un bâtiment avant d’ajouter des lots à la résidence.</Text>
+        ))}
       <TextInput label="Nom du nouveau bâtiment" value={name} onChange={setName} isRequired hasAutoFocus />
     </Editor>
   )
@@ -112,11 +112,9 @@ export function LotEditor({ lot, close, saved }: { lot?: Lot; close: () => void;
   )
 }
 const stayDates = (row: LotRow) => {
-  return row.occupancy === 'planned'
-    ? 'Entrée prévue le ' + dateLabel(row.stay_start ?? '')
-    : row.stay_end
-      ? (row.notice ? 'Départ le ' : 'Fin prévue le ') + dateLabel(row.stay_end)
-      : 'Depuis le ' + dateLabel(row.stay_start ?? '')
+  if (row.occupancy === 'planned') return 'Entrée prévue le ' + dateLabel(row.stay_start ?? '')
+  if (row.stay_end) return (row.notice ? 'Départ le ' : 'Fin prévue le ') + dateLabel(row.stay_end)
+  return 'Depuis le ' + dateLabel(row.stay_start ?? '')
 }
 
 export function Lots({ me }: { me: Me }) {
@@ -144,6 +142,10 @@ export function Lots({ me }: { me: Me }) {
     align: 'end',
     label: 'Pagination des lots',
   })
+  const emptyHint = () => {
+    if (q || state !== 'all' || building !== 'all' || archived !== 'no') return 'Modifiez les filtres.'
+    return me.role === 'cleaner' ? 'Les lots seront ajoutés par la gestion.' : 'Ajoutez votre premier appartement.'
+  }
   return (
     <PageLayout
       header={
@@ -336,14 +338,7 @@ export function Lots({ me }: { me: Me }) {
               ]}
             />
           ) : (
-            <Text>
-              Aucun lot trouvé.{' '}
-              {q || state !== 'all' || building !== 'all' || archived !== 'no'
-                ? 'Modifiez les filtres.'
-                : me.role === 'cleaner'
-                  ? 'Les lots seront ajoutés par la gestion.'
-                  : 'Ajoutez votre premier appartement.'}
-            </Text>
+            <Text>Aucun lot trouvé. {emptyHint()}</Text>
           )}
           <HStack hAlign="end">
             <Button label="Actualiser" variant="ghost" onClick={() => void result.refresh()} />

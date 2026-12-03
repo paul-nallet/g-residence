@@ -10,13 +10,10 @@ const makeClient = HttpApiClient.make(Api, { baseUrl: window.location.origin }).
 )
 export type Client = Effect.Success<typeof makeClient>
 export const messageOf = (error: unknown) => {
-  return Predicate.hasProperty(error, 'error') && Predicate.isString(error.error)
-    ? error.error
-    : Schema.isSchemaError(error)
-      ? issueMessage(error.issue)
-      : error instanceof Error && !Predicate.hasProperty(error, '_tag')
-        ? error.message
-        : 'Impossible de contacter le serveur.'
+  if (Predicate.hasProperty(error, 'error') && Predicate.isString(error.error)) return error.error
+  if (Schema.isSchemaError(error)) return issueMessage(error.issue)
+  if (error instanceof Error && !Predicate.hasProperty(error, '_tag')) return error.message
+  return 'Impossible de contacter le serveur.'
 }
 export class NetworkError extends Error {}
 export const isNetworkError = (error: unknown) => error instanceof NetworkError

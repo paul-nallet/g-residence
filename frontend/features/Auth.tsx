@@ -18,6 +18,17 @@ interface AuthProps {
   onConnected: () => void
 }
 
+const authTexts = {
+  invite: { title: 'Rejoindre la résidence', submit: 'Activer mon compte' },
+  setup: { title: 'Créer votre résidence', submit: 'Créer la résidence' },
+  login: { title: 'Se connecter', submit: 'Se connecter' },
+}
+
+const authMode = (invite: string, setup: boolean) => {
+  if (invite) return 'invite'
+  return setup ? 'setup' : 'login'
+}
+
 export function Auth({ setup, allowed, invite, onConnected }: AuthProps) {
   const [name, setName] = useState(''),
     [residenceName, setResidenceName] = useState(''),
@@ -31,13 +42,14 @@ export function Auth({ setup, allowed, invite, onConnected }: AuthProps) {
   const preview = useQuery('invite:' + invite, load)
   const submit = () => {
     return mutation.run(() => {
-      return invite
-        ? call(client => client.auth.accept({ params: { id: invite }, payload: { name, password } }))
-        : setup
-          ? call(client => client.auth.setup({ payload: { name, residenceName, email, password } }))
-          : call(client => client.auth.login({ payload: { email, password } }))
+      if (invite) return call(client => client.auth.accept({ params: { id: invite }, payload: { name, password } }))
+      if (setup) return call(client => client.auth.setup({ payload: { name, residenceName, email, password } }))
+      return call(client => client.auth.login({ payload: { email, password } }))
     }, onConnected)
   }
+  const texts = authTexts[authMode(invite, setup)]
+  const waiting = invite !== '' && !preview.data
+  const locked = !waiting && setup && !allowed
   return (
     <Center axis="both" padding={6} style={{ minHeight: '100dvh', backgroundColor: 'var(--color-background-body)' }}>
       <VStack gap={4} hAlign="center" style={{ width: '100%', maxWidth: 400 }}>
@@ -45,14 +57,10 @@ export function Auth({ setup, allowed, invite, onConnected }: AuthProps) {
         <Text>Gestion de résidence étudiante</Text>
         <Card padding={8} width="100%">
           <VStack gap={4}>
-            <Heading level={2}>
-              {invite ? 'Rejoindre la résidence' : setup ? 'Créer votre résidence' : 'Se connecter'}
-            </Heading>
-            {invite && !preview.data ? (
-              <Loading error={preview.error} retry={() => void preview.refresh()} />
-            ) : setup && !allowed ? (
-              <Text>L’installation est verrouillée. Configurez l’email administrateur côté serveur.</Text>
-            ) : (
+            <Heading level={2}>{texts.title}</Heading>
+            {waiting && <Loading error={preview.error} retry={() => void preview.refresh()} />}
+            {locked && <Text>L’installation est verrouillée. Configurez l’email administrateur côté serveur.</Text>}
+            {!waiting && !locked && (
               <form
                 onSubmit={event => {
                   event.preventDefault()
@@ -97,7 +105,7 @@ export function Auth({ setup, allowed, invite, onConnected }: AuthProps) {
                   />
                   <Feedback error={mutation.error} />
                   <Button
-                    label={invite ? 'Activer mon compte' : setup ? 'Créer la résidence' : 'Se connecter'}
+                    label={texts.submit}
                     variant="primary"
                     type="submit"
                     isLoading={mutation.busy}

@@ -132,12 +132,9 @@ function ReadingEditor({ meter, reading, month, close, saved }: ReadingEditorPro
     [value, setValue] = useState(reading ? String(reading.value).replace('.', ',') : '')
   const mutation = useMutation()
   const parsed = Number(value.replace(',', '.'))
-  const valid =
-    value.trim() !== '' &&
-    /^(?:[0-9]+(?:[.,][0-9]+)?)$/.test(value.trim()) &&
-    Number.isFinite(parsed) &&
-    parsed >= 0 &&
-    parsed <= 1e12
+  const wellFormed = value.trim() !== '' && /^(?:[0-9]+(?:[.,][0-9]+)?)$/.test(value.trim())
+  const inRange = Number.isFinite(parsed) && parsed >= 0 && parsed <= 1e12
+  const valid = wellFormed && inRange
   return (
     <Editor
       title={reading ? 'Corriger le relevé' : 'Saisir un relevé'}
@@ -193,7 +190,8 @@ const amountLabel = (value: number, unit: string) => {
 }
 
 const missingLabel = (month: MonthlyConsumption) => {
-  return month.reset ? 'Index en baisse' : month.to ? 'Pas d’index antérieur' : 'Aucun relevé'
+  if (month.reset) return 'Index en baisse'
+  return month.to ? 'Pas d’index antérieur' : 'Aucun relevé'
 }
 
 function ConsumptionChart({ months, unit }: { months: ReadonlyArray<MonthlyConsumption>; unit: string }) {
@@ -289,11 +287,7 @@ function ConsumptionRecap({ meter, version }: { meter: Meter; version: number })
                   return row.value !== null ? (
                     <Text>{amountLabel(row.value, meter.unit)}</Text>
                   ) : (
-                    <Token
-                      label={row.reset ? 'Index en baisse' : row.to ? 'Pas d’index antérieur' : 'Aucun relevé'}
-                      color={row.reset ? 'orange' : 'gray'}
-                      size="sm"
-                    />
+                    <Token label={missingLabel(row)} color={row.reset ? 'orange' : 'gray'} size="sm" />
                   )
                 },
               },
@@ -369,49 +363,49 @@ function MeterHistory({ meter, changed }: { meter: Meter; changed: () => void })
       <ConsumptionRecap meter={meter} version={version} />
       <Heading level={2}>Historique des index</Heading>
       <Text color="secondary">Valeurs constatées, de la plus récente à la plus ancienne.</Text>
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * 20 + 1}
-          plugins={{ pagination }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'observed_on',
-              header: 'Date de constat',
-              width: proportional(1),
-              renderCell: row => <Text>{dateLabel(row.observed_on)}</Text>,
-            },
-            {
-              key: 'value',
-              header: 'Index (' + unitLabel(meter.unit) + ')',
-              width: proportional(1),
-              renderCell: row => <Text>{indexLabel(row.value, meter.unit)}</Text>,
-            },
-            { key: 'actor', header: 'Saisi ou corrigé par', width: proportional(1) },
-            {
-              key: 'actions',
-              header: 'Actions',
-              width: proportional(1),
-              renderCell: row => {
-                return (
-                  <Button
-                    label="Corriger"
-                    aria-label={'Corriger le relevé du ' + dateLabel(row.observed_on)}
-                    onClick={() => setEditor(row)}
-                  />
-                )
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * 20 + 1}
+            plugins={{ pagination }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'observed_on',
+                header: 'Date de constat',
+                width: proportional(1),
+                renderCell: row => <Text>{dateLabel(row.observed_on)}</Text>,
               },
-            },
-          ]}
-        />
-      ) : (
-        <Text>Aucun relevé pour ce compteur. Saisissez le premier index constaté.</Text>
-      )}
+              {
+                key: 'value',
+                header: 'Index (' + unitLabel(meter.unit) + ')',
+                width: proportional(1),
+                renderCell: row => <Text>{indexLabel(row.value, meter.unit)}</Text>,
+              },
+              { key: 'actor', header: 'Saisi ou corrigé par', width: proportional(1) },
+              {
+                key: 'actions',
+                header: 'Actions',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Button
+                      label="Corriger"
+                      aria-label={'Corriger le relevé du ' + dateLabel(row.observed_on)}
+                      onClick={() => setEditor(row)}
+                    />
+                  )
+                },
+              },
+            ]}
+          />
+        ) : (
+          <Text>Aucun relevé pour ce compteur. Saisissez le premier index constaté.</Text>
+        ))}
       {editing && (
         <MeterEditor
           meter={meter}
@@ -499,91 +493,91 @@ export function Meters() {
         . Saisissez un index daté pour chaque compteur.
       </Text>
       <Feedback success={success} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * 20 + 1}
-          plugins={{ pagination }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'name',
-              header: 'Compteur',
-              width: proportional(2),
-              renderCell: row => {
-                return (
-                  <VStack gap={1}>
-                    <Link href={'#meters/' + row.id}>{row.name}</Link>
-                    <Text type="supporting">
-                      {row.location}
-                      {row.reference ? ' · ' + row.reference : ''}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * 20 + 1}
+            plugins={{ pagination }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'name',
+                header: 'Compteur',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Link href={'#meters/' + row.id}>{row.name}</Link>
+                      <Text type="supporting">
+                        {row.location}
+                        {row.reference ? ' · ' + row.reference : ''}
+                      </Text>
+                    </VStack>
+                  )
+                },
+              },
+              {
+                key: 'kind',
+                header: 'Fluide / unité',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Text>
+                      {kindLabels[row.kind]} · {unitLabel(row.unit)}
                     </Text>
-                  </VStack>
-                )
+                  )
+                },
               },
-            },
-            {
-              key: 'kind',
-              header: 'Fluide / unité',
-              width: proportional(1),
-              renderCell: row => {
-                return (
-                  <Text>
-                    {kindLabels[row.kind]} · {unitLabel(row.unit)}
-                  </Text>
-                )
+              {
+                key: 'latest_value',
+                header: 'Dernier index constaté',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Text>{row.latest_value === null ? 'Aucun relevé' : indexLabel(row.latest_value, row.unit)}</Text>
+                      {row.latest_date && <Text type="supporting">{dateLabel(row.latest_date)}</Text>}
+                    </VStack>
+                  )
+                },
               },
-            },
-            {
-              key: 'latest_value',
-              header: 'Dernier index constaté',
-              width: proportional(2),
-              renderCell: row => {
-                return (
-                  <VStack gap={1}>
-                    <Text>{row.latest_value === null ? 'Aucun relevé' : indexLabel(row.latest_value, row.unit)}</Text>
-                    {row.latest_date && <Text type="supporting">{dateLabel(row.latest_date)}</Text>}
-                  </VStack>
-                )
+              {
+                key: 'month_date',
+                header: 'Mois suivi',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Token
+                      label={row.month_date ? 'Relevé enregistré' : 'À relever'}
+                      color={row.month_date ? 'green' : 'gray'}
+                    />
+                  )
+                },
               },
-            },
-            {
-              key: 'month_date',
-              header: 'Mois suivi',
-              width: proportional(1),
-              renderCell: row => {
-                return (
-                  <Token
-                    label={row.month_date ? 'Relevé enregistré' : 'À relever'}
-                    color={row.month_date ? 'green' : 'gray'}
-                  />
-                )
+              {
+                key: 'actions',
+                header: 'Actions',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <HStack gap={2} wrap="wrap">
+                      <Button label="Relever" aria-label={'Relever ' + row.name} onClick={() => setRecording(row)} />
+                      <Button label="Historique" aria-label={'Historique de ' + row.name} href={'#meters/' + row.id} />
+                    </HStack>
+                  )
+                },
               },
-            },
-            {
-              key: 'actions',
-              header: 'Actions',
-              width: proportional(2),
-              renderCell: row => {
-                return (
-                  <HStack gap={2} wrap="wrap">
-                    <Button label="Relever" aria-label={'Relever ' + row.name} onClick={() => setRecording(row)} />
-                    <Button label="Historique" aria-label={'Historique de ' + row.name} href={'#meters/' + row.id} />
-                  </HStack>
-                )
-              },
-            },
-          ]}
-        />
-      ) : (
-        <Text>
-          Aucun compteur identifié. Ajoutez le premier compteur des parties communes pour commencer les relevés.
-        </Text>
-      )}
+            ]}
+          />
+        ) : (
+          <Text>
+            Aucun compteur identifié. Ajoutez le premier compteur des parties communes pour commencer les relevés.
+          </Text>
+        ))}
       {adding && (
         <MeterEditor
           close={() => setAdding(false)}

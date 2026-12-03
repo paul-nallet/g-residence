@@ -561,8 +561,8 @@ interface EventItemProps {
 
 function EventItem({ event, withDate = false, confirm }: EventItemProps) {
   const icon = event.kind === 'intervention' ? Wrench : CalendarClock
-  const confirmable =
-    confirm && (event.kind === 'entry' || event.kind === 'exit') && event.status === 'planned' && event.date <= today()
+  const isStayMove = event.kind === 'entry' || event.kind === 'exit'
+  const confirmable = confirm && isStayMove && event.status === 'planned' && event.date <= today()
   return (
     <ListItem
       startContent={<Icon icon={icon} />}

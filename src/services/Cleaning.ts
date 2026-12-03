@@ -536,15 +536,15 @@ const make = Effect.gen(function* () {
       .sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }))
     if (!free.length) return yield* new CleaningDayTaken()
     const createdAt = yield* now
+    const templateOf = (type: CleaningType, lot: string | null) => {
+      if (input.template_id === 'none') return undefined
+      if (explicit) return all.find(item => item.id === input.template_id)
+      return templateFor(all, type, lot)
+    }
     yield* write(
       free.flatMap(target => {
         const type = input.type ?? (target.place ? 'commons' : 'routine')
-        const template =
-          input.template_id === 'none'
-            ? undefined
-            : explicit
-              ? all.find(item => item.id === input.template_id)
-              : templateFor(all, type, target.lot)
+        const template = templateOf(type, target.lot)
         const id = crypto.randomUUID()
         return [
           sql(

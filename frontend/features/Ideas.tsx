@@ -113,36 +113,36 @@ export function Ideas({ me }: { me: Me }) {
         })}
       </SegmentedControl>
       <Feedback success={success} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * 20 + 1}
-          plugins={{ pagination }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'kind',
-              header: 'Type',
-              width: proportional(1),
-              renderCell: row => <Token label={kinds[row.kind].label} color={kinds[row.kind].color} size="sm" />,
-            },
-            { key: 'message', header: 'Message', width: proportional(4) },
-            ...(me.role === 'cleaner' ? [] : [{ key: 'author' as const, header: 'Auteur', width: proportional(1) }]),
-            {
-              key: 'created_at',
-              header: 'Date',
-              width: proportional(1),
-              renderCell: row => dateLabel(row.created_at),
-            },
-          ]}
-        />
-      ) : (
-        <Text>{kind ? 'Aucun retour de ce type pour le moment.' : 'Aucun retour pour le moment.'}</Text>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * 20 + 1}
+            plugins={{ pagination }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'kind',
+                header: 'Type',
+                width: proportional(1),
+                renderCell: row => <Token label={kinds[row.kind].label} color={kinds[row.kind].color} size="sm" />,
+              },
+              { key: 'message', header: 'Message', width: proportional(4) },
+              ...(me.role === 'cleaner' ? [] : [{ key: 'author' as const, header: 'Auteur', width: proportional(1) }]),
+              {
+                key: 'created_at',
+                header: 'Date',
+                width: proportional(1),
+                renderCell: row => dateLabel(row.created_at),
+              },
+            ]}
+          />
+        ) : (
+          <Text>{kind ? 'Aucun retour de ce type pour le moment.' : 'Aucun retour pour le moment.'}</Text>
+        ))}
       {adding && (
         <IdeaEditor
           close={() => setAdding(false)}

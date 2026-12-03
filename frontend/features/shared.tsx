@@ -15,6 +15,7 @@ import { VStack, HStack, StackItem } from '@astryxdesign/core/Stack'
 import { useMobile } from '../lib/useMobile.ts'
 import { today } from '../../src/domain/rules.ts'
 import { Feedback, roleLabels } from './status.tsx'
+import type { Stay } from '../../src/domain/stays.ts'
 import type { Event } from '../../src/domain/agenda.ts'
 import type { Role } from '../../src/domain/accounts.ts'
 
@@ -36,19 +37,17 @@ export const kindLabels = {
   technical_visit: 'Visite technique',
   cleaning: 'Ménage',
 }
+const eventHrefs: Partial<Record<Event['kind'], (event: Event) => string>> = {
+  cleaning: event => '#cleaning/' + event.id,
+  technical_visit: event => '#visits/' + event.visitId,
+  intervention: event => '#technical/travaux/' + event.workId,
+}
 export const eventSubject = (event: Event) => {
-  return event.kind === 'intervention' || event.kind === 'technical_visit'
-    ? (event.title ?? '') + (event.place ? ' · ' + event.place : '')
-    : 'Lot ' + event.lotNumber
+  if (event.kind !== 'intervention' && event.kind !== 'technical_visit') return 'Lot ' + event.lotNumber
+  return (event.title ?? '') + (event.place ? ' · ' + event.place : '')
 }
 export const eventHref = (event: Event) => {
-  return event.kind === 'cleaning'
-    ? '#cleaning/' + event.id
-    : event.kind === 'technical_visit'
-      ? '#visits/' + event.visitId
-      : event.kind === 'intervention'
-        ? '#technical/travaux/' + event.workId
-        : '#lots/' + event.lotId
+  return eventHrefs[event.kind]?.(event) ?? '#lots/' + event.lotId
 }
 export const statusLabels = {
   planned: 'Prévu',
@@ -57,11 +56,17 @@ export const statusLabels = {
   vacant: 'Libre',
   occupied: 'Occupé',
 }
+export const stayState = (stay: Pick<Stay, 'cancelled' | 'actual_end' | 'actual_start'>) => {
+  if (stay.cancelled) return 'cancelled'
+  if (stay.actual_end) return 'Terminé'
+  return stay.actual_start ? 'occupied' : 'planned'
+}
+const stateColors: Record<string, 'green' | 'gray'> = { done: 'green', occupied: 'green', cancelled: 'gray' }
 export function StateToken({ state }: { state: string }) {
   return (
     <Token
       label={statusLabels[state as keyof typeof statusLabels] ?? state}
-      color={state === 'done' || state === 'occupied' ? 'green' : state === 'cancelled' ? 'gray' : 'blue'}
+      color={stateColors[state] ?? 'blue'}
       size="sm"
     />
   )

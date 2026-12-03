@@ -47,13 +47,11 @@ const describe = (description: string) => ({ description })
 const awaiting = 'Proposition affichée à l’utilisateur : elle ne sera appliquée qu’après sa confirmation.'
 
 const failure = (error: unknown) => {
-  return Schema.isSchemaError(error)
-    ? 'Paramètres invalides : ' + error.message
-    : Predicate.isTagged(error, 'InvalidInput') && Predicate.hasProperty(error, 'message')
-      ? String(error.message)
-      : Predicate.hasProperty(error, '_tag') && !Predicate.isTagged(error, 'SqlError')
-        ? 'Refusé : ' + String(error['_tag'])
-        : 'Erreur technique pendant la lecture des données.'
+  if (Schema.isSchemaError(error)) return 'Paramètres invalides : ' + error.message
+  if (Predicate.isTagged(error, 'InvalidInput') && Predicate.hasProperty(error, 'message')) return String(error.message)
+  if (Predicate.hasProperty(error, '_tag') && !Predicate.isTagged(error, 'SqlError'))
+    return 'Refusé : ' + String(error['_tag'])
+  return 'Erreur technique pendant la lecture des données.'
 }
 
 const roles = { admin: 'administrateur', manager: 'gestionnaire', cleaner: 'agent de ménage' } as const

@@ -119,6 +119,11 @@ interface DayCellProps {
   open: () => void
 }
 
+const dayVariant = (isToday: boolean, isOutside: boolean) => {
+  if (isToday) return 'blue'
+  return isOutside ? 'muted' : 'default'
+}
+
 function DayCell({ day, events, isToday, isOutside, compact, open }: DayCellProps) {
   const visible = compact ? events.slice(0, MONTH_VISIBLE) : events,
     hidden = events.length - visible.length
@@ -126,7 +131,7 @@ function DayCell({ day, events, isToday, isOutside, compact, open }: DayCellProp
     <Card
       padding={2}
       minHeight={compact ? 140 : 320}
-      variant={isToday ? 'blue' : isOutside ? 'muted' : 'default'}
+      variant={dayVariant(isToday, isOutside)}
       elevation={isToday ? 'low' : 'none'}
     >
       <VStack gap={2}>
@@ -178,15 +183,21 @@ function DayCell({ day, events, isToday, isOutside, compact, open }: DayCellProp
   )
 }
 
+const periodOf = (view: string, date: string) => {
+  if (view === 'month') {
+    const monthStart = date.slice(0, 7) + '-01'
+    return { from: monday(monthStart), to: addDays(monday(monthLast(monthStart)), 6) }
+  }
+  if (view === 'week') return { from: monday(date), to: addDays(monday(date), 6) }
+  return { from: date, to: date }
+}
+
 export function Calendar() {
   const [date, setDate] = useHashParam('date', today()),
     [view, setView] = useHashParam('vue', 'week'),
     narrow = useMediaQuery('(max-width: 900px)'),
     current = today()
-  const monthStart = date.slice(0, 7) + '-01',
-    last = monthLast(monthStart)
-  const from = view === 'month' ? monday(monthStart) : view === 'week' ? monday(date) : date,
-    to = view === 'month' ? addDays(monday(last), 6) : view === 'week' ? addDays(from, 6) : date
+  const { from, to } = periodOf(view, date)
   const load = useCallback(() => call(client => client.calendar.list({ query: { from, to } })), [from, to]),
     result = useQuery('calendar:' + from + ':' + to, load)
   const dates = Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1 }, (_, index) => {
@@ -247,51 +258,51 @@ export function Calendar() {
           <Button label="Actualiser" variant="ghost" onClick={() => void result.refresh()} />
         </HStack>
       </HStack>
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : narrow || view === 'day' ? (
-        <VStack gap={4}>
-          {!result.data.length && <Text>Aucun événement sur cette période.</Text>}
-          {dates
-            .filter(day => view === 'day' || eventsOf(day).length > 0)
-            .map(day => {
-              return (
-                <EventList
-                  key={day}
-                  events={eventsOf(day)}
-                  title={(day === current ? 'Aujourd’hui · ' : '') + dateLabel(day)}
-                />
-              )
-            })}
-        </VStack>
-      ) : (
-        <VStack gap={2}>
-          <Grid columns={7} gap={2}>
-            {weekdays.map(day => {
-              return (
-                <Text key={day} type="label" color="secondary">
-                  {format(day, { weekday: 'short' })}
-                </Text>
-              )
-            })}
-          </Grid>
-          <Grid columns={7} gap={2}>
-            {dates.map(day => {
-              return (
-                <DayCell
-                  key={day}
-                  day={day}
-                  events={eventsOf(day)}
-                  isToday={day === current}
-                  isOutside={view === 'month' && day.slice(0, 7) !== date.slice(0, 7)}
-                  compact={view === 'month'}
-                  open={() => openDay(day)}
-                />
-              )
-            })}
-          </Grid>
-        </VStack>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (narrow || view === 'day' ? (
+          <VStack gap={4}>
+            {!result.data.length && <Text>Aucun événement sur cette période.</Text>}
+            {dates
+              .filter(day => view === 'day' || eventsOf(day).length > 0)
+              .map(day => {
+                return (
+                  <EventList
+                    key={day}
+                    events={eventsOf(day)}
+                    title={(day === current ? 'Aujourd’hui · ' : '') + dateLabel(day)}
+                  />
+                )
+              })}
+          </VStack>
+        ) : (
+          <VStack gap={2}>
+            <Grid columns={7} gap={2}>
+              {weekdays.map(day => {
+                return (
+                  <Text key={day} type="label" color="secondary">
+                    {format(day, { weekday: 'short' })}
+                  </Text>
+                )
+              })}
+            </Grid>
+            <Grid columns={7} gap={2}>
+              {dates.map(day => {
+                return (
+                  <DayCell
+                    key={day}
+                    day={day}
+                    events={eventsOf(day)}
+                    isToday={day === current}
+                    isOutside={view === 'month' && day.slice(0, 7) !== date.slice(0, 7)}
+                    compact={view === 'month'}
+                    open={() => openDay(day)}
+                  />
+                )
+              })}
+            </Grid>
+          </VStack>
+        ))}
     </PageLayout>
   )
 }

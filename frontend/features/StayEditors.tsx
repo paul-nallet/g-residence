@@ -51,6 +51,12 @@ export function StayEditor({ lotId, stay, close, saved }: StayEditorProps) {
     </Editor>
   )
 }
+const stayActionTitles = {
+  entry: 'Confirmer ou corriger l’entrée réelle',
+  exit: 'Confirmer ou corriger la sortie réelle',
+  cancel: 'Annuler ce séjour',
+}
+
 interface StayActionEditorProps {
   stay: Stay
   action: 'entry' | 'exit' | 'cancel'
@@ -69,13 +75,7 @@ export function StayActionEditor({ stay, action, close, saved }: StayActionEdito
   }
   return (
     <Editor
-      title={
-        action === 'entry'
-          ? 'Confirmer ou corriger l’entrée réelle'
-          : action === 'exit'
-            ? 'Confirmer ou corriger la sortie réelle'
-            : 'Annuler ce séjour'
-      }
+      title={stayActionTitles[action]}
       close={close}
       submit={() => void submit()}
       busy={mutation.busy}

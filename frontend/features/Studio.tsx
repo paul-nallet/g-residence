@@ -30,11 +30,11 @@ type Entry =
 
 const apply = (proposal: StudioProposal) => {
   return call(client => {
-    return proposal.kind === 'stock_movement'
-      ? client.stock.move({ params: { id: proposal.itemId }, payload: proposal.movement })
-      : proposal.kind === 'meter_reading'
-        ? client.meters.record({ params: { id: proposal.meterId }, payload: proposal.reading })
-        : client.cleaning.status({ params: { id: proposal.taskId }, payload: proposal.status })
+    if (proposal.kind === 'stock_movement')
+      return client.stock.move({ params: { id: proposal.itemId }, payload: proposal.movement })
+    if (proposal.kind === 'meter_reading')
+      return client.meters.record({ params: { id: proposal.meterId }, payload: proposal.reading })
+    return client.cleaning.status({ params: { id: proposal.taskId }, payload: proposal.status })
   })
 }
 
@@ -55,11 +55,9 @@ function Proposal({ proposal, onNotice }: { proposal: StudioProposal; onNotice: 
     <Card variant="muted">
       <VStack gap={2}>
         <Text>{proposal.summary}</Text>
-        {state === 'applied' ? (
-          <Token label="Appliqué" color="green" size="sm" />
-        ) : state === 'dismissed' ? (
-          <Token label="Écarté" color="gray" size="sm" />
-        ) : (
+        {state === 'applied' && <Token label="Appliqué" color="green" size="sm" />}
+        {state === 'dismissed' && <Token label="Écarté" color="gray" size="sm" />}
+        {(state === 'idle' || state === 'busy') && (
           <HStack gap={2}>
             <Button label="Appliquer" size="sm" onClick={() => void confirm()} isLoading={state === 'busy'} />
             <Button
@@ -166,13 +164,14 @@ export function Studio({ route, onClose }: { route: string; onClose: () => void 
           ) : (
             <ChatMessageList density="compact" align="top" isStreaming={busy} ref={end}>
               {entries.map((entry, index) => {
-                return entry.role === 'notice' ? (
-                  <ChatSystemMessage key={index}>{entry.content}</ChatSystemMessage>
-                ) : entry.role === 'user' ? (
-                  <ChatMessage key={index} sender="user">
-                    <ChatMessageBubble>{entry.content}</ChatMessageBubble>
-                  </ChatMessage>
-                ) : (
+                if (entry.role === 'notice') return <ChatSystemMessage key={index}>{entry.content}</ChatSystemMessage>
+                if (entry.role === 'user')
+                  return (
+                    <ChatMessage key={index} sender="user">
+                      <ChatMessageBubble>{entry.content}</ChatMessageBubble>
+                    </ChatMessage>
+                  )
+                return (
                   <ChatMessage key={index} sender="assistant">
                     {entry.steps.length > 0 && (
                       <ChatMessageBubble variant="ghost" width="100%">

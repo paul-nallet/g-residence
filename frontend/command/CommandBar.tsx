@@ -15,9 +15,9 @@ import {
 } from '@astryxdesign/core/CommandPalette'
 
 import { plugins } from './plugins/index.ts'
-import type { CommandContext } from './types.ts'
 import { rootView, secondaryView } from './engine.ts'
 import type { Me } from '../../src/domain/accounts.ts'
+import type { CommandContext, CommandItem } from './types.ts'
 import { useCommandBar, type CommandBarState, type CommandRow } from './useCommandBar.ts'
 
 interface ShortcutEvent {
@@ -28,8 +28,16 @@ interface ShortcutEvent {
   key: string
 }
 
-const isOpenShortcut = (event: ShortcutEvent) =>
-  (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k'
+const isOpenShortcut = (event: ShortcutEvent) => {
+  const hasModifier = event.metaKey || event.ctrlKey
+  return hasModifier && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k'
+}
+
+const isBackKey = (event: KeyboardEvent<HTMLInputElement>, search: string) => {
+  if (event.key === 'Escape') return true
+  if (event.key === 'Tab') return event.shiftKey
+  return event.key === 'Backspace' && !search
+}
 
 const highlighted = (palette: CommandPaletteContextValue, bar: CommandBarState) => {
   return bar.itemOf(palette.selectableItems[Math.max(palette.highlightedIndex, 0)]?.value)
@@ -55,12 +63,7 @@ function CommandBarInput({ bar }: { bar: CommandBarState }) {
     } else if ((event.key === 'Tab' && !event.shiftKey) || isOpenShortcut(event)) {
       event.preventDefault()
       if (item) bar.showSecondary(item, palette.search)
-    } else if (
-      bar.canPop &&
-      (event.key === 'Escape' ||
-        (event.key === 'Tab' && event.shiftKey) ||
-        (event.key === 'Backspace' && !palette.search))
-    ) {
+    } else if (bar.canPop && isBackKey(event, palette.search)) {
       event.preventDefault()
       event.stopPropagation()
       bar.pop()
@@ -81,41 +84,51 @@ function CommandBarInput({ bar }: { bar: CommandBarState }) {
   )
 }
 
+interface FooterContentProps {
+  bar: CommandBarState
+  item: CommandItem | undefined
+}
+
+function FooterContent({ bar, item }: FooterContentProps) {
+  if (bar.busy) return <Text role="status">Enregistrement…</Text>
+  if (bar.notice)
+    return (
+      <HStack gap={2} vAlign="center">
+        <StatusDot
+          variant={bar.notice.tone}
+          label={bar.notice.tone === 'success' ? 'Action effectuée' : 'Action impossible'}
+        />
+        <Text role={bar.notice.tone === 'success' ? 'status' : 'alert'}>{bar.notice.text}</Text>
+      </HStack>
+    )
+  return (
+    <HStack gap={4} vAlign="center">
+      {item ? (
+        <HStack gap={2} vAlign="center">
+          <Kbd keys="enter" />
+          <Text color="secondary">{item.actions[0].title}</Text>
+        </HStack>
+      ) : null}
+      {item && secondaryView(item) ? (
+        <HStack gap={2} vAlign="center">
+          <Kbd keys="tab" />
+          <Text color="secondary">{item.actions[0].kind === 'push' ? 'Entrer' : 'Actions'}</Text>
+        </HStack>
+      ) : null}
+      <HStack gap={2} vAlign="center">
+        <Kbd keys="esc" />
+        <Text color="secondary">{bar.canPop ? 'Retour' : 'Fermer'}</Text>
+      </HStack>
+    </HStack>
+  )
+}
+
 function CommandBarFooter({ bar }: { bar: CommandBarState }) {
   const palette = useCommandPaletteContext()
   const item = palette ? highlighted(palette, bar) : undefined
   return (
     <CommandPaletteFooter>
-      {bar.busy ? (
-        <Text role="status">Enregistrement…</Text>
-      ) : bar.notice ? (
-        <HStack gap={2} vAlign="center">
-          <StatusDot
-            variant={bar.notice.tone}
-            label={bar.notice.tone === 'success' ? 'Action effectuée' : 'Action impossible'}
-          />
-          <Text role={bar.notice.tone === 'success' ? 'status' : 'alert'}>{bar.notice.text}</Text>
-        </HStack>
-      ) : (
-        <HStack gap={4} vAlign="center">
-          {item ? (
-            <HStack gap={2} vAlign="center">
-              <Kbd keys="enter" />
-              <Text color="secondary">{item.actions[0].title}</Text>
-            </HStack>
-          ) : null}
-          {item && secondaryView(item) ? (
-            <HStack gap={2} vAlign="center">
-              <Kbd keys="tab" />
-              <Text color="secondary">{item.actions[0].kind === 'push' ? 'Entrer' : 'Actions'}</Text>
-            </HStack>
-          ) : null}
-          <HStack gap={2} vAlign="center">
-            <Kbd keys="esc" />
-            <Text color="secondary">{bar.canPop ? 'Retour' : 'Fermer'}</Text>
-          </HStack>
-        </HStack>
-      )}
+      <FooterContent bar={bar} item={item} />
     </CommandPaletteFooter>
   )
 }

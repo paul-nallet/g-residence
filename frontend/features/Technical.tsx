@@ -76,7 +76,8 @@ const loadOptions = () => call(client => client.technical.options())
 const loadBuildings = () => call(client => client.buildings.list())
 const instantLabel = (instant: string) => dateLabel(parisDate(instant)) + ' · ' + parisTime(instant)
 const periodLabel = (start: string | null, end: string | null) => {
-  return start || end ? (start ? dateLabel(start) : '…') + ' → ' + (end ? dateLabel(end) : '…') : 'Non planifié'
+  if (!start && !end) return 'Non planifié'
+  return (start ? dateLabel(start) : '…') + ' → ' + (end ? dateLabel(end) : '…')
 }
 const plural = (count: number, one: string, many: string) => count + ' ' + (count > 1 ? many : one)
 
@@ -158,13 +159,21 @@ interface WorkEditorProps {
   saved: (id: string) => void
 }
 
+const initialLocations = (work: Work | undefined, issue: Issue | undefined) => {
+  if (work) return work.locations.map(location => location.ref)
+  return issue?.location ? [issue.location.ref] : []
+}
+
+const workEditorTitle = (work: Work | undefined, issue: Issue | undefined) => {
+  if (work) return 'Modifier le chantier'
+  return issue ? 'Créer des travaux depuis le signalement' : 'Nouveau chantier'
+}
+
 function WorkEditor({ options, work, issue, close, saved }: WorkEditorProps) {
   const [title, setTitle] = useState(work?.title ?? issue?.title ?? ''),
     [description, setDescription] = useState(work?.description ?? issue?.description ?? ''),
     [priority, setPriority] = useState<Priority>(work?.priority ?? issue?.priority ?? 'normal'),
-    [locations, setLocations] = useState<string[]>(
-      work ? work.locations.map(location => location.ref) : issue?.location ? [issue.location.ref] : [],
-    ),
+    [locations, setLocations] = useState<string[]>(() => initialLocations(work, issue)),
     [suppliers, setSuppliers] = useState<string[]>(work ? work.suppliers.map(supplier => supplier.id) : []),
     [start, setStart] = useState(work?.planned_start ?? ''),
     [end, setEnd] = useState(work?.planned_end ?? ''),
@@ -187,7 +196,7 @@ function WorkEditor({ options, work, issue, close, saved }: WorkEditorProps) {
   return (
     <>
       <Editor
-        title={work ? 'Modifier le chantier' : issue ? 'Créer des travaux depuis le signalement' : 'Nouveau chantier'}
+        title={workEditorTitle(work, issue)}
         label={work ? 'Enregistrer' : 'Créer le chantier'}
         close={close}
         busy={mutation.busy}
@@ -442,7 +451,7 @@ function InterventionEditor({ work, intervention, close, saved }: InterventionEd
       <Selector
         label="État"
         value={status}
-        onChange={value => setStatus(value === 'done' ? 'done' : value === 'cancelled' ? 'cancelled' : 'planned')}
+        onChange={value => setStatus(value === 'done' || value === 'cancelled' ? value : 'planned')}
         options={[
           { value: 'planned', label: 'Prévue' },
           { value: 'done', label: 'Réalisée' },
@@ -780,12 +789,35 @@ function WorksTable({ query, version = 0 }: WorksTableProps) {
   )
 }
 
+const reopenTarget = (work: WorkSummary): WorkStatus => {
+  if (work.actual_start) return 'in_progress'
+  return work.planned_start ? 'planned' : 'to_plan'
+}
+
 const workDestinations = (work: WorkSummary): WorkStatus[] => {
-  if (work.status === 'done' || work.status === 'cancelled')
-    return [work.actual_start ? 'in_progress' : work.planned_start ? 'planned' : 'to_plan']
-  return work.status === 'in_progress'
-    ? ['done', 'cancelled']
-    : [work.status === 'planned' ? 'to_plan' : 'planned', 'in_progress', 'done', 'cancelled']
+  if (work.status === 'done' || work.status === 'cancelled') return [reopenTarget(work)]
+  if (work.status === 'in_progress') return ['done', 'cancelled']
+  return [work.status === 'planned' ? 'to_plan' : 'planned', 'in_progress', 'done', 'cancelled']
+}
+
+const moveAction = (closed: boolean, target: WorkStatus) => {
+  if (closed) return 'reopen'
+  if (target === 'in_progress') return 'start'
+  return target === 'done' ? 'finish' : 'cancel'
+}
+
+const hasSchedule = (work: WorkSummary) => {
+  return work.suppliers.length > 0 || work.planned_start || work.planned_end || work.actual_end
+}
+
+function WorkSchedule({ work }: { work: WorkSummary }) {
+  if (work.status === 'done' && work.actual_end)
+    return <Text type="supporting">Terminé le {dateLabel(work.actual_end)}</Text>
+  if (work.planned_start && work.planned_end)
+    return <Text type="supporting">{periodLabel(work.planned_start, work.planned_end)}</Text>
+  if (work.planned_start) return <Text type="supporting">Début prévu · {dateLabel(work.planned_start)}</Text>
+  if (work.planned_end) return <Text type="supporting">Fin prévue · {dateLabel(work.planned_end)}</Text>
+  return null
 }
 
 interface WorkMoveEditorProps {
@@ -815,14 +847,7 @@ function WorkMoveEditor({ id, target, close, saved }: WorkMoveEditorProps) {
     )
   const closed = work.status === 'done' || work.status === 'cancelled'
   if (closed || target === 'in_progress' || target === 'done' || target === 'cancelled')
-    return (
-      <ActionEditor
-        work={work}
-        action={closed ? 'reopen' : target === 'in_progress' ? 'start' : target === 'done' ? 'finish' : 'cancel'}
-        close={close}
-        saved={saved}
-      />
-    )
+    return <ActionEditor work={work} action={moveAction(closed, target)} close={close} saved={saved} />
   return (
     <Editor
       title={'Déplacer vers « ' + workStatusLabels[target] + ' »'}
@@ -964,33 +989,26 @@ function WorksColumn({ query, status, version, dragged, onDrag, onDropAction, bu
                       <HStack gap={2} wrap="wrap">
                         <PriorityToken priority={work.priority} />
                       </HStack>
-                      {(work.suppliers.length > 0 || work.planned_start || work.planned_end || work.actual_end) && (
+                      {hasSchedule(work) && (
                         <VStack gap={1}>
                           {work.suppliers.length > 0 && (
                             <Text type="supporting" maxLines={1}>
                               {work.suppliers.join(' · ')}
                             </Text>
                           )}
-                          {work.status === 'done' && work.actual_end ? (
-                            <Text type="supporting">Terminé le {dateLabel(work.actual_end)}</Text>
-                          ) : work.planned_start && work.planned_end ? (
-                            <Text type="supporting">{periodLabel(work.planned_start, work.planned_end)}</Text>
-                          ) : work.planned_start ? (
-                            <Text type="supporting">Début prévu · {dateLabel(work.planned_start)}</Text>
-                          ) : work.planned_end ? (
-                            <Text type="supporting">Fin prévue · {dateLabel(work.planned_end)}</Text>
-                          ) : null}
+                          <WorkSchedule work={work} />
                         </VStack>
                       )}
-                      {work.next_intervention ? (
+                      {work.next_intervention && (
                         <HStack gap={2} wrap="wrap">
                           <Token label={'Intervention · ' + instantLabel(work.next_intervention)} size="sm" />
                         </HStack>
-                      ) : !closed ? (
+                      )}
+                      {!work.next_intervention && !closed && (
                         <Text type="supporting" color="secondary">
                           Intervention à prévoir
                         </Text>
-                      ) : null}
+                      )}
                       {!closed && work.planned_end && work.planned_end < today() && (
                         <HStack gap={2} wrap="wrap">
                           <Token label="Fin prévue dépassée" color="red" size="sm" />
@@ -1312,125 +1330,121 @@ export function TechnicalIssues() {
         />
       </HStack>
       <Feedback success={success} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <VStack gap={2}>
-          <Text type="supporting">
-            {plural(result.data.total, 'signalement', 'signalements')} · {result.data.open} ouvert
-            {result.data.open > 1 ? 's' : ''} dans la résidence
-          </Text>
-          <Table
-            data={[...result.data.items]}
-            idKey="id"
-            rowCount={result.data.total}
-            rowIndexStart={(page - 1) * PAGE_SIZE + 1}
-            plugins={{ pagination }}
-            dividers="rows"
-            columns={[
-              {
-                key: 'title',
-                header: 'Signalement',
-                width: proportional(3),
-                renderCell: row => {
-                  return (
-                    <VStack gap={1}>
-                      <Text type="label">{row.title}</Text>
-                      {row.description && (
-                        <Text type="supporting" maxLines={2}>
-                          {row.description}
-                        </Text>
-                      )}
-                    </VStack>
-                  )
-                },
-              },
-              {
-                key: 'location',
-                header: 'Lieu',
-                width: proportional(2),
-                renderCell: row => {
-                  return row.location ? (
-                    row.location.ref.startsWith('lot:') ? (
-                      <Link href={'#lots/' + row.location.ref.slice(4)}>{row.location.label}</Link>
-                    ) : (
-                      <Text>{row.location.label}</Text>
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <VStack gap={2}>
+            <Text type="supporting">
+              {plural(result.data.total, 'signalement', 'signalements')} · {result.data.open} ouvert
+              {result.data.open > 1 ? 's' : ''} dans la résidence
+            </Text>
+            <Table
+              data={[...result.data.items]}
+              idKey="id"
+              rowCount={result.data.total}
+              rowIndexStart={(page - 1) * PAGE_SIZE + 1}
+              plugins={{ pagination }}
+              dividers="rows"
+              columns={[
+                {
+                  key: 'title',
+                  header: 'Signalement',
+                  width: proportional(3),
+                  renderCell: row => {
+                    return (
+                      <VStack gap={1}>
+                        <Text type="label">{row.title}</Text>
+                        {row.description && (
+                          <Text type="supporting" maxLines={2}>
+                            {row.description}
+                          </Text>
+                        )}
+                      </VStack>
                     )
-                  ) : (
-                    <Text color="secondary">Parties communes</Text>
-                  )
+                  },
                 },
-              },
-              {
-                key: 'reported_on',
-                header: 'Constaté le',
-                width: proportional(1),
-                renderCell: row => {
-                  return (
-                    <VStack gap={1}>
-                      <Text>{dateLabel(row.reported_on)}</Text>
-                      <Text type="supporting">{row.actor}</Text>
-                      {row.cleaning_task_id && <Link href={'#cleaning/' + row.cleaning_task_id}>Depuis un ménage</Link>}
-                    </VStack>
-                  )
+                {
+                  key: 'location',
+                  header: 'Lieu',
+                  width: proportional(2),
+                  renderCell: row => {
+                    if (!row.location) return <Text color="secondary">Parties communes</Text>
+                    if (row.location.ref.startsWith('lot:'))
+                      return <Link href={'#lots/' + row.location.ref.slice(4)}>{row.location.label}</Link>
+                    return <Text>{row.location.label}</Text>
+                  },
                 },
-              },
-              {
-                key: 'priority',
-                header: 'Priorité',
-                width: proportional(1),
-                renderCell: row => <PriorityToken priority={row.priority} />,
-              },
-              {
-                key: 'status',
-                header: 'État',
-                width: proportional(1),
-                renderCell: row => {
-                  return <Token label={issueLabels[row.status]} color={issueColors[row.status]} size="sm" />
+                {
+                  key: 'reported_on',
+                  header: 'Constaté le',
+                  width: proportional(1),
+                  renderCell: row => {
+                    return (
+                      <VStack gap={1}>
+                        <Text>{dateLabel(row.reported_on)}</Text>
+                        <Text type="supporting">{row.actor}</Text>
+                        {row.cleaning_task_id && (
+                          <Link href={'#cleaning/' + row.cleaning_task_id}>Depuis un ménage</Link>
+                        )}
+                      </VStack>
+                    )
+                  },
                 },
-              },
-              {
-                key: 'work_id',
-                header: 'Travaux',
-                width: proportional(2),
-                renderCell: row => {
-                  return row.work_id ? (
-                    <Link href={'#technical/travaux/' + row.work_id}>{row.work_title}</Link>
-                  ) : row.status === 'open' ? (
-                    <Button
-                      label="Créer des travaux"
-                      aria-label={'Créer des travaux pour ' + row.title}
-                      size="sm"
-                      isDisabled={!options.data}
-                      onClick={() => setDialog({ kind: 'work', issue: row })}
-                    />
-                  ) : (
-                    <Text color="secondary">—</Text>
-                  )
+                {
+                  key: 'priority',
+                  header: 'Priorité',
+                  width: proportional(1),
+                  renderCell: row => <PriorityToken priority={row.priority} />,
                 },
-              },
-              {
-                key: 'actions',
-                header: 'Actions',
-                width: proportional(1),
-                renderCell: row => {
-                  return (
-                    <Button
-                      label="Modifier"
-                      aria-label={'Modifier le signalement ' + row.title}
-                      size="sm"
-                      isDisabled={!options.data}
-                      onClick={() => setDialog({ kind: 'issue', issue: row })}
-                    />
-                  )
+                {
+                  key: 'status',
+                  header: 'État',
+                  width: proportional(1),
+                  renderCell: row => {
+                    return <Token label={issueLabels[row.status]} color={issueColors[row.status]} size="sm" />
+                  },
                 },
-              },
-            ]}
-          />
-        </VStack>
-      ) : (
-        <Text>Aucun signalement ne correspond à ces critères.</Text>
-      )}
+                {
+                  key: 'work_id',
+                  header: 'Travaux',
+                  width: proportional(2),
+                  renderCell: row => {
+                    if (row.work_id) return <Link href={'#technical/travaux/' + row.work_id}>{row.work_title}</Link>
+                    return row.status === 'open' ? (
+                      <Button
+                        label="Créer des travaux"
+                        aria-label={'Créer des travaux pour ' + row.title}
+                        size="sm"
+                        isDisabled={!options.data}
+                        onClick={() => setDialog({ kind: 'work', issue: row })}
+                      />
+                    ) : (
+                      <Text color="secondary">—</Text>
+                    )
+                  },
+                },
+                {
+                  key: 'actions',
+                  header: 'Actions',
+                  width: proportional(1),
+                  renderCell: row => {
+                    return (
+                      <Button
+                        label="Modifier"
+                        aria-label={'Modifier le signalement ' + row.title}
+                        size="sm"
+                        isDisabled={!options.data}
+                        onClick={() => setDialog({ kind: 'issue', issue: row })}
+                      />
+                    )
+                  },
+                },
+              ]}
+            />
+          </VStack>
+        ) : (
+          <Text>Aucun signalement ne correspond à ces critères.</Text>
+        ))}
       {dialog?.kind === 'issue' && options.data && (
         <IssueEditor
           options={options.data}
@@ -1567,75 +1581,75 @@ export function TechnicalSuppliers() {
         />
       </HStack>
       <Feedback success={success} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * PAGE_SIZE + 1}
-          plugins={{ pagination }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'name',
-              header: 'Fournisseur',
-              width: proportional(2),
-              renderCell: row => {
-                return (
-                  <VStack gap={1}>
-                    <Link href={'#technical/fournisseurs/' + row.id}>{row.name}</Link>
-                    {row.trades && <Text type="supporting">{row.trades}</Text>}
-                  </VStack>
-                )
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * PAGE_SIZE + 1}
+            plugins={{ pagination }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'name',
+                header: 'Fournisseur',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Link href={'#technical/fournisseurs/' + row.id}>{row.name}</Link>
+                      {row.trades && <Text type="supporting">{row.trades}</Text>}
+                    </VStack>
+                  )
+                },
               },
-            },
-            {
-              key: 'contact',
-              header: 'Contact',
-              width: proportional(3),
-              renderCell: row => {
-                return (
-                  <VStack gap={1}>
-                    <Text>{row.contact || '—'}</Text>
-                    {(row.phone || row.email) && (
-                      <Text type="supporting">{[row.phone, row.email].filter(Boolean).join(' · ')}</Text>
-                    )}
-                  </VStack>
-                )
+              {
+                key: 'contact',
+                header: 'Contact',
+                width: proportional(3),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Text>{row.contact || '—'}</Text>
+                      {(row.phone || row.email) && (
+                        <Text type="supporting">{[row.phone, row.email].filter(Boolean).join(' · ')}</Text>
+                      )}
+                    </VStack>
+                  )
+                },
               },
-            },
-            {
-              key: 'active_works',
-              header: 'Chantiers actifs',
-              width: proportional(1),
-              renderCell: row => (row.active_works ? <Badge label={row.active_works} /> : <Text>—</Text>),
-            },
-            {
-              key: 'actions',
-              header: 'Actions',
-              width: proportional(1),
-              renderCell: row => {
-                return (
-                  <Button
-                    label="Modifier"
-                    aria-label={'Modifier ' + row.name}
-                    size="sm"
-                    onClick={() => setEditor(row)}
-                  />
-                )
+              {
+                key: 'active_works',
+                header: 'Chantiers actifs',
+                width: proportional(1),
+                renderCell: row => (row.active_works ? <Badge label={row.active_works} /> : <Text>—</Text>),
               },
-            },
-          ]}
-        />
-      ) : (
-        <Text>
-          {archived === 'yes' || q
-            ? 'Aucun fournisseur ne correspond à ces critères.'
-            : 'Aucun fournisseur enregistré.'}
-        </Text>
-      )}
+              {
+                key: 'actions',
+                header: 'Actions',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Button
+                      label="Modifier"
+                      aria-label={'Modifier ' + row.name}
+                      size="sm"
+                      onClick={() => setEditor(row)}
+                    />
+                  )
+                },
+              },
+            ]}
+          />
+        ) : (
+          <Text>
+            {archived === 'yes' || q
+              ? 'Aucun fournisseur ne correspond à ces critères.'
+              : 'Aucun fournisseur enregistré.'}
+          </Text>
+        ))}
       {editor && (
         <SupplierEditor
           supplier={editor === 'new' ? undefined : editor}
@@ -1799,81 +1813,85 @@ export function TechnicalPlaces() {
         Chaque lot actif est déjà un lieu. Ajoutez ici les parties communes et locaux techniques.
       </Text>
       <Feedback success={success} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.length ? (
-        <Table
-          data={[...result.data]}
-          idKey="id"
-          dividers="rows"
-          columns={[
-            {
-              key: 'name',
-              header: 'Lieu',
-              width: proportional(2),
-              renderCell: row => {
-                return (
-                  <VStack gap={1}>
-                    <Link href={'#technical?lieu=' + encodeURIComponent('place:' + row.id)}>{row.name}</Link>
-                    {row.description && (
-                      <Text type="supporting" maxLines={2}>
-                        {row.description}
-                      </Text>
-                    )}
-                  </VStack>
-                )
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.length ? (
+          <Table
+            data={[...result.data]}
+            idKey="id"
+            dividers="rows"
+            columns={[
+              {
+                key: 'name',
+                header: 'Lieu',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Link href={'#technical?lieu=' + encodeURIComponent('place:' + row.id)}>{row.name}</Link>
+                      {row.description && (
+                        <Text type="supporting" maxLines={2}>
+                          {row.description}
+                        </Text>
+                      )}
+                    </VStack>
+                  )
+                },
               },
-            },
-            {
-              key: 'building_name',
-              header: 'Bâtiment',
-              width: proportional(1),
-              renderCell: row => <Text>{row.building_name || '—'}</Text>,
-            },
-            {
-              key: 'active_works',
-              header: 'Chantiers actifs',
-              width: proportional(1),
-              renderCell: row => (row.active_works ? <Badge label={row.active_works} /> : <Text>—</Text>),
-            },
-            {
-              key: 'open_issues',
-              header: 'Signalements ouverts',
-              width: proportional(1),
-              renderCell: row => {
-                return row.open_issues ? <Badge variant="warning" label={row.open_issues} /> : <Text>—</Text>
+              {
+                key: 'building_name',
+                header: 'Bâtiment',
+                width: proportional(1),
+                renderCell: row => <Text>{row.building_name || '—'}</Text>,
               },
-            },
-            {
-              key: 'archived',
-              header: 'État',
-              width: proportional(1),
-              renderCell: row => {
-                return (
-                  <Token label={row.archived ? 'Archivé' : 'Actif'} color={row.archived ? 'gray' : 'green'} size="sm" />
-                )
+              {
+                key: 'active_works',
+                header: 'Chantiers actifs',
+                width: proportional(1),
+                renderCell: row => (row.active_works ? <Badge label={row.active_works} /> : <Text>—</Text>),
               },
-            },
-            {
-              key: 'actions',
-              header: 'Actions',
-              width: proportional(1),
-              renderCell: row => {
-                return (
-                  <Button
-                    label="Modifier"
-                    aria-label={'Modifier ' + row.name}
-                    size="sm"
-                    onClick={() => setEditor(row)}
-                  />
-                )
+              {
+                key: 'open_issues',
+                header: 'Signalements ouverts',
+                width: proportional(1),
+                renderCell: row => {
+                  return row.open_issues ? <Badge variant="warning" label={row.open_issues} /> : <Text>—</Text>
+                },
               },
-            },
-          ]}
-        />
-      ) : (
-        <Text>Aucun lieu commun enregistré.</Text>
-      )}
+              {
+                key: 'archived',
+                header: 'État',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Token
+                      label={row.archived ? 'Archivé' : 'Actif'}
+                      color={row.archived ? 'gray' : 'green'}
+                      size="sm"
+                    />
+                  )
+                },
+              },
+              {
+                key: 'actions',
+                header: 'Actions',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Button
+                      label="Modifier"
+                      aria-label={'Modifier ' + row.name}
+                      size="sm"
+                      onClick={() => setEditor(row)}
+                    />
+                  )
+                },
+              },
+            ]}
+          />
+        ) : (
+          <Text>Aucun lieu commun enregistré.</Text>
+        ))}
       {editor && (
         <PlaceEditor
           place={editor === 'new' ? undefined : editor}

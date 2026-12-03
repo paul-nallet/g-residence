@@ -43,12 +43,9 @@ function TemplateForm({ model }: { model?: VisitTemplate }) {
   const buildings = useQuery('buildings', loadBuildings),
     locations = useQuery('technical-options', loadLocations),
     mutation = useMutation()
-  const valid =
-    !!name.trim() &&
-    !!building &&
-    (frequency === 'once' || !!firstDue) &&
-    points.length > 0 &&
-    points.every(p => p.zone.trim() && p.label.trim())
+  const hasDue = frequency === 'once' || !!firstDue
+  const pointsValid = points.length > 0 && points.every(p => p.zone.trim() && p.label.trim())
+  const valid = !!name.trim() && !!building && hasDue && pointsValid
   const save = () => {
     return void mutation.run(async () => {
       const payload = {

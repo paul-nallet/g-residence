@@ -22,8 +22,8 @@ import { OccupationsTable } from './OccupationsTable.tsx'
 import { parisDate, parisTime } from '../../src/domain/rules.ts'
 import type { Inspection, Notice, Stay } from '../../src/domain/stays.ts'
 import { CleanlinessSelect, CleanlinessToken, hasCleanliness } from './readiness.tsx'
-import { dateLabel, Editor, EventList, Feedback, Loading, StateToken } from './shared.tsx'
 import { InspectionEditor, NoticeEditor, StayActionEditor, StayEditor } from './StayEditors.tsx'
+import { dateLabel, Editor, EventList, Feedback, Loading, StateToken, stayState } from './shared.tsx'
 
 type Edit =
   | { kind: 'lot' }
@@ -33,6 +33,11 @@ type Edit =
   | { kind: 'inspection'; stayId: string; inspection?: Inspection }
   | { kind: 'archive' }
   | { kind: 'withdraw'; notice: Notice }
+const inspectionStatus = (inspection: Inspection) => {
+  if (inspection.status === 'done') return 'Réalisé le ' + dateLabel(inspection.completed_on ?? '')
+  return inspection.status === 'cancelled' ? 'Annulé' : 'Prévu'
+}
+
 export function LotDetail({ id, me }: { id: string; me: Me }) {
   const load = useCallback(() => call(client => client.lots.detail({ params: { id } })), [id]),
     result = useQuery('lot:' + id, load),
@@ -68,11 +73,7 @@ export function LotDetail({ id, me }: { id: string; me: Me }) {
           <Heading level={3}>
             {stay.first_name} {stay.last_name}
           </Heading>
-          <StateToken
-            state={
-              stay.cancelled ? 'cancelled' : stay.actual_end ? 'Terminé' : stay.actual_start ? 'occupied' : 'planned'
-            }
-          />
+          <StateToken state={stayState(stay)} />
         </HStack>
         <Text>
           Prévu : {dateLabel(stay.planned_start)} → {dateLabel(stay.planned_end ?? '')}
@@ -159,12 +160,7 @@ export function LotDetail({ id, me }: { id: string; me: Me }) {
                   description={
                     <VStack gap={2}>
                       <Text>
-                        {i.duration} min ·{' '}
-                        {i.status === 'done'
-                          ? 'Réalisé le ' + dateLabel(i.completed_on ?? '')
-                          : i.status === 'cancelled'
-                            ? 'Annulé'
-                            : 'Prévu'}
+                        {i.duration} min · {inspectionStatus(i)}
                       </Text>
                       {i.comment && <Text>{i.comment}</Text>}
                       {!stay.cancelled && !lot.archived && (

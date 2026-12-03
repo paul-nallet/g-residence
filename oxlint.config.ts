@@ -20,8 +20,5 @@ export default defineConfig({
     'import/no-unassigned-import': ['warn', { allow: ['**/*.css'] }],
     'anti-slop/no-em-dash': 'off',
     'no-underscore-dangle': ['warn', { allow: ['_tag'] }],
-    'no-nested-ternary': 'warn',
-    'anti-slop/no-multiline-inline-params': 'warn',
-    'anti-slop/expression-complexity': 'warn',
   },
 })
