@@ -61,6 +61,12 @@ const notFuture = Effect.fn('Revenue.notFuture')(function* (period: string) {
     return yield* new InvalidInput({ message: 'Le mois saisi ne peut pas être dans le futur.' })
 })
 
+interface ListQuery {
+  readonly month: string
+  readonly pending?: 'true'
+  readonly page?: number
+}
+
 const make = Effect.gen(function* () {
   const db = yield* Sql
 
@@ -77,11 +83,7 @@ const make = Effect.gen(function* () {
     return { me, before: source }
   })
 
-  const list = Effect.fn('Revenue.list')(function* (input: {
-    readonly month: string
-    readonly pending?: 'true'
-    readonly page?: number
-  }) {
+  const list = Effect.fn('Revenue.list')(function* (input: ListQuery) {
     const me = yield* manager
     const pending = input.pending ? 1 : 0
     const missing = `NOT EXISTS(SELECT 1 FROM revenue_entries e WHERE e.source_id=s.id AND e.residence_id=s.residence_id AND e.period=?1)`

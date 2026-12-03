@@ -6,9 +6,9 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { Breadcrumbs, BreadcrumbItem } from '@astryxdesign/core/Breadcrumbs'
-import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { Layout, LayoutContent, LayoutHeader, LayoutPanel } from '@astryxdesign/core/Layout'
 import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Sparkles, UserRound } from 'lucide-react'
+import { Suspense, type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 
 import { useCrumb } from './crumb.ts'
@@ -17,6 +17,7 @@ import { useMobile } from '../lib/useMobile.ts'
 import { call, SESSION_EXPIRED } from '../lib/api.ts'
 import { useMutation, useQuery } from '../lib/data.ts'
 import { CommandBar } from '../command/CommandBar.tsx'
+import type { Me } from '../../src/domain/accounts.ts'
 import { install, useInstallPrompt } from '../lib/install.ts'
 import { forgetSession, loadSession } from '../lib/session.ts'
 import { navGroups, sectionPages, sections } from './sections.ts'
@@ -62,7 +63,64 @@ const subscribe = (notify: () => void) => {
 }
 const snapshot = () => window.location.hash.slice(1) || 'overview'
 
-export function App({ themeMode, onThemeChange }: { themeMode: ThemeMode; onThemeChange: (mode: ThemeMode) => void }) {
+interface Route {
+  section: string
+  id: string | undefined
+  sub: string | undefined
+  query: string
+  me: Me
+}
+
+function cleaningContent({ id, sub, me }: Route) {
+  if (id === 'fiches') return sub ? <CleaningTemplateDetail key={sub} id={sub} /> : <CleaningTemplates />
+  return id ? <CleaningTaskDetail key={id} id={id} me={me} /> : <Cleaning me={me} />
+}
+
+function revenueContent({ id }: Route) {
+  if (id === 'annee') return <RevenueYear />
+  return id ? <RevenueSourceDetail key={id} id={id} /> : <Revenue />
+}
+
+function visitsContent({ id, sub }: Route) {
+  if (id === 'templates')
+    return sub ? <VisitTemplateEditor key={sub} id={sub === 'new' ? undefined : sub} /> : <VisitTemplates />
+  return id ? <TechnicalVisit key={id} id={id} /> : <TechnicalVisits />
+}
+
+function technicalContent({ id, sub }: Route) {
+  if (id === 'travaux' && sub) return <TechnicalWork key={sub} id={sub} />
+  if (id === 'signalements') return <TechnicalIssues />
+  if (id === 'fournisseurs') return sub ? <TechnicalSupplier key={sub} id={sub} /> : <TechnicalSuppliers />
+  if (id === 'lieux') return <TechnicalPlaces />
+  return <TechnicalWorks />
+}
+
+const routes: Record<string, (route: Route) => ReactNode> = {
+  lots: ({ id, me }) => (id ? <LotDetail key={id} id={id} me={me} /> : <Lots me={me} />),
+  calendar: () => <Calendar />,
+  cleaning: cleaningContent,
+  meters: ({ id }) => (id ? <MeterDetail key={id} id={id} /> : <Meters />),
+  stock: ({ id, query }) => {
+    return id ? <StockDetail key={id} id={id} /> : <Stock view={new URLSearchParams(query).get('vue') ?? ''} />
+  },
+  services: revenueContent,
+  visits: visitsContent,
+  technical: technicalContent,
+  reports: () => <Reports />,
+  team: ({ me }) => <Team me={me} />,
+  ideas: ({ me }) => <Ideas me={me} />,
+}
+
+function routeContent(route: Route) {
+  return routes[route.section]?.(route) ?? <Overview me={route.me} />
+}
+
+interface AppProps {
+  themeMode: ThemeMode
+  onThemeChange: (mode: ThemeMode) => void
+}
+
+export function App({ themeMode, onThemeChange }: AppProps) {
   const route = useSyncExternalStore(subscribe, snapshot, () => 'overview'),
     load = useCallback(() => loadSession(), []),
     auth = useQuery('auth', load),
@@ -116,89 +174,13 @@ export function App({ themeMode, onThemeChange }: { themeMode: ThemeMode; onThem
   const allowed =
     visible.some(item => item.id === section.id) &&
     !(section.id === 'cleaning' && id === 'fiches' && me.role === 'cleaner')
-  const content = !allowed ? (
+  const content = allowed ? (
+    routeContent({ section: section.id, id, sub, query, me })
+  ) : (
     <PageLayout header={<Heading level={1}>Accès réservé</Heading>}>
       <Text>Cette rubrique n’est pas accessible avec votre rôle.</Text>
       <Button label="Revenir à l’accueil" href="#overview" />
     </PageLayout>
-  ) : section.id === 'overview' ? (
-    <Overview me={me} />
-  ) : section.id === 'lots' ? (
-    id ? (
-      <LotDetail key={id} id={id} me={me} />
-    ) : (
-      <Lots me={me} />
-    )
-  ) : section.id === 'calendar' ? (
-    <Calendar />
-  ) : section.id === 'cleaning' ? (
-    id === 'fiches' ? (
-      sub ? (
-        <CleaningTemplateDetail key={sub} id={sub} />
-      ) : (
-        <CleaningTemplates />
-      )
-    ) : id ? (
-      <CleaningTaskDetail key={id} id={id} me={me} />
-    ) : (
-      <Cleaning me={me} />
-    )
-  ) : section.id === 'meters' ? (
-    id ? (
-      <MeterDetail key={id} id={id} />
-    ) : (
-      <Meters />
-    )
-  ) : section.id === 'stock' ? (
-    id ? (
-      <StockDetail key={id} id={id} />
-    ) : (
-      <Stock view={new URLSearchParams(query).get('vue') ?? ''} />
-    )
-  ) : section.id === 'services' ? (
-    id === 'annee' ? (
-      <RevenueYear />
-    ) : id ? (
-      <RevenueSourceDetail key={id} id={id} />
-    ) : (
-      <Revenue />
-    )
-  ) : section.id === 'visits' ? (
-    id === 'templates' ? (
-      sub ? (
-        <VisitTemplateEditor key={sub} id={sub === 'new' ? undefined : sub} />
-      ) : (
-        <VisitTemplates />
-      )
-    ) : id ? (
-      <TechnicalVisit key={id} id={id} />
-    ) : (
-      <TechnicalVisits />
-    )
-  ) : section.id === 'technical' ? (
-    id === 'travaux' && sub ? (
-      <TechnicalWork key={sub} id={sub} />
-    ) : id === 'signalements' ? (
-      <TechnicalIssues />
-    ) : id === 'fournisseurs' ? (
-      sub ? (
-        <TechnicalSupplier key={sub} id={sub} />
-      ) : (
-        <TechnicalSuppliers />
-      )
-    ) : id === 'lieux' ? (
-      <TechnicalPlaces />
-    ) : (
-      <TechnicalWorks />
-    )
-  ) : section.id === 'reports' ? (
-    <Reports />
-  ) : section.id === 'team' ? (
-    <Team me={me} />
-  ) : section.id === 'ideas' ? (
-    <Ideas me={me} />
-  ) : (
-    <Overview me={me} />
   )
   return (
     <AppShell
@@ -291,11 +273,9 @@ export function App({ themeMode, onThemeChange }: { themeMode: ThemeMode; onThem
                   />
                   <Breadcrumbs label="Rubrique actuelle" variant="supporting">
                     {!mobile && <BreadcrumbItem href="#overview">{me.residenceName}</BreadcrumbItem>}
-                    {(id || query) && crumb && mobile ? (
-                      <BreadcrumbItem isCurrent>{crumb}</BreadcrumbItem>
-                    ) : (id || query) && crumb ? (
+                    {(id || query) && crumb ? (
                       <>
-                        <BreadcrumbItem href={'#' + section.id}>{section.label}</BreadcrumbItem>
+                        {!mobile && <BreadcrumbItem href={'#' + section.id}>{section.label}</BreadcrumbItem>}
                         <BreadcrumbItem isCurrent>{crumb}</BreadcrumbItem>
                       </>
                     ) : (

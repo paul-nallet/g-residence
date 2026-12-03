@@ -100,6 +100,17 @@ const person = (index: number) => {
   }
 }
 
+interface WorkSeed {
+  title: string
+  description: string
+  state: string
+  priority: string
+  planned: [string, string] | null
+  actual: [string, string | null] | null
+  locations: string[]
+  suppliers: string[]
+}
+
 export const seedSql = async (today: string) => {
   const out: string[] = []
   const add = (table: string, row: Record<string, Value>) => out.push(insert(table, row))
@@ -690,16 +701,7 @@ export const seedSql = async (today: string) => {
   ]
   for (const supplier of suppliers) add('suppliers', { ...supplier, residence_id: R })
 
-  const work = (row: {
-    title: string
-    description: string
-    state: string
-    priority: string
-    planned: [string, string] | null
-    actual: [string, string | null] | null
-    locations: string[]
-    suppliers: string[]
-  }) => {
+  const work = (row: WorkSeed) => {
     const workId = id('work')
     add('works', {
       id: workId,

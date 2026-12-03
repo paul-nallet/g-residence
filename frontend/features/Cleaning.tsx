@@ -175,15 +175,13 @@ const agentOption = (agent: CleaningOptions['agents'][number]) => {
     description: roleLabels[agent.role],
   }
 }
-function AgentField({
-  agents,
-  value,
-  onChange,
-}: {
+interface AgentFieldProps {
   agents: CleaningOptions['agents']
   value: string
   onChange: (value: string) => void
-}) {
+}
+
+function AgentField({ agents, value, onChange }: AgentFieldProps) {
   const cleaners = agents.filter(agent => agent.role === 'cleaner'),
     others = agents.filter(agent => agent.role !== 'cleaner')
   return (
@@ -227,15 +225,13 @@ const pointsOf = (rows: readonly Row[]) => {
   })
 }
 
-function ChecklistEditor({
-  rows,
-  setRows,
-  description,
-}: {
+interface ChecklistEditorProps {
   rows: readonly Row[]
   setRows: (update: (current: Row[]) => Row[]) => void
   description?: string
-}) {
+}
+
+function ChecklistEditor({ rows, setRows, description }: ChecklistEditorProps) {
   const inputs = useRef(new Map<string, HTMLInputElement>())
   const focus = useRef('')
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set())
@@ -396,15 +392,7 @@ const weekdays = [
   { value: 7, short: 'D', label: 'Dimanche' },
 ]
 
-function PlanEditor({
-  options,
-  day,
-  agentId = '',
-  lotIds = [],
-  type: initialType,
-  close,
-  saved,
-}: {
+interface PlanEditorProps {
   options: CleaningOptions
   day: string
   agentId?: string
@@ -412,7 +400,9 @@ function PlanEditor({
   type?: CleaningType
   close: () => void
   saved: (created: number, skipped: readonly string[]) => void
-}) {
+}
+
+function PlanEditor({ options, day, agentId = '', lotIds = [], type: initialType, close, saved }: PlanEditorProps) {
   const lotOf = (id: string) => options.lots.find(lot => lot.id === id)
   const [lots, setLots] = useState<string[]>([...lotIds]),
     [places, setPlaces] = useState<string[]>([]),
@@ -764,19 +754,15 @@ const bulkTitles: Record<BulkMode, string> = {
   items: 'Ajouter des points',
 }
 
-function BulkEditor({
-  mode,
-  tasks,
-  options,
-  close,
-  saved,
-}: {
+interface BulkEditorProps {
   mode: BulkMode
   tasks: readonly CleaningTask[]
   options: CleaningOptions
   close: () => void
   saved: (updated: number, skipped: number) => void
-}) {
+}
+
+function BulkEditor({ mode, tasks, options, close, saved }: BulkEditorProps) {
   const [agent, setAgent] = useState(() => defaultAgent(options.agents, rememberedAgent())),
     [day, setDay] = useState(tasks[0]?.day ?? today()),
     [priority, setPriority] = useState<Priority>('normal'),
@@ -837,17 +823,14 @@ function BulkEditor({
   )
 }
 
-function OrderEditor({
-  date,
-  tasks,
-  close,
-  saved,
-}: {
+interface OrderEditorProps {
   date: string
   tasks: readonly CleaningTask[]
   close: () => void
   saved: () => void
-}) {
+}
+
+function OrderEditor({ date, tasks, close, saved }: OrderEditorProps) {
   const [list, setList] = useState([...tasks])
   const mutation = useMutation()
   const move = (index: number, offset: number) => {
@@ -921,19 +904,15 @@ const selectionSpacer: TablePlugin<CleaningTask> = {
   },
 }
 
-function DayTable({
-  date,
-  tasks,
-  selected,
-  select,
-  order,
-}: {
+interface DayTableProps {
   date: string
   tasks: readonly CleaningTask[]
   selected: ReadonlySet<string>
   select: (ids: readonly string[], isSelected: boolean) => void
   order: (date: string, tasks: readonly CleaningTask[]) => void
-}) {
+}
+
+function DayTable({ date, tasks, selected, select, order }: DayTableProps) {
   const movable = tasks.filter(task => task.status === 'planned')
   const all = movable.length > 0 && movable.every(task => selected.has(task.id))
   const selection = useTableSelection<CleaningTask>({
@@ -1681,17 +1660,14 @@ function Planning() {
   )
 }
 
-function TaskEditor({
-  task,
-  options,
-  close,
-  saved,
-}: {
+interface TaskEditorProps {
   task: CleaningTask
   options: CleaningOptions
   close: () => void
   saved: () => void
-}) {
+}
+
+function TaskEditor({ task, options, close, saved }: TaskEditorProps) {
   const [agent, setAgent] = useState(task.agent_id),
     [type, setType] = useState<CleaningType>(task.type),
     [day, setDay] = useState(task.day),
@@ -1731,17 +1707,14 @@ function TaskEditor({
   )
 }
 
-function TaskChecklistEditor({
-  taskId,
-  items,
-  close,
-  saved,
-}: {
+interface TaskChecklistEditorProps {
   taskId: string
   items: readonly CleaningItem[]
   close: () => void
   saved: () => void
-}) {
+}
+
+function TaskChecklistEditor({ taskId, items, close, saved }: TaskChecklistEditorProps) {
   const [rows, setRows] = useState<Row[]>(() => rowsOf(items))
   const mutation = useMutation()
   return (
@@ -1768,15 +1741,13 @@ function TaskChecklistEditor({
   )
 }
 
-function SaveAsTemplate({
-  items,
-  close,
-  saved,
-}: {
+interface SaveAsTemplateProps {
   items: readonly CleaningItem[]
   close: () => void
   saved: (id: string) => void
-}) {
+}
+
+function SaveAsTemplate({ items, close, saved }: SaveAsTemplateProps) {
   const [name, setName] = useState('')
   const mutation = useMutation()
   return (
@@ -1810,17 +1781,14 @@ function SaveAsTemplate({
   )
 }
 
-function IssueEditor({
-  item,
-  close,
-  saved,
-  save,
-}: {
+interface IssueEditorProps {
   item: CleaningItem
   close: () => void
   saved: () => void
   save?: (note: string) => void
-}) {
+}
+
+function IssueEditor({ item, close, saved, save }: IssueEditorProps) {
   const [note, setNote] = useState(item.state === 'issue' ? item.note : '')
   const mutation = useMutation()
   const title = item.kind === 'task' ? 'Non fait' : 'Anomalie'
@@ -1853,21 +1821,16 @@ function IssueEditor({
   )
 }
 
-function FinishEditor({
-  task,
-  handled,
-  issues,
-  close,
-  saved,
-  save,
-}: {
+interface FinishEditorProps {
   task: CleaningTask
   handled: number
   issues: number
   close: () => void
   saved: () => void
   save?: (report: string) => void
-}) {
+}
+
+function FinishEditor({ task, handled, issues, close, saved, save }: FinishEditorProps) {
   const [report, setReport] = useState('')
   const mutation = useMutation()
   return (
@@ -1902,17 +1865,14 @@ function FinishEditor({
   )
 }
 
-function CommentEditor({
-  task,
-  close,
-  saved,
-  save,
-}: {
+interface CommentEditorProps {
   task: CleaningTask
   close: () => void
   saved: () => void
   save?: (body: string) => void
-}) {
+}
+
+function CommentEditor({ task, close, saved, save }: CommentEditorProps) {
   const [body, setBody] = useState('')
   const mutation = useMutation()
   return (
@@ -1945,19 +1905,15 @@ function CommentEditor({
   )
 }
 
-function ReviewEditor({
-  task,
-  items,
-  decision,
-  close,
-  saved,
-}: {
+interface ReviewEditorProps {
   task: CleaningTask
   items: readonly CleaningItem[]
   decision: 'approved' | 'revision'
   close: () => void
   saved: () => void
-}) {
+}
+
+function ReviewEditor({ task, items, decision, close, saved }: ReviewEditorProps) {
   const revision = decision === 'revision'
   const [comment, setComment] = useState(''),
     [day, setDay] = useState(task.day > today() ? task.day : today()),
@@ -2056,15 +2012,7 @@ function CommentThread({ comments, add }: { comments: readonly CleaningComment[]
   )
 }
 
-function Checklist({
-  kind,
-  items,
-  editable,
-  setState,
-  report,
-  checkAll,
-  renderAction,
-}: {
+interface ChecklistProps {
   kind: CleaningItemKind
   items: readonly CleaningItem[]
   editable: boolean
@@ -2072,7 +2020,9 @@ function Checklist({
   report: (item: CleaningItem) => void
   checkAll: (kind: CleaningItemKind) => void
   renderAction?: (item: CleaningItem) => ReactNode
-}) {
+}
+
+function Checklist({ kind, items, editable, setState, report, checkAll, renderAction }: ChecklistProps) {
   const mobile = useMobile()
   const list = items.filter(item => item.kind === kind)
   if (!list.length) return null
@@ -2187,17 +2137,14 @@ function Checklist({
   )
 }
 
-function SupplyEditor({
-  task,
-  comment: initialComment,
-  close,
-  saved,
-}: {
+interface SupplyEditorProps {
   task: CleaningTask
   comment: string
   close: () => void
   saved: () => void
-}) {
+}
+
+function SupplyEditor({ task, comment: initialComment, close, saved }: SupplyEditorProps) {
   const [search, setSearch] = useState(''),
     [itemId, setItemId] = useState(''),
     [quantity, setQuantity] = useState(1),
@@ -2712,19 +2659,15 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
   )
 }
 
-function TemplateEditor({
-  template,
-  source,
-  options,
-  close,
-  saved,
-}: {
+interface TemplateEditorProps {
   template?: CleaningTemplate
   source?: CleaningTemplate
   options: CleaningOptions
   close: () => void
   saved: (id: string) => void
-}) {
+}
+
+function TemplateEditor({ template, source, options, close, saved }: TemplateEditorProps) {
   const initial = template ?? source
   const [name, setName] = useState(template?.name ?? (source ? source.name + ' (copie)' : '')),
     [isDefault, setIsDefault] = useState(template?.is_default ?? !options.templates.some(item => item.is_default)),

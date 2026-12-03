@@ -137,19 +137,15 @@ function SourceEditor({ source, close, saved }: { source?: RevenueSource; close:
   )
 }
 
-function EntryEditor({
-  source,
-  entry,
-  period,
-  close,
-  saved,
-}: {
+interface EntryEditorProps {
   source: RevenueSource
   entry?: RevenueEntry
   period: string
   close: () => void
   saved: () => void
-}) {
+}
+
+function EntryEditor({ source, entry, period, close, saved }: EntryEditorProps) {
   const current = today().slice(0, 7)
   const initial = entry?.period ?? (period > current ? current : period)
   const [year, setYear] = useState(initial.slice(0, 4)),
@@ -223,15 +219,13 @@ function EntryEditor({
 
 const tooltipValue = (value: unknown) => (typeof value === 'number' ? money.format(value) : 'Aucune saisie')
 
-function RevenueChart({
-  year,
-  months,
-  unit,
-}: {
+interface RevenueChartProps {
   year: number
   months: ReadonlyArray<number | null>
   unit: 'HT' | 'TTC'
-}) {
+}
+
+function RevenueChart({ year, months, unit }: RevenueChartProps) {
   const current = today()
   const last = Math.max(
     months.findLastIndex(value => value !== null),

@@ -41,17 +41,14 @@ const statusOptions = [
   { value: 'cancelled', label: 'Annulées' },
 ]
 const frequencies = Object.entries(frequencyLabels).map(([value, label]) => ({ value, label }))
-export function VisitsPage({
-  title,
-  description,
-  actions,
-  children,
-}: {
+interface VisitsPageProps {
   title: string
   description: string
   actions: React.ReactNode
   children: React.ReactNode
-}) {
+}
+
+export function VisitsPage({ title, description, actions, children }: VisitsPageProps) {
   return (
     <PageLayout
       header={
@@ -237,17 +234,14 @@ export function TechnicalVisits() {
   )
 }
 
-function VisitDue({
-  building,
-  setBuilding,
-  plan,
-  schedule,
-}: {
+interface VisitDueProps {
   building: string
   setBuilding: (v: string) => void
   plan: (v: VisitTemplateSummary) => void
   schedule: (v: VisitTemplateSummary) => void
-}) {
+}
+
+function VisitDue({ building, setBuilding, plan, schedule }: VisitDueProps) {
   const [page, setPage] = useState(1)
   const load = useCallback(() => call(c => c.visits.templates({ query: { building, page } })), [building, page])
   const result = useQuery(`visit-due:${building}:${page}`, load)
@@ -483,15 +477,13 @@ function ScheduleEditor({ schedule, close }: { schedule: VisitTemplateSummary; c
   )
 }
 
-function PlanEditor({
-  model,
-  visit,
-  close,
-}: {
+interface PlanEditorProps {
   model?: VisitTemplateSummary
   visit?: VisitSummary
   close: () => void
-}) {
+}
+
+function PlanEditor({ model, visit, close }: PlanEditorProps) {
   const [day, setDay] = useState(visit?.scheduled_on ?? model?.next_due ?? today()),
     mutation = useMutation()
   return (
@@ -521,17 +513,14 @@ function PlanEditor({
     </Editor>
   )
 }
-function PointEditor({
-  point,
-  visitId,
-  close,
-  saved,
-}: {
+interface PointEditorProps {
   point: VisitPoint
   visitId: string
   close: () => void
   saved: () => void
-}) {
+}
+
+function PointEditor({ point, visitId, close, saved }: PointEditorProps) {
   const [state, setState] = useState(point.state),
     [note, setNote] = useState(point.note),
     mutation = useMutation()

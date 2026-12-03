@@ -18,17 +18,14 @@ export type JournalEntry = {
 
 const instantLabel = (instant: string) => dateLabel(parisDate(instant)) + ' à ' + parisTime(instant)
 
-export function Journal({
-  entries,
-  title = 'Journal',
-  empty = 'Aucune entrée au journal.',
-  action,
-}: {
+interface JournalProps {
   entries: readonly JournalEntry[]
   title?: string
   empty?: string
   action?: ReactNode
-}) {
+}
+
+export function Journal({ entries, title = 'Journal', empty = 'Aucune entrée au journal.', action }: JournalProps) {
   return (
     <List
       hasDividers

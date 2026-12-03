@@ -119,19 +119,15 @@ const defaultDay = (month?: string) => {
   return new Date(Date.UTC(year, index, 0)).toISOString().slice(0, 10)
 }
 
-function ReadingEditor({
-  meter,
-  reading,
-  month,
-  close,
-  saved,
-}: {
+interface ReadingEditorProps {
   meter: Meter
   reading?: Reading
   month?: string
   close: () => void
   saved: () => void
-}) {
+}
+
+function ReadingEditor({ meter, reading, month, close, saved }: ReadingEditorProps) {
   const [date, setDate] = useState(reading?.observed_on ?? defaultDay(month)),
     [value, setValue] = useState(reading ? String(reading.value).replace('.', ',') : '')
   const mutation = useMutation()

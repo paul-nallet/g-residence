@@ -43,18 +43,17 @@ type Row = Record<string, unknown>
 
 type TooltipRow = { key: string; color: string | undefined; label: ReactNode; value: ReactNode }
 
+interface ChartTooltipProps {
+  active?: boolean
+  payload?: ReadonlyArray<TooltipPayloadEntry>
+}
+
 export function chartTooltip<T extends Row>(
   title: (row: T) => ReactNode,
   value: (value: unknown, entry: TooltipPayloadEntry) => ReactNode,
   extra: (row: T) => ReadonlyArray<TooltipRow> = () => [],
 ) {
-  return function ChartTooltip({
-    active,
-    payload,
-  }: {
-    active?: boolean
-    payload?: ReadonlyArray<TooltipPayloadEntry>
-  }) {
+  return function ChartTooltip({ active, payload }: ChartTooltipProps) {
     if (!active || !payload?.length) return null
     const row = payload[0]!.payload as T
     const rows: TooltipRow[] = [

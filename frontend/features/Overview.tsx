@@ -553,15 +553,13 @@ function ConfirmMovement({ event, close, saved }: { event: Event; close: () => v
   )
 }
 
-function EventItem({
-  event,
-  withDate = false,
-  confirm,
-}: {
+interface EventItemProps {
   event: Event
   withDate?: boolean
   confirm?: (event: Event) => void
-}) {
+}
+
+function EventItem({ event, withDate = false, confirm }: EventItemProps) {
   const icon = event.kind === 'intervention' ? Wrench : CalendarClock
   const confirmable =
     confirm && (event.kind === 'entry' || event.kind === 'exit') && event.status === 'planned' && event.date <= today()

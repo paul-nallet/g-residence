@@ -20,13 +20,16 @@ import { rootView, secondaryView } from './engine.ts'
 import type { Me } from '../../src/domain/accounts.ts'
 import { useCommandBar, type CommandBarState, type CommandRow } from './useCommandBar.ts'
 
-const isOpenShortcut = (event: {
+interface ShortcutEvent {
   metaKey: boolean
   ctrlKey: boolean
   altKey: boolean
   shiftKey: boolean
   key: string
-}) => (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k'
+}
+
+const isOpenShortcut = (event: ShortcutEvent) =>
+  (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k'
 
 const highlighted = (palette: CommandPaletteContextValue, bar: CommandBarState) => {
   return bar.itemOf(palette.selectableItems[Math.max(palette.highlightedIndex, 0)]?.value)

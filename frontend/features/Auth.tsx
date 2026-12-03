@@ -11,17 +11,14 @@ import { call } from '../lib/api.ts'
 import { useMutation, useQuery } from '../lib/data.ts'
 import { Feedback, Loading, roleLabels } from './shared.tsx'
 
-export function Auth({
-  setup,
-  allowed,
-  invite,
-  onConnected,
-}: {
+interface AuthProps {
   setup: boolean
   allowed: boolean
   invite: string
   onConnected: () => void
-}) {
+}
+
+export function Auth({ setup, allowed, invite, onConnected }: AuthProps) {
   const [name, setName] = useState(''),
     [residenceName, setResidenceName] = useState(''),
     [email, setEmail] = useState(''),

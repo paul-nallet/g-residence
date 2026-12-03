@@ -12,17 +12,14 @@ import { DateField, Editor } from './shared.tsx'
 import { parisDate, parisTime, today } from '../../src/domain/rules.ts'
 import type { Inspection, Notice, Stay } from '../../src/domain/stays.ts'
 
-export function StayEditor({
-  lotId,
-  stay,
-  close,
-  saved,
-}: {
+interface StayEditorProps {
   lotId: string
   stay?: Stay
   close: () => void
   saved: () => void
-}) {
+}
+
+export function StayEditor({ lotId, stay, close, saved }: StayEditorProps) {
   const [first, setFirst] = useState(stay?.first_name ?? ''),
     [last, setLast] = useState(stay?.last_name ?? ''),
     [start, setStart] = useState(stay?.planned_start ?? today()),
@@ -54,17 +51,14 @@ export function StayEditor({
     </Editor>
   )
 }
-export function StayActionEditor({
-  stay,
-  action,
-  close,
-  saved,
-}: {
+interface StayActionEditorProps {
   stay: Stay
   action: 'entry' | 'exit' | 'cancel'
   close: () => void
   saved: () => void
-}) {
+}
+
+export function StayActionEditor({ stay, action, close, saved }: StayActionEditorProps) {
   const [date, setDate] = useState((action === 'entry' ? stay.actual_start : stay.actual_end) ?? today()),
     mutation = useMutation()
   const submit = () => {
@@ -99,17 +93,14 @@ export function StayActionEditor({
     </Editor>
   )
 }
-export function NoticeEditor({
-  stayId,
-  notice,
-  close,
-  saved,
-}: {
+interface NoticeEditorProps {
   stayId: string
   notice?: Notice
   close: () => void
   saved: () => void
-}) {
+}
+
+export function NoticeEditor({ stayId, notice, close, saved }: NoticeEditorProps) {
   const [received, setReceived] = useState(notice?.received_on ?? today()),
     [departure, setDeparture] = useState(notice?.departure_on ?? ''),
     [comment, setComment] = useState(notice?.comment ?? ''),
@@ -139,17 +130,14 @@ export function NoticeEditor({
     </Editor>
   )
 }
-export function InspectionEditor({
-  stayId,
-  inspection,
-  close,
-  saved,
-}: {
+interface InspectionEditorProps {
   stayId: string
   inspection?: Inspection
   close: () => void
   saved: () => void
-}) {
+}
+
+export function InspectionEditor({ stayId, inspection, close, saved }: InspectionEditorProps) {
   const [kind, setKind] = useState<'entry' | 'exit'>(inspection?.kind ?? 'entry'),
     [localStart, setLocalStart] = useState(
       inspection ? `${parisDate(inspection.starts_at)}T${parisTime(inspection.starts_at)}` : today() + 'T10:00',

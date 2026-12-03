@@ -157,6 +157,19 @@ const violations = <A, E, R>(self: Effect.Effect<A, E | SqlError, R>) => {
   )
 }
 
+interface TasksQuery {
+  from: string
+  to: string
+  agent?: string
+  priority?: Priority
+  review?: CleaningReviewFilter
+}
+
+interface OrderInput {
+  readonly task_ids: readonly string[]
+  readonly day: string
+}
+
 const make = Effect.gen(function* () {
   const db = yield* Sql
   const write = (statements: Statement[]) => violations(db.batch(statements))
@@ -341,13 +354,7 @@ const make = Effect.gen(function* () {
     return { ok: true }
   })
 
-  const tasks = Effect.fn('Cleaning.tasks')(function* (input: {
-    from: string
-    to: string
-    agent?: string
-    priority?: Priority
-    review?: CleaningReviewFilter
-  }) {
+  const tasks = Effect.fn('Cleaning.tasks')(function* (input: TasksQuery) {
     const me = yield* CurrentUser
     if (input.to < input.from || Date.parse(input.to) - Date.parse(input.from) > MAX_PERIOD_DAYS * 86400000)
       return yield* new InvalidInput({ message: 'Période invalide : six semaines au maximum.' })
@@ -660,10 +667,7 @@ const make = Effect.gen(function* () {
     return { updated: targets.length, skipped: ids.length - targets.length }
   })
 
-  const order = Effect.fn('Cleaning.order')(function* (input: {
-    readonly task_ids: readonly string[]
-    readonly day: string
-  }) {
+  const order = Effect.fn('Cleaning.order')(function* (input: OrderInput) {
     const me = yield* manager
     const ids = [...new Set(input.task_ids)]
     for (const id of ids) {

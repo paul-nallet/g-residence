@@ -162,6 +162,28 @@ const checkPlanning = (input: typeof WorkInput.Type) => {
     : Effect.void
 }
 
+interface SuppliersQuery {
+  readonly q?: string
+  readonly archived?: 'no' | 'yes'
+  readonly page?: number
+}
+
+interface IssuesQuery {
+  readonly q?: string
+  readonly priority?: Priority
+  readonly status?: 'all' | IssueStatus
+  readonly page?: number
+}
+
+interface WorksQuery {
+  readonly q?: string
+  readonly priority?: Priority
+  readonly status?: WorkFilter
+  readonly location?: string
+  readonly supplier?: string
+  readonly page?: number
+}
+
 const make = Effect.gen(function* () {
   const db = yield* Sql
 
@@ -334,11 +356,7 @@ const make = Effect.gen(function* () {
     return toBoolean(supplier)
   })
 
-  const suppliers = Effect.fn('Technical.suppliers')(function* (input: {
-    readonly q?: string
-    readonly archived?: 'no' | 'yes'
-    readonly page?: number
-  }) {
+  const suppliers = Effect.fn('Technical.suppliers')(function* (input: SuppliersQuery) {
     const me = yield* manager
     const filter = `s.residence_id=? AND s.archived=? AND (s.name LIKE ? ESCAPE '\\' OR s.trades LIKE ? ESCAPE '\\' OR s.contact LIKE ? ESCAPE '\\')`
     const search = pattern(input.q),
@@ -401,12 +419,7 @@ const make = Effect.gen(function* () {
     return { id: supplierId }
   })
 
-  const issues = Effect.fn('Technical.issues')(function* (input: {
-    readonly q?: string
-    readonly priority?: Priority
-    readonly status?: 'all' | IssueStatus
-    readonly page?: number
-  }) {
+  const issues = Effect.fn('Technical.issues')(function* (input: IssuesQuery) {
     const me = yield* manager
     const status = input.status ?? 'all',
       search = pattern(input.q)
@@ -498,14 +511,7 @@ const make = Effect.gen(function* () {
     return { id: issueId }
   })
 
-  const works = Effect.fn('Technical.works')(function* (input: {
-    readonly q?: string
-    readonly priority?: Priority
-    readonly status?: WorkFilter
-    readonly location?: string
-    readonly supplier?: string
-    readonly page?: number
-  }) {
+  const works = Effect.fn('Technical.works')(function* (input: WorksQuery) {
     const me = yield* manager
     const status = input.status ?? 'active',
       search = pattern(input.q),

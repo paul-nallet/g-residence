@@ -6,17 +6,14 @@ import { Table, proportional, useTableRowExpansion } from '@astryxdesign/core/Ta
 import { dateLabel, StateToken } from './shared.tsx'
 import type { Notice, Stay } from '../../src/domain/stays.ts'
 
-export function OccupationsTable({
-  stays,
-  notices,
-  renderDetails,
-  expanded,
-}: {
+interface OccupationsTableProps {
   stays: readonly Stay[]
   notices: readonly Notice[]
   renderDetails: (stay: Stay) => ReactNode
   expanded?: string
-}) {
+}
+
+export function OccupationsTable({ stays, notices, renderDetails, expanded }: OccupationsTableProps) {
   const [expandedKeys, setExpandedKeys] = useState(() => new Set<string>(expanded ? [expanded] : []))
   const expansion = useTableRowExpansion<Stay>({
     expandedKeys,

@@ -110,21 +110,16 @@ function MonthPicker({ label, date, select }: { label: string; date: string; sel
   )
 }
 
-function DayCell({
-  day,
-  events,
-  isToday,
-  isOutside,
-  compact,
-  open,
-}: {
+interface DayCellProps {
   day: string
   events: readonly Event[]
   isToday: boolean
   isOutside: boolean
   compact: boolean
   open: () => void
-}) {
+}
+
+function DayCell({ day, events, isToday, isOutside, compact, open }: DayCellProps) {
   const visible = compact ? events.slice(0, MONTH_VISIBLE) : events,
     hidden = events.length - visible.length
   return (

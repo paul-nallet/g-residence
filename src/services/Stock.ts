@@ -109,6 +109,14 @@ const movementStatements = (me: Me, at: string, itemId: string, input: typeof Mo
 }
 const itemNameTaken = onViolation('UNIQUE constraint failed: stock_items.', () => new StockItemNameTaken())
 
+interface ListQuery {
+  readonly q?: string
+  readonly category?: string
+  readonly view?: string
+  readonly level?: 'all' | 'alert'
+  readonly page?: number
+}
+
 const make = Effect.gen(function* () {
   const db = yield* Sql
 
@@ -131,13 +139,7 @@ const make = Effect.gen(function* () {
     if (!view) return yield* new StockViewNotFound()
   })
 
-  const list = Effect.fn('Stock.list')(function* (input: {
-    readonly q?: string
-    readonly category?: string
-    readonly view?: string
-    readonly level?: 'all' | 'alert'
-    readonly page?: number
-  }) {
+  const list = Effect.fn('Stock.list')(function* (input: ListQuery) {
     const me = yield* manager
     const start = ((input.page ?? 1) - 1) * PAGE_SIZE
     const search = searchPattern(input.q)

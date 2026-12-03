@@ -38,15 +38,13 @@ function InviteEditor({ close, saved }: { close: () => void; saved: (token: stri
     </Editor>
   )
 }
-function MemberEditor({
-  member,
-  close,
-  saved,
-}: {
+interface MemberEditorProps {
   member: { id: string; name: string; role: Role; disabled: number }
   close: () => void
   saved: () => void
-}) {
+}
+
+function MemberEditor({ member, close, saved }: MemberEditorProps) {
   const [role, setRole] = useState(member.role),
     [disabled, setDisabled] = useState(!!member.disabled),
     mutation = useMutation()

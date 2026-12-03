@@ -30,15 +30,13 @@ export function PriorityField({ value, onChange }: { value: Priority; onChange: 
   )
 }
 
-export function PriorityFilter({
-  value,
-  onChange,
-  isLabelHidden = false,
-}: {
+interface PriorityFilterProps {
   value: PriorityFilterValue
   onChange: (value: PriorityFilterValue) => void
   isLabelHidden?: boolean
-}) {
+}
+
+export function PriorityFilter({ value, onChange, isLabelHidden = false }: PriorityFilterProps) {
   return (
     <Selector
       label="Priorité"

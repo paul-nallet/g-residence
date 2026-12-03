@@ -83,15 +83,13 @@ function LevelToken({ item }: { item: StockItem }) {
   )
 }
 
-function CategoryField({
-  value,
-  onChange,
-  categories,
-}: {
+interface CategoryFieldProps {
   value: readonly string[]
   onChange: (value: string[]) => void
   categories: readonly string[]
-}) {
+}
+
+function CategoryField({ value, onChange, categories }: CategoryFieldProps) {
   const [created, setCreated] = useState<string[]>([])
   const options = [...new Set([...categories, ...value, ...created])]
   return (
@@ -116,19 +114,15 @@ function CategoryField({
   )
 }
 
-function ItemEditor({
-  item,
-  categories,
-  initialCategories = [],
-  close,
-  saved,
-}: {
+interface ItemEditorProps {
   item?: StockItem
   categories: readonly string[]
   initialCategories?: readonly string[]
   close: () => void
   saved: (values: { name: string; categories: string[]; unit: string; threshold: number }) => void
-}) {
+}
+
+function ItemEditor({ item, categories, initialCategories = [], close, saved }: ItemEditorProps) {
   const [name, setName] = useState(item?.name ?? ''),
     [itemCategories, setItemCategories] = useState<string[]>([...(item?.categories ?? initialCategories)]),
     [unit, setUnit] = useState(item?.unit ?? ''),
@@ -193,17 +187,14 @@ function ItemEditor({
   )
 }
 
-function MovementEditor({
-  item,
-  initialKind,
-  close,
-  saved,
-}: {
+interface MovementEditorProps {
   item: StockItem
   initialKind: MovementKind
   close: () => void
   saved: () => void
-}) {
+}
+
+function MovementEditor({ item, initialKind, close, saved }: MovementEditorProps) {
   const [kind, setKind] = useState<MovementKind>(initialKind),
     [quantity, setQuantity] = useState(initialKind === 'count' ? item.quantity : 1),
     [date, setDate] = useState(today()),
@@ -278,15 +269,13 @@ function MovementEditor({
   )
 }
 
-function ThresholdEditor({
-  item,
-  close,
-  saved,
-}: {
+interface ThresholdEditorProps {
   item: StockItem
   close: () => void
   saved: (threshold: number) => void
-}) {
+}
+
+function ThresholdEditor({ item, close, saved }: ThresholdEditorProps) {
   const [threshold, setThreshold] = useState(item.threshold)
   const mutation = useMutation()
   const preview = withQuantity({ ...item, threshold }, item.quantity)
@@ -346,17 +335,14 @@ function DeleteDialog({ item, close, removed }: { item: StockItem; close: () => 
   )
 }
 
-function ViewEditor({
-  view,
-  categories,
-  close,
-  saved,
-}: {
+interface ViewEditorProps {
   view?: StockView
   categories: readonly StockCategory[]
   close: () => void
   saved: (id: string | null) => void
-}) {
+}
+
+function ViewEditor({ view, categories, close, saved }: ViewEditorProps) {
   const [name, setName] = useState(view?.name ?? ''),
     [ids, setIds] = useState<string[]>([...(view?.categories ?? [])])
   const mutation = useMutation()
@@ -588,15 +574,13 @@ function MovementTrend({ item, version }: { item: StockItem; version: number }) 
   )
 }
 
-function ItemHistory({
-  item,
-  categories,
-  changed,
-}: {
+interface ItemHistoryProps {
   item: StockItem
   categories: readonly string[]
   changed: () => void
-}) {
+}
+
+function ItemHistory({ item, categories, changed }: ItemHistoryProps) {
   const [page, setPage] = useState(1),
     [moving, setMoving] = useState<MovementKind | null>(null),
     [editing, setEditing] = useState(false),

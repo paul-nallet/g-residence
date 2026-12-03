@@ -84,15 +84,13 @@ function WorkToken({ status }: { status: WorkStatus }) {
   return <Token label={workStatusLabels[status]} color={workColors[status]} size="sm" />
 }
 
-function TechnicalPage({
-  current,
-  actions,
-  children,
-}: {
+interface TechnicalPageProps {
   current: keyof typeof pages
   actions?: React.ReactNode
   children: React.ReactNode
-}) {
+}
+
+function TechnicalPage({ current, actions, children }: TechnicalPageProps) {
   return (
     <PageLayout
       header={
@@ -152,19 +150,15 @@ const placeOption = (place: CreatedPlace) => {
   }
 }
 
-function WorkEditor({
-  options,
-  work,
-  issue,
-  close,
-  saved,
-}: {
+interface WorkEditorProps {
   options: TechnicalOptions
   work?: Work
   issue?: Issue
   close: () => void
   saved: (id: string) => void
-}) {
+}
+
+function WorkEditor({ options, work, issue, close, saved }: WorkEditorProps) {
   const [title, setTitle] = useState(work?.title ?? issue?.title ?? ''),
     [description, setDescription] = useState(work?.description ?? issue?.description ?? ''),
     [priority, setPriority] = useState<Priority>(work?.priority ?? issue?.priority ?? 'normal'),
@@ -299,17 +293,14 @@ function WorkEditor({
   )
 }
 
-function ActionEditor({
-  work,
-  action,
-  close,
-  saved,
-}: {
+interface ActionEditorProps {
   work: Work
   action: WorkActionKind
   close: () => void
   saved: () => void
-}) {
+}
+
+function ActionEditor({ work, action, close, saved }: ActionEditorProps) {
   const dated = action === 'start' || action === 'finish'
   const [date, setDate] = useState(today()),
     [comment, setComment] = useState('')
@@ -378,17 +369,14 @@ function NoteEditor({ work, close, saved }: { work: Work; close: () => void; sav
   )
 }
 
-function InterventionEditor({
-  work,
-  intervention,
-  close,
-  saved,
-}: {
+interface InterventionEditorProps {
   work: Work
   intervention?: Intervention
   close: () => void
   saved: () => void
-}) {
+}
+
+function InterventionEditor({ work, intervention, close, saved }: InterventionEditorProps) {
   const [localStart, setLocalStart] = useState(
       intervention
         ? `${parisDate(intervention.starts_at)}T${parisTime(intervention.starts_at)}`
@@ -695,13 +683,12 @@ export function TechnicalWork({ id }: { id: string }) {
   )
 }
 
-function WorksTable({
-  query,
-  version = 0,
-}: {
+interface WorksTableProps {
   query: { q?: string; status?: WorkFilter; location?: string; supplier?: string; priority?: Priority }
   version?: number
-}) {
+}
+
+function WorksTable({ query, version = 0 }: WorksTableProps) {
   const [page, setPage] = useState(1)
   const key = JSON.stringify(query)
   const load = useCallback(
@@ -801,17 +788,14 @@ const workDestinations = (work: WorkSummary): WorkStatus[] => {
     : [work.status === 'planned' ? 'to_plan' : 'planned', 'in_progress', 'done', 'cancelled']
 }
 
-function WorkMoveEditor({
-  id,
-  target,
-  close,
-  saved,
-}: {
+interface WorkMoveEditorProps {
   id: string
   target: WorkStatus
   close: () => void
   saved: () => void
-}) {
+}
+
+function WorkMoveEditor({ id, target, close, saved }: WorkMoveEditorProps) {
   const load = useCallback(() => call(client => client.technical.work({ params: { id } })), [id])
   const result = useQuery('technical-work:' + id, load)
   const [date, setDate] = useState(today())
@@ -876,15 +860,7 @@ function WorkMoveEditor({
   )
 }
 
-function WorksColumn({
-  query,
-  status,
-  version,
-  dragged,
-  onDrag,
-  onDropAction,
-  busy,
-}: {
+interface WorksColumnProps {
   dragged: WorkSummary | null
   onDrag: (work: WorkSummary | null) => void
   onDropAction: (id: string, target: WorkStatus) => void
@@ -892,7 +868,9 @@ function WorksColumn({
   query: { q?: string; location?: string; supplier?: string; priority?: Priority }
   status: WorkStatus
   version: number
-}) {
+}
+
+function WorksColumn({ query, status, version, dragged, onDrag, onDropAction, busy }: WorksColumnProps) {
   const [page, setPage] = useState(1)
   const key = JSON.stringify(query)
   const load = useCallback(
@@ -1181,17 +1159,14 @@ export function TechnicalWorks() {
   )
 }
 
-function IssueEditor({
-  options,
-  issue,
-  close,
-  saved,
-}: {
+interface IssueEditorProps {
   options: TechnicalOptions
   issue?: Issue
   close: () => void
   saved: () => void
-}) {
+}
+
+function IssueEditor({ options, issue, close, saved }: IssueEditorProps) {
   const [title, setTitle] = useState(issue?.title ?? ''),
     [description, setDescription] = useState(issue?.description ?? ''),
     [priority, setPriority] = useState<Priority>(issue?.priority ?? 'normal'),
@@ -1483,15 +1458,13 @@ export function TechnicalIssues() {
   )
 }
 
-function SupplierEditor({
-  supplier,
-  close,
-  saved,
-}: {
+interface SupplierEditorProps {
   supplier?: Supplier
   close: () => void
   saved: (supplier: CreatedSupplier) => void
-}) {
+}
+
+function SupplierEditor({ supplier, close, saved }: SupplierEditorProps) {
   const [name, setName] = useState(supplier?.name ?? ''),
     [trades, setTrades] = useState(supplier?.trades ?? ''),
     [contact, setContact] = useState(supplier?.contact ?? ''),
@@ -1738,15 +1711,13 @@ export function TechnicalSupplier({ id }: { id: string }) {
   )
 }
 
-function PlaceEditor({
-  place,
-  close,
-  saved,
-}: {
+interface PlaceEditorProps {
   place?: Place
   close: () => void
   saved: (place: CreatedPlace) => void
-}) {
+}
+
+function PlaceEditor({ place, close, saved }: PlaceEditorProps) {
   const [name, setName] = useState(place?.name ?? ''),
     [building, setBuilding] = useState(place?.building_id ?? ''),
     [description, setDescription] = useState(place?.description ?? ''),

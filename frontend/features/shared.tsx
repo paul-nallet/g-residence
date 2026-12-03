@@ -70,6 +70,15 @@ export const isOverdue = (event: Event) => event.status === 'planned' && event.d
 export function EventStateToken({ event }: { event: Event }) {
   return isOverdue(event) ? <Token label="En retard" color="red" size="sm" /> : <StateToken state={event.status} />
 }
+interface DateFieldProps {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  optional?: boolean
+  past?: boolean
+  labelHidden?: boolean
+}
+
 export function DateField({
   label,
   value,
@@ -77,14 +86,7 @@ export function DateField({
   optional = false,
   past = false,
   labelHidden = false,
-}: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  optional?: boolean
-  past?: boolean
-  labelHidden?: boolean
-}) {
+}: DateFieldProps) {
   return (
     <DateInput
       label={label}
@@ -111,6 +113,18 @@ export function RoleField({ value, onChange }: { value: Role; onChange: (value: 
     />
   )
 }
+interface EditorProps {
+  title: string
+  children: ReactNode
+  submit: () => void
+  close: () => void
+  busy: boolean
+  error: string
+  label?: string
+  disabled?: boolean
+  width?: number
+}
+
 export function Editor({
   title,
   children,
@@ -121,17 +135,7 @@ export function Editor({
   label = 'Enregistrer',
   disabled = false,
   width = 560,
-}: {
-  title: string
-  children: ReactNode
-  submit: () => void
-  close: () => void
-  busy: boolean
-  error: string
-  label?: string
-  disabled?: boolean
-  width?: number
-}) {
+}: EditorProps) {
   const mobile = useMobile()
   return (
     <Dialog
@@ -199,15 +203,7 @@ export function EventList({ events, title = 'Événements' }: { events: readonly
   )
 }
 
-export function PeriodNav({
-  label,
-  previous,
-  current,
-  next,
-  onPrevious,
-  onCurrent,
-  onNext,
-}: {
+interface PeriodNavProps {
   label: string
   previous: string
   current: string
@@ -215,7 +211,9 @@ export function PeriodNav({
   onPrevious: () => void
   onCurrent: () => void
   onNext: () => void
-}) {
+}
+
+export function PeriodNav({ label, previous, current, next, onPrevious, onCurrent, onNext }: PeriodNavProps) {
   return (
     <ButtonGroup label={label}>
       <Button label={previous} icon={<Icon icon={ChevronLeft} />} onClick={onPrevious} />

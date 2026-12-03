@@ -82,6 +82,19 @@ const templateOf = (row: TemplateRow): VisitTemplateSummary => {
   }
 }
 
+interface TemplatesQuery {
+  building?: string
+  archived?: string
+  page?: number
+}
+
+interface ListQuery {
+  building?: string
+  q?: string
+  status?: string
+  page?: number
+}
+
 const make = Effect.gen(function* () {
   const db = yield* Sql
   const template = Effect.fn('Visits.template')(function* (id: string) {
@@ -96,11 +109,7 @@ const make = Effect.gen(function* () {
     if (!row) return yield* new VisitNotFound()
     return { ...templateOf(row), points: pointsOf(row) } satisfies VisitTemplate
   })
-  const templates = Effect.fn('Visits.templates')(function* (query: {
-    building?: string
-    archived?: string
-    page?: number
-  }) {
+  const templates = Effect.fn('Visits.templates')(function* (query: TemplatesQuery) {
     const me = yield* manager
     const where = `t.residence_id=? AND t.archived=? ${query.building ? 'AND t.building_id=?' : ''}`
     const values = [me.residenceId, query.archived === 'yes' ? 1 : 0, ...(query.building ? [query.building] : [])]
@@ -194,12 +203,7 @@ const make = Effect.gen(function* () {
     )
     return { ...row, points }
   })
-  const list = Effect.fn('Visits.list')(function* (query: {
-    building?: string
-    q?: string
-    status?: string
-    page?: number
-  }) {
+  const list = Effect.fn('Visits.list')(function* (query: ListQuery) {
     const me = yield* manager
     const status = query.status ?? 'all'
     const where = `v.residence_id=? AND ${folded('v.name')} LIKE ? ESCAPE '\\' ${query.building ? 'AND v.building_id=?' : ''} ${status !== 'all' ? 'AND v.status=?' : ''}`

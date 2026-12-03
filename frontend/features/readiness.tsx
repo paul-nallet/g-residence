@@ -108,13 +108,12 @@ export const readinessCount = (readiness: CleaningReadiness) => {
   ).size
 }
 
-export function ReadinessPanel({
-  readiness,
-  plan,
-}: {
+interface ReadinessPanelProps {
   readiness: CleaningReadiness
   plan?: (lotIds: readonly string[]) => void
-}) {
+}
+
+export function ReadinessPanel({ readiness, plan }: ReadinessPanelProps) {
   const unplanned = readiness.to_prepare.filter(lot => lot.task?.status !== 'planned')
   const notReady = readiness.arrivals.filter(lot => !isReady(lot)).length
   const { counts } = readiness
@@ -171,15 +170,13 @@ export function ReadinessPanel({
   )
 }
 
-export function CleanlinessSelect({
-  lotId,
-  cleanliness,
-  saved,
-}: {
+interface CleanlinessSelectProps {
   lotId: string
   cleanliness: Cleanliness
   saved: () => void
-}) {
+}
+
+export function CleanlinessSelect({ lotId, cleanliness, saved }: CleanlinessSelectProps) {
   const mutation = useMutation()
   return (
     <VStack gap={1}>
