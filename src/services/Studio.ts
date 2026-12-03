@@ -1,11 +1,18 @@
 import { Context, Effect, Layer, Predicate, Schema } from 'effect'
+
+import { Lots } from './Lots.ts'
+import { Stock } from './Stock.ts'
+import { Agenda } from './Agenda.ts'
+import { Meters } from './Meters.ts'
+import { Cleaning } from './Cleaning.ts'
 import { currentDay } from '../domain/clock.ts'
-import { CurrentUser } from '../domain/CurrentUser.ts'
-import { CleaningStatusInput } from '../domain/cleaning.ts'
 import { LotStateFilter } from '../domain/lots.ts'
 import { ReadingInput } from '../domain/meters.ts'
-import { CivilDate, CivilMonth } from '../domain/shared.ts'
 import { MovementInput } from '../domain/stock.ts'
+import { CurrentUser } from '../domain/CurrentUser.ts'
+import { CleaningStatusInput } from '../domain/cleaning.ts'
+import { CivilDate, CivilMonth } from '../domain/shared.ts'
+import { AiProvider, type AiToolResult, type AiToolSpec, type AiTurn } from './AiProvider.ts'
 import {
   AiTooManySteps,
   MAX_STUDIO_STEPS,
@@ -14,12 +21,6 @@ import {
   type StudioProposal,
   type StudioStep,
 } from '../domain/studio.ts'
-import { Agenda } from './Agenda.ts'
-import { AiProvider, type AiToolResult, type AiToolSpec, type AiTurn } from './AiProvider.ts'
-import { Cleaning } from './Cleaning.ts'
-import { Lots } from './Lots.ts'
-import { Meters } from './Meters.ts'
-import { Stock } from './Stock.ts'
 
 type Run = Effect.Effect<unknown, unknown, CurrentUser>
 type Tool = AiToolSpec & { label: string; run: (input: unknown, propose: (proposal: StudioProposal) => void) => Run }
@@ -30,26 +31,28 @@ const tool = <S extends Schema.Codec<unknown, unknown>>(
   description: string,
   parameters: S,
   run: (input: S['Type'], propose: (proposal: StudioProposal) => void) => Run,
-): Tool => ({
-  name,
-  label,
-  description,
-  parameters: Schema.toJsonSchemaDocument(parameters).schema as Record<string, unknown>,
-  run: (input, propose) =>
-    Effect.flatMap(Schema.decodeUnknownEffect(parameters)(input), (decoded) => run(decoded, propose)),
-})
+): Tool => {
+  return {
+    name,
+    label,
+    description,
+    parameters: Schema.toJsonSchemaDocument(parameters).schema as Record<string, unknown>,
+    run: (input, propose) => {
+      return Effect.flatMap(Schema.decodeUnknownEffect(parameters)(input), decoded => run(decoded, propose))
+    },
+  }
+}
 
 const describe = (description: string) => ({ description })
 const awaiting = 'Proposition affichée à l’utilisateur : elle ne sera appliquée qu’après sa confirmation.'
 
-const failure = (error: unknown) =>
-  Schema.isSchemaError(error)
-    ? 'Paramètres invalides : ' + error.message
-    : Predicate.isTagged(error, 'InvalidInput') && Predicate.hasProperty(error, 'message')
-      ? String(error.message)
-      : Predicate.hasProperty(error, '_tag') && !Predicate.isTagged(error, 'SqlError')
-        ? 'Refusé : ' + String(error['_tag'])
-        : 'Erreur technique pendant la lecture des données.'
+const failure = (error: unknown) => {
+  if (Schema.isSchemaError(error)) return 'Paramètres invalides : ' + error.message
+  if (Predicate.isTagged(error, 'InvalidInput') && Predicate.hasProperty(error, 'message')) return String(error.message)
+  if (Predicate.hasProperty(error, '_tag') && !Predicate.isTagged(error, 'SqlError'))
+    return 'Refusé : ' + String(error['_tag'])
+  return 'Erreur technique pendant la lecture des données.'
+}
 
 const roles = { admin: 'administrateur', manager: 'gestionnaire', cleaner: 'agent de ménage' } as const
 
@@ -71,7 +74,7 @@ const make = Effect.gen(function* () {
         state: Schema.optionalKey(LotStateFilter.annotate(describe('Filtre d’occupation'))),
         page: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
       }),
-      (input) => lots.list(input),
+      input => lots.list(input),
     ),
     tool(
       'detail_lot',
@@ -123,15 +126,15 @@ const make = Effect.gen(function* () {
         from: CivilDate.annotate(describe('AAAA-MM-JJ')),
         to: CivilDate.annotate(describe('AAAA-MM-JJ')),
       }),
-      (input) => cleaning.tasks(input),
+      input => cleaning.tasks(input),
     ),
     tool(
       'proposer_mouvement_stock',
       'Proposition de mouvement de stock',
       'Propose une entrée, une sortie ou un inventaire sur un article. L’utilisateur confirme avant application.',
       Schema.Struct({ itemId: Schema.String, movement: MovementInput }),
-      ({ itemId, movement }, propose) =>
-        Effect.map(stock.item(itemId), (item) => {
+      ({ itemId, movement }, propose) => {
+        return Effect.map(stock.item(itemId), item => {
           const verb = { in: 'Entrée de', out: 'Sortie de', count: 'Inventaire à' }[movement.kind]
           propose({
             kind: 'stock_movement',
@@ -140,15 +143,16 @@ const make = Effect.gen(function* () {
             summary: `${verb} ${movement.quantity} ${item.unit} · ${item.name} · ${movement.occurred_on}`,
           })
           return awaiting
-        }),
+        })
+      },
     ),
     tool(
       'proposer_releve_compteur',
       'Proposition de relevé',
       'Propose un relevé de compteur. L’utilisateur confirme avant application.',
       Schema.Struct({ meterId: Schema.String, reading: ReadingInput }),
-      ({ meterId, reading }, propose) =>
-        Effect.map(meters.detail(meterId), (meter) => {
+      ({ meterId, reading }, propose) => {
+        return Effect.map(meters.detail(meterId), meter => {
           propose({
             kind: 'meter_reading',
             meterId,
@@ -156,15 +160,16 @@ const make = Effect.gen(function* () {
             summary: `Relevé ${meter.name} : ${reading.value} ${meter.unit} au ${reading.observed_on}`,
           })
           return awaiting
-        }),
+        })
+      },
     ),
     tool(
       'proposer_statut_menage',
       'Proposition de statut de ménage',
       'Propose de marquer une tâche de ménage comme réalisée, annulée ou replanifiée. L’utilisateur confirme.',
       Schema.Struct({ taskId: Schema.String, status: CleaningStatusInput }),
-      ({ taskId, status }, propose) =>
-        Effect.map(cleaning.task(taskId), ({ task }) => {
+      ({ taskId, status }, propose) => {
+        return Effect.map(cleaning.task(taskId), ({ task }) => {
           const label = { done: 'Réalisé', cancelled: 'Annulé', planned: 'Replanifié' }[status.status]
           propose({
             kind: 'cleaning_status',
@@ -173,10 +178,11 @@ const make = Effect.gen(function* () {
             summary: `${label} · ménage ${task.lot_id ? 'lot ' + task.lot_number : task.place_name} du ${task.day}`,
           })
           return awaiting
-        }),
+        })
+      },
     ),
   ]
-  const byName = new Map(tools.map((entry) => [entry.name, entry]))
+  const byName = new Map(tools.map(entry => [entry.name, entry]))
   const specs = tools.map(({ name, description, parameters }) => ({ name, description, parameters }))
 
   const status = Effect.succeed({ available: ai.available, provider: ai.name, model: ai.model })
@@ -194,11 +200,11 @@ const make = Effect.gen(function* () {
     ]
       .filter(Boolean)
       .join('\n')
-    const turns: AiTurn[] = messages.map((message) =>
-      message.role === 'user'
+    const turns: AiTurn[] = messages.map(message => {
+      return message.role === 'user'
         ? { role: 'user', text: message.content }
-        : { role: 'assistant', text: message.content, calls: [] },
-    )
+        : { role: 'assistant', text: message.content, calls: [] }
+    })
     const steps: StudioStep[] = []
     const proposals: StudioProposal[] = []
     const propose = (proposal: StudioProposal) => void proposals.push(proposal)
@@ -208,7 +214,7 @@ const make = Effect.gen(function* () {
       if (completion.calls.length === 0) return { text: completion.text, steps, proposals }
       const results = yield* Effect.forEach(
         completion.calls,
-        (call) => {
+        call => {
           const found = byName.get(call.name)
           const run = found ? found.run(call.input, propose) : Effect.fail(new Error('Outil inconnu.'))
           return run.pipe(
@@ -216,14 +222,18 @@ const make = Effect.gen(function* () {
               const content = typeof value === 'string' ? value : JSON.stringify(value)
               return { id: call.id, content: content.slice(0, MAX_TOOL_RESULT), isError: false }
             }),
-            Effect.catch((error) => Effect.succeed({ id: call.id, content: failure(error), isError: true })),
+            Effect.catch(error => Effect.succeed({ id: call.id, content: failure(error), isError: true })),
           )
         },
         { concurrency: 4 },
       )
-      completion.calls.forEach((call, index) =>
-        steps.push({ tool: call.name, label: byName.get(call.name)?.label ?? call.name, ok: !results[index]!.isError }),
-      )
+      completion.calls.forEach((call, index) => {
+        return steps.push({
+          tool: call.name,
+          label: byName.get(call.name)?.label ?? call.name,
+          ok: !results[index]!.isError,
+        })
+      })
       turns.push({ role: 'tool', results })
     }
     return yield* new AiTooManySteps()

@@ -1,21 +1,26 @@
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+
 import { today } from '../src/domain/rules.ts'
 import { SEED_ACCOUNTS, SEED_PASSWORD, seedSql } from './seed-data.ts'
 
 const { values } = parseArgs({
-  options: { 'persist-to': { type: 'string', default: '.wrangler/state' }, reset: { type: 'boolean', default: false } },
+  options: {
+    'persist-to': { type: 'string', default: '.wrangler/state' },
+    'reset': { type: 'boolean', default: false },
+  },
 })
 const persist = values['persist-to']
 
-const wrangler = (...args: string[]) =>
-  execFileSync('npx', ['wrangler', ...args, '--local', '--persist-to', persist], {
+const wrangler = (...args: string[]) => {
+  return execFileSync('npx', ['wrangler', ...args, '--local', '--persist-to', persist], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],
   })
+}
 
 if (values.reset) rmSync(join(persist, 'v3', 'd1'), { recursive: true, force: true })
 wrangler('d1', 'migrations', 'apply', 'DB')

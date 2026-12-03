@@ -1,4 +1,5 @@
 import { Context, Effect, Layer } from 'effect'
+
 import { AiFailed, AiUnavailable } from '../domain/studio.ts'
 
 export type AiToolSpec = { name: string; description: string; parameters: Record<string, unknown> }
@@ -43,13 +44,14 @@ export class AiProvider extends Context.Service<
         available,
         name: port.name,
         model: port.model,
-        complete: (request) =>
-          available
+        complete: request => {
+          return available
             ? Effect.tryPromise({
                 try: () => port.complete(request),
-                catch: (cause) => new AiFailed({ reason: cause instanceof Error ? cause.message : String(cause) }),
+                catch: cause => new AiFailed({ reason: cause instanceof Error ? cause.message : String(cause) }),
               })
-            : Effect.fail(new AiUnavailable()),
+            : Effect.fail(new AiUnavailable())
+        },
       })
     }),
   )

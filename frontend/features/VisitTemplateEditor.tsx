@@ -1,35 +1,33 @@
-import { useCallback, useState, type FormEvent } from 'react'
-import { Button } from '@astryxdesign/core/Button'
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { Divider } from '@astryxdesign/core/Divider'
 import { Grid } from '@astryxdesign/core/Grid'
-import { Heading } from '@astryxdesign/core/Heading'
-import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
-import { Selector } from '@astryxdesign/core/Selector'
-import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
+import { Button } from '@astryxdesign/core/Button'
+import { Divider } from '@astryxdesign/core/Divider'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { HStack, VStack } from '@astryxdesign/core/Stack'
+import { useCallback, useState, type FormEvent } from 'react'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
+
+import { call } from '../lib/api.ts'
+import { useDetailCrumb } from '../app/crumb.ts'
+import { today } from '../../src/domain/rules.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
+import { useMutation, useQuery } from '../lib/data.ts'
+import { startingPoints } from './TechnicalVisits.tsx'
+import { DateField, Feedback, Loading } from './shared.tsx'
 import {
   frequencyLabels,
   type VisitFrequency,
   type VisitTemplate,
   type VisitPointInput,
 } from '../../src/domain/visits.ts'
-import { today } from '../../src/domain/rules.ts'
-import { useDetailCrumb } from '../app/crumb.ts'
-import { PageLayout } from '../app/PageLayout.tsx'
-import { call } from '../lib/api.ts'
-import { useMutation, useQuery } from '../lib/data.ts'
-import { DateField, Feedback, Loading } from './shared.tsx'
-import { startingPoints } from './TechnicalVisits.tsx'
 
-const loadBuildings = () => call((c) => c.buildings.list())
-const loadLocations = () => call((c) => c.technical.options())
+const loadBuildings = () => call(c => c.buildings.list())
+const loadLocations = () => call(c => c.technical.options())
 export function VisitTemplateEditor({ id }: { id?: string }) {
-  const load = useCallback(
-    () => (id ? call((c) => c.visits.template({ params: { id } })) : Promise.resolve(null)),
-    [id],
-  )
+  const load = useCallback(() => (id ? call(c => c.visits.template({ params: { id } })) : Promise.resolve(null)), [id])
   const result = useQuery('visit-template-edit:' + (id ?? 'new'), load)
   useDetailCrumb(id ? (result.data?.name ?? '') : 'Nouveau modèle')
   if (id && !result.data) return <Loading error={result.error} retry={() => void result.refresh()} />
@@ -45,14 +43,11 @@ function TemplateForm({ model }: { model?: VisitTemplate }) {
   const buildings = useQuery('buildings', loadBuildings),
     locations = useQuery('technical-options', loadLocations),
     mutation = useMutation()
-  const valid =
-    !!name.trim() &&
-    !!building &&
-    (frequency === 'once' || !!firstDue) &&
-    points.length > 0 &&
-    points.every((p) => p.zone.trim() && p.label.trim())
-  const save = () =>
-    void mutation.run(async () => {
+  const hasDue = frequency === 'once' || !!firstDue
+  const pointsValid = points.length > 0 && points.every(p => p.zone.trim() && p.label.trim())
+  const valid = !!name.trim() && !!building && hasDue && pointsValid
+  const save = () => {
+    return void mutation.run(async () => {
       const payload = {
         name,
         building_id: building,
@@ -61,13 +56,17 @@ function TemplateForm({ model }: { model?: VisitTemplate }) {
         archived,
         points,
       }
-      await call((c) =>
-        model ? c.visits.updateTemplate({ params: { id: model.id }, payload }) : c.visits.createTemplate({ payload }),
-      )
+      await call(c => {
+        return model
+          ? c.visits.updateTemplate({ params: { id: model.id }, payload })
+          : c.visits.createTemplate({ payload })
+      })
       window.location.hash = '#visits/templates'
     })
-  const setPoint = (index: number, patch: Partial<(typeof points)[number]>) =>
-    setPoints(points.map((p, i) => (i === index ? { ...p, ...patch } : p)))
+  }
+  const setPoint = (index: number, patch: Partial<(typeof points)[number]>) => {
+    return setPoints(points.map((p, i) => (i === index ? { ...p, ...patch } : p)))
+  }
   return (
     <PageLayout
       header={
@@ -113,16 +112,16 @@ function TemplateForm({ model }: { model?: VisitTemplate }) {
                   <Selector
                     label="Bâtiment"
                     value={building}
-                    onChange={(v) => setBuilding(v ?? '')}
+                    onChange={v => setBuilding(v ?? '')}
                     isDisabled={!!model}
-                    options={(buildings.data ?? []).map((b) => ({ value: b.id, label: b.name }))}
+                    options={(buildings.data ?? []).map(b => ({ value: b.id, label: b.name }))}
                   />
                   {buildings.error && <Feedback error={buildings.error} />}
                   {buildings.data?.length === 0 && <Text>Ajoutez d’abord un bâtiment depuis Lots et mouvements.</Text>}
                   <Selector
                     label="Fréquence"
                     value={frequency}
-                    onChange={(v) => setFrequency(v as VisitFrequency)}
+                    onChange={v => setFrequency(v as VisitFrequency)}
                     options={Object.entries(frequencyLabels).map(([value, label]) => ({ value, label }))}
                   />
                   {frequency !== 'once' && (
@@ -142,62 +141,66 @@ function TemplateForm({ model }: { model?: VisitTemplate }) {
                   </VStack>
                   <Button
                     label="Ajouter un point"
-                    onClick={() =>
-                      setPoints([...points, { zone: points.at(-1)?.zone ?? '', label: '', location: null }])
-                    }
+                    onClick={() => {
+                      return setPoints([...points, { zone: points.at(-1)?.zone ?? '', label: '', location: null }])
+                    }}
                     isDisabled={points.length >= 50}
                   />
                 </HStack>
-                {points.map((point, i) => (
-                  <VStack key={i} gap={3}>
-                    <Heading level={3}>Point {i + 1}</Heading>
-                    <Grid columns={{ minWidth: 320, max: 2 }} gap={3}>
-                      <TextInput
-                        label={'Zone du point ' + (i + 1)}
-                        value={point.zone}
-                        onChange={(zone) => setPoint(i, { zone })}
-                        isRequired
+                {points.map((point, i) => {
+                  return (
+                    <VStack key={i} gap={3}>
+                      <Heading level={3}>Point {i + 1}</Heading>
+                      <Grid columns={{ minWidth: 320, max: 2 }} gap={3}>
+                        <TextInput
+                          label={'Zone du point ' + (i + 1)}
+                          value={point.zone}
+                          onChange={zone => setPoint(i, { zone })}
+                          isRequired
+                        />
+                        <TextInput
+                          label={'Point ' + (i + 1) + ' à vérifier'}
+                          value={point.label}
+                          onChange={label => setPoint(i, { label })}
+                          isRequired
+                        />
+                      </Grid>
+                      <Selector
+                        label={'Lieu du point ' + (i + 1)}
+                        value={point.location ?? ''}
+                        onChange={v => setPoint(i, { location: v || null })}
+                        options={[
+                          { value: '', label: 'Communs · zone précisée dans le constat' },
+                          ...(locations.data?.locations ?? []).map(l => {
+                            return {
+                              value: l.ref,
+                              label: l.label + ' · ' + l.group,
+                            }
+                          }),
+                        ]}
                       />
-                      <TextInput
-                        label={'Point ' + (i + 1) + ' à vérifier'}
-                        value={point.label}
-                        onChange={(label) => setPoint(i, { label })}
-                        isRequired
-                      />
-                    </Grid>
-                    <Selector
-                      label={'Lieu du point ' + (i + 1)}
-                      value={point.location ?? ''}
-                      onChange={(v) => setPoint(i, { location: v || null })}
-                      options={[
-                        { value: '', label: 'Communs · zone précisée dans le constat' },
-                        ...(locations.data?.locations ?? []).map((l) => ({
-                          value: l.ref,
-                          label: l.label + ' · ' + l.group,
-                        })),
-                      ]}
-                    />
-                    <HStack gap={2} wrap="wrap">
-                      <Button
-                        label={'Monter le point ' + (i + 1)}
-                        size="sm"
-                        isDisabled={i === 0}
-                        onClick={() => {
-                          const next = [...points]
-                          ;[next[i - 1], next[i]] = [next[i]!, next[i - 1]!]
-                          setPoints(next)
-                        }}
-                      />
-                      <Button
-                        label={'Retirer le point ' + (i + 1)}
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setPoints(points.filter((_, j) => j !== i))}
-                      />
-                    </HStack>
-                    <Divider />
-                  </VStack>
-                ))}
+                      <HStack gap={2} wrap="wrap">
+                        <Button
+                          label={'Monter le point ' + (i + 1)}
+                          size="sm"
+                          isDisabled={i === 0}
+                          onClick={() => {
+                            const next = [...points]
+                            ;[next[i - 1], next[i]] = [next[i]!, next[i - 1]!]
+                            setPoints(next)
+                          }}
+                        />
+                        <Button
+                          label={'Retirer le point ' + (i + 1)}
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setPoints(points.filter((_, j) => j !== i))}
+                        />
+                      </HStack>
+                      <Divider />
+                    </VStack>
+                  )
+                })}
                 {locations.error && <Feedback error={locations.error} />}
                 <Button
                   label="Enregistrer le modèle"

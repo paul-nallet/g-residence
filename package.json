@@ -21,29 +21,34 @@
     "db:seed:reset": "node scripts/seed.ts --reset",
     "db:remote:status": "wrangler d1 migrations list DB --remote",
     "db:remote": "wrangler d1 migrations apply DB --remote",
-    "deploy": "npm run check && npm run db:remote && wrangler deploy"
+    "deploy": "npm run check && npm run db:remote && wrangler deploy",
+    "lint:fix": "oxlint --fix && oxfmt"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.1.0",
-    "@astryxdesign/cli": "^0.7.3",
-    "@astryxdesign/core": "^0.7.3",
-    "@astryxdesign/theme-neutral": "^0.7.3",
-    "@stylexjs/stylex": "^0.19.1",
-    "effect": "^4.0.6",
-    "lucide-react": "^1.61.0",
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@astryxdesign/cli": "^0.7.17",
+    "@astryxdesign/core": "^0.7.17",
+    "@astryxdesign/theme-neutral": "^0.7.17",
+    "@stylexjs/stylex": "^0.19.2",
+    "effect": "^4.2.0",
+    "lucide-react": "^1.87.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "recharts": "^3.10.1",
-    "vite": "^8.3.5"
+    "recharts": "^3.11.3",
+    "vite": "^8.4.1"
   },
   "devDependencies": {
-    "@types/node": "^22.20.5",
-    "@types/react": "^19.3.0",
+    "@julr/tooling-configs": "^6.4.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "oxfmt": "^0.75.0",
-    "oxlint": "^1.89.0",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
     "typescript": "^7.0.2",
-    "wrangler": "^4.152.0"
+    "wrangler": "^4.170.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   },
   "engines": {
     "node": ">=22.18"

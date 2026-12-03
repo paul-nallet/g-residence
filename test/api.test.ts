@@ -1,9 +1,10 @@
-import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createApiHandler, SESSION_COOKIE } from '../src/server/Http.ts'
+import assert from 'node:assert/strict'
+
 import { database } from './helpers/database.ts'
 import type { Report } from '../src/domain/agenda.ts'
 import { addDays, today } from '../src/domain/rules.ts'
+import { createApiHandler, SESSION_COOKIE } from '../src/server/Http.ts'
 
 const environment = async () => {
   const { port, sqlite } = database(),
@@ -99,17 +100,18 @@ test('installation publique verrouillée et installation concurrente unique', as
       email: 'admin@example.test',
       password: 'Validation-seulement-2026',
     }
-    const run = (host: string) =>
-      web.handler(
+    const run = (host: string) => {
+      return web.handler(
         new Request('https://' + host + '/api/auth/setup', {
           method: 'POST',
-          headers: { 'content-type': 'application/json', origin: 'https://' + host },
+          headers: { 'content-type': 'application/json', 'origin': 'https://' + host },
           body: JSON.stringify(payload),
         }),
       )
+    }
     assert.equal((await run('public.example')).status, 403)
     const responses = await Promise.all([run('localhost'), run('localhost')])
-    assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409])
+    assert.deepEqual(responses.map(r => r.status).sort(), [200, 409])
     assert.equal((sqlite.prepare('SELECT COUNT(*) AS total FROM residences').get() as { total: number }).total, 1)
   } finally {
     await web.dispose()
@@ -157,11 +159,9 @@ test('invitations, isolation ménage et révocation du compte', async () => {
     const overdueText = await overdue.text()
     assert.doesNotMatch(overdueText, /SecretPrénom|SecretNom|SecretCommentaire/)
     assert.deepEqual(
-      (JSON.parse(overdueText) as { kind: string; date: string; lotId: string }[]).map((event) => [
-        event.kind,
-        event.date,
-        event.lotId,
-      ]),
+      (JSON.parse(overdueText) as { kind: string; date: string; lotId: string }[]).map(event => {
+        return [event.kind, event.date, event.lotId]
+      }),
       [
         ['entry', '2026-01-01', lotId],
         ['inspection_entry', '2026-01-02', lotId],
@@ -203,15 +203,16 @@ test('chevauchement atomique, préavis et suivi distinct des états des lieux', 
     assert.equal((await e.request('/lots', 'POST', input)).status, 200)
     assert.equal((await e.request('/lots', 'POST', input)).status, 409)
     const lotId = (e.sqlite.prepare('SELECT id FROM lots').get() as { id: string }).id
-    const create = (first: string) =>
-      e.request('/lots/' + lotId + '/stays', 'POST', {
+    const create = (first: string) => {
+      return e.request('/lots/' + lotId + '/stays', 'POST', {
         first_name: first,
         last_name: 'Étudiant',
         planned_start: '2026-01-01',
         planned_end: '2026-12-01',
       })
+    }
     const concurrent = await Promise.all([create('Alice'), create('Béatrice')])
-    assert.deepEqual(concurrent.map((r) => r.status).sort(), [200, 409])
+    assert.deepEqual(concurrent.map(r => r.status).sort(), [200, 409])
     const stayId = (e.sqlite.prepare('SELECT id FROM stays').get() as { id: string }).id
     assert.equal(
       (
@@ -433,15 +434,15 @@ test('bilan de tous les modules, dates Paris, pagination et export complet', asy
     assert.equal(report.total, 34)
     assert.equal(report.rows.length, 20)
     assert.deepEqual(
-      new Set(full.rows.map((row) => row.module)),
+      new Set(full.rows.map(row => row.module)),
       new Set(['Ménage', 'Technique', 'Stocks', 'Relevés', 'Prestations', 'Boîte à idées', 'Lots', 'Équipe']),
     )
-    assert.equal(full.rows.find((row) => row.module === 'Ménage')?.date, '2026-03-23')
-    assert.match(full.rows.find((row) => row.module === 'Ménage')!.comment, /Mur : Trace/)
-    assert.equal(full.rows.filter((row) => row.kind === 'Intervention réalisée').length, 1)
-    assert.match(full.rows.find((row) => row.kind === 'Travaux terminés')!.subject, /Lot 101/)
-    assert.match(full.rows.find((row) => row.module === 'Relevés')!.comment, /123.5 m³/)
-    assert.match(full.rows.find((row) => row.kind === 'Chiffre d’affaires corrigé')!.comment, /2026-02 · 20.00 € HT/)
+    assert.equal(full.rows.find(row => row.module === 'Ménage')?.date, '2026-03-23')
+    assert.match(full.rows.find(row => row.module === 'Ménage')!.comment, /Mur : Trace/)
+    assert.equal(full.rows.filter(row => row.kind === 'Intervention réalisée').length, 1)
+    assert.match(full.rows.find(row => row.kind === 'Travaux terminés')!.subject, /Lot 101/)
+    assert.match(full.rows.find(row => row.module === 'Relevés')!.comment, /123.5 m³/)
+    assert.match(full.rows.find(row => row.kind === 'Chiffre d’affaires corrigé')!.comment, /2026-02 · 20.00 € HT/)
     assert.equal(report.tsv, full.tsv)
     assert.equal(report.tsv.split('\r\n').length, report.total + 2)
     assert.match(report.tsv, /'=Idée avec tabulation/)
@@ -469,7 +470,7 @@ test('bilan de tous les modules, dates Paris, pagination et export complet', asy
     )
     run("UPDATE users SET role='manager' WHERE id=?", actor)
     const managerReport = (await (await e.request('/reports/weekly?date=2026-03-25')).json()) as Report
-    assert.ok(managerReport.rows.every((row) => row.module !== 'Équipe'))
+    assert.ok(managerReport.rows.every(row => row.module !== 'Équipe'))
   } finally {
     await e.dispose()
   }
@@ -504,13 +505,14 @@ test('un départ prévu passé ne libère pas l’occupation réelle', async () 
   try {
     await e.request('/lots', 'POST', { building_id: 'test-building', number: '102', floor: '', type: '' })
     const lotId = (e.sqlite.prepare('SELECT id FROM lots').get() as { id: string }).id
-    const create = (first: string, start: string, end: string) =>
-      e.request('/lots/' + lotId + '/stays', 'POST', {
+    const create = (first: string, start: string, end: string) => {
+      return e.request('/lots/' + lotId + '/stays', 'POST', {
         first_name: first,
         last_name: 'Test',
         planned_start: start,
         planned_end: end,
       })
+    }
     await create('Premier', '2026-01-01', '2026-02-01')
     const first = (e.sqlite.prepare('SELECT id FROM stays').get() as { id: string }).id
     await e.request('/stays/' + first + '/actions', 'POST', { action: 'entry', date: '2026-01-01' })
@@ -597,7 +599,7 @@ test('bâtiments de résidence, affectation unique et conservation des lots', as
     assert.equal((await e.request('/buildings', 'POST', { name: 'Bâtiment B' })).status, 200)
     const buildings = (await (await e.request('/buildings')).json()) as { id: string; name: string }[]
     assert.deepEqual(
-      buildings.map((item) => item.name),
+      buildings.map(item => item.name),
       ['Bâtiment A', 'Bâtiment B'],
     )
     const a = buildings[0]!.id,
@@ -610,11 +612,12 @@ test('bâtiments de résidence, affectation unique et conservation des lots', as
     assert.equal((await e.request('/lots', 'POST', { ...input, building_id: '' })).status, 400)
     assert.equal((await e.request('/lots', 'POST', input)).status, 200)
     const id = (e.sqlite.prepare('SELECT id FROM lots').get() as { id: string }).id
-    const detail = async () =>
-      (await (await e.request('/lots/' + id)).json()) as {
+    const detail = async () => {
+      return (await (await e.request('/lots/' + id)).json()) as {
         lot: { building_id: string; building_name: string }
         history: unknown[]
       }
+    }
     assert.equal((await detail()).lot.building_id, a)
     assert.equal((await e.request('/lots/' + id, 'PATCH', { ...input, building_id: a })).status, 200)
     assert.equal((await detail()).lot.building_name, 'Bâtiment A')
@@ -635,30 +638,27 @@ test('bâtiments de résidence, affectation unique et conservation des lots', as
       () => e.sqlite.prepare('UPDATE lots SET building_id=? WHERE id=?').run('foreign', id),
       /building_scope/,
     )
-    assert.throws(
-      () =>
-        e.sqlite
-          .prepare('INSERT INTO lots(id,residence_id,number,building_id) VALUES(?,?,?,?)')
-          .run('bad', residenceId, 'bad', 'foreign'),
-      /building_scope/,
-    )
+    assert.throws(() => {
+      return e.sqlite
+        .prepare('INSERT INTO lots(id,residence_id,number,building_id) VALUES(?,?,?,?)')
+        .run('bad', residenceId, 'bad', 'foreign')
+    }, /building_scope/)
     assert.equal((await e.request('/lots/' + id, 'PATCH', { ...input, building_id: b })).status, 200)
     assert.equal((await detail()).lot.building_id, b)
-    const count = async (filter: string) =>
-      ((await (await e.request('/lots?building=' + filter)).json()) as { total: number }).total
+    const count = async (filter: string) => {
+      return ((await (await e.request('/lots?building=' + filter)).json()) as { total: number }).total
+    }
     assert.equal(await count(a), 0)
     assert.equal(await count(b), 1)
     assert.equal((await e.request('/lots/' + id, 'PATCH', { ...input, building_id: null })).status, 400)
     assert.equal((await e.request('/lots/' + id, 'PATCH', { ...input, building_id: '' })).status, 400)
     assert.equal((await detail()).lot.building_id, b)
     assert.throws(() => e.sqlite.prepare('UPDATE lots SET building_id=NULL WHERE id=?').run(id), /building_required/)
-    assert.throws(
-      () =>
-        e.sqlite
-          .prepare('INSERT INTO lots(id,residence_id,number) VALUES(?,?,?)')
-          .run('missing', residenceId, 'missing'),
-      /building_required/,
-    )
+    assert.throws(() => {
+      return e.sqlite
+        .prepare('INSERT INTO lots(id,residence_id,number) VALUES(?,?,?)')
+        .run('missing', residenceId, 'missing')
+    }, /building_required/)
     assert.ok((await detail()).history.length >= 3)
     const { token } = (await (
       await e.request('/team/invitations', 'POST', { email: 'buildings-cleaner@example.test', role: 'cleaner' })
@@ -716,9 +716,9 @@ test('compteurs des communs : index datés, mois suivi, corrections et isolation
     assert.equal((await e.request(meterPath, 'PATCH', renamed)).status, 200)
     assert.deepEqual(
       Object.fromEntries(
-        Object.entries((await (await e.request(meterPath)).json()) as Record<string, unknown>).filter(([key]) =>
-          Object.hasOwn(input, key),
-        ),
+        Object.entries((await (await e.request(meterPath)).json()) as Record<string, unknown>).filter(([key]) => {
+          return Object.hasOwn(input, key)
+        }),
       ),
       renamed,
     )
@@ -741,7 +741,7 @@ test('compteurs des communs : index datés, mois suivi, corrections et isolation
       total: number
     }
     assert.deepEqual(
-      history.items.map((row) => row.value),
+      history.items.map(row => row.value),
       [125.75, 0, 95],
     )
     const readingId = history.items[0]!.id
@@ -871,7 +871,7 @@ test('stocks : articles libres, mouvements, inventaire, stocks faibles et isolat
     }
     let list = (await (await e.request('/stock')).json()) as Page
     assert.deepEqual(
-      list.items.map((item) => [item.name, item.quantity, item.level]),
+      list.items.map(item => [item.name, item.quantity, item.level]),
       [
         ['Brosse à toilette', 0, 'out'],
         ['Couette', 5, 'ok'],
@@ -880,33 +880,33 @@ test('stocks : articles libres, mouvements, inventaire, stocks faibles et isolat
     )
     assert.equal(list.low, 1)
     assert.deepEqual(
-      list.categories.map((category) => category.name),
+      list.categories.map(category => category.name),
       ['Hygiène', 'Literie', 'Stock commun', 'Stock Coworking'],
     )
     assert.deepEqual(
-      list.items.map((item) => item.categories),
+      list.items.map(item => item.categories),
       [['Hygiène', 'Stock commun', 'Stock Coworking'], ['Literie', 'Stock commun'], []],
     )
-    const categoryId = (name: string) => list.categories.find((category) => category.name === name)!.id
+    const categoryId = (name: string) => list.categories.find(category => category.name === name)!.id
     const common = categoryId('Stock commun'),
       coworking = categoryId('Stock Coworking'),
       hygiene = categoryId('Hygiène')
     let filtered = (await (await e.request('/stock?category=' + common)).json()) as Page
     assert.deepEqual(
-      filtered.items.map((item) => item.name),
+      filtered.items.map(item => item.name),
       ['Brosse à toilette', 'Couette'],
     )
     assert.equal(filtered.low, 1)
     filtered = (await (await e.request('/stock?category=' + coworking)).json()) as Page
     assert.deepEqual(
-      filtered.items.map((item) => item.name),
+      filtered.items.map(item => item.name),
       ['Brosse à toilette'],
     )
     filtered = (await (await e.request('/stock?q=cowork')).json()) as Page
     assert.equal(filtered.total, 1)
     filtered = (await (await e.request('/stock?q=HYGIENE')).json()) as Page
     assert.deepEqual(
-      filtered.items.map((item) => item.name),
+      filtered.items.map(item => item.name),
       ['Brosse à toilette'],
     )
     filtered = (await (await e.request('/stock?q=' + encodeURIComponent('brosse á'))).json()) as Page
@@ -919,22 +919,22 @@ test('stocks : articles libres, mouvements, inventaire, stocks faibles et isolat
     assert.equal((await e.request('/stock/views', 'POST', { name: 'Commun', categories: [common] })).status, 200)
     filtered = (await (await e.request('/stock')).json()) as Page
     assert.deepEqual(
-      filtered.views.map((item) => [item.name, item.categories.length, item.low]),
+      filtered.views.map(item => [item.name, item.categories.length, item.low]),
       [
         ['Commun', 1, 1],
         ['Coworking', 2, 1],
       ],
     )
-    const coworkingView = filtered.views.find((item) => item.name === 'Coworking')!.id
+    const coworkingView = filtered.views.find(item => item.name === 'Coworking')!.id
     filtered = (await (await e.request('/stock?view=' + coworkingView)).json()) as Page
     assert.deepEqual(
-      filtered.items.map((item) => item.name),
+      filtered.items.map(item => item.name),
       ['Brosse à toilette', 'Couette'],
     )
     assert.equal(filtered.low, 1)
     filtered = (await (await e.request('/stock?view=' + coworkingView + '&category=' + hygiene)).json()) as Page
     assert.deepEqual(
-      filtered.items.map((item) => item.name),
+      filtered.items.map(item => item.name),
       ['Brosse à toilette'],
     )
     assert.equal(
@@ -955,17 +955,18 @@ test('stocks : articles libres, mouvements, inventaire, stocks faibles et isolat
     filtered = (await (await e.request('/stock')).json()) as Page
     assert.equal(filtered.views.length, 7)
     assert.equal((await e.request('/stock', 'POST', { ...couette, name: 'Vide', categories: [' '] })).status, 400)
-    const id = list.items.find((item) => item.name === 'Couette')!.id
+    const id = list.items.find(item => item.name === 'Couette')!.id
     const path = '/stock/' + id + '/movements'
-    const move = (kind: string, quantity: number, occurred_on = '2026-09-10') =>
-      e.request(path, 'POST', { kind, quantity, occurred_on, comment: '' })
+    const move = (kind: string, quantity: number, occurred_on = '2026-09-10') => {
+      return e.request(path, 'POST', { kind, quantity, occurred_on, comment: '' })
+    }
     assert.equal((await move('out', 0)).status, 400)
     assert.equal((await move('out', 1, '2999-01-01')).status, 400)
     assert.equal((await move('out', 6)).status, 409)
     assert.equal((await move('out', 2)).status, 200)
     list = (await (await e.request('/stock?level=alert')).json()) as Page
     assert.deepEqual(
-      list.items.map((item) => [item.name, item.quantity, item.level]),
+      list.items.map(item => [item.name, item.quantity, item.level]),
       [
         ['Brosse à toilette', 0, 'out'],
         ['Couette', 3, 'low'],
@@ -981,7 +982,7 @@ test('stocks : articles libres, mouvements, inventaire, stocks faibles et isolat
       total: number
     }
     assert.deepEqual(
-      history.items.map((row) => [row.kind, row.delta, row.quantity_after]),
+      history.items.map(row => [row.kind, row.delta, row.quantity_after]),
       [
         ['count', 0, 11],
         ['count', -2, 11],
@@ -1012,7 +1013,7 @@ test('stocks : articles libres, mouvements, inventaire, stocks faibles et isolat
     )
     list = (await (await e.request('/stock?q=140')).json()) as Page
     assert.deepEqual(
-      list.items.map((item) => [item.name, item.level]),
+      list.items.map(item => [item.name, item.level]),
       [['Couette 140', 'low']],
     )
     assert.deepEqual(list.items[0]!.categories, ['Literie'])
@@ -1082,11 +1083,11 @@ test('stocks : articles libres, mouvements, inventaire, stocks faibles et isolat
     assert.equal((await e.request(path)).status, 404)
     list = (await (await e.request('/stock')).json()) as Page
     assert.deepEqual(
-      list.items.map((item) => item.name),
+      list.items.map(item => item.name),
       ['Brosse à toilette', 'Tabouret'],
     )
     assert.deepEqual(
-      list.categories.map((category) => category.name),
+      list.categories.map(category => category.name),
       ['Hygiène', 'Stock commun', 'Stock Coworking'],
     )
     assert.equal(
@@ -1113,10 +1114,9 @@ test('ménage : fiches, planning, checklist, réalisation par l’agent et isola
         200,
       )
     const lots = Object.fromEntries(
-      (e.sqlite.prepare('SELECT id,number FROM lots').all() as { id: string; number: string }[]).map((row) => [
-        row.number,
-        row.id,
-      ]),
+      (e.sqlite.prepare('SELECT id,number FROM lots').all() as { id: string; number: string }[]).map(row => {
+        return [row.number, row.id]
+      }),
     ) as Record<string, string>
     const invite = await e.request('/team/invitations', 'POST', { email: 'agent@example.test', role: 'cleaner' })
     const { token } = (await invite.json()) as { token: string }
@@ -1180,7 +1180,7 @@ test('ménage : fiches, planning, checklist, réalisation par l’agent et isola
       lot_ids: string[]
     }[]
     assert.deepEqual(
-      templates.map((t) => [t.id, t.is_default]),
+      templates.map(t => [t.id, t.is_default]),
       [
         [standardId, true],
         [deepId, false],
@@ -1240,7 +1240,7 @@ test('ménage : fiches, planning, checklist, réalisation par l’agent et isola
       total: number
     }[]
     assert.deepEqual(
-      all.map((t) => [t.lot_number, t.template_name, t.total]),
+      all.map(t => [t.lot_number, t.template_name, t.total]),
       [
         ['103', '', 0],
         ['101', 'Ménage standard', 2],
@@ -1249,7 +1249,7 @@ test('ménage : fiches, planning, checklist, réalisation par l’agent et isola
     )
     const mine = (await (await e.request(week, 'GET', undefined, cleaner)).json()) as { id: string }[]
     assert.equal(mine.length, 2)
-    const other = all.find((t) => t.lot_number === '103')!.id
+    const other = all.find(t => t.lot_number === '103')!.id
     assert.equal((await e.request('/cleaning/tasks/' + other, 'GET', undefined, cleaner)).status, 404)
     assert.equal((await e.request('/cleaning/tasks?from=2026-01-01&to=2026-12-31')).status, 400)
     await e.request('/cleaning/tasks', 'POST', {
@@ -1265,26 +1265,27 @@ test('ménage : fiches, planning, checklist, réalisation par l’agent et isola
     }
     assert.equal(lotHistory.total, 2)
     assert.deepEqual(
-      lotHistory.items.map((t) => t.day),
+      lotHistory.items.map(t => t.day),
       ['2026-11-20', '2026-10-13'],
     )
     const cleanerHistory = (await (
       await e.request('/cleaning/lots/' + lots['103'] + '/tasks', 'GET', undefined, cleaner)
     ).json()) as { items: { day: string }[]; total: number }
-    assert.deepEqual([cleanerHistory.total, cleanerHistory.items.map((t) => t.day)], [1, ['2026-11-20']])
+    assert.deepEqual([cleanerHistory.total, cleanerHistory.items.map(t => t.day)], [1, ['2026-11-20']])
 
-    const taskId = all.find((t) => t.lot_number === '101')!.id
+    const taskId = all.find(t => t.lot_number === '101')!.id
     const detail = (await (await e.request('/cleaning/tasks/' + taskId, 'GET', undefined, cleaner)).json()) as {
       task: { note: string }
       items: { id: string; kind: string; state: string }[]
     }
     assert.equal(detail.task.note, 'Clés à l’accueil')
     assert.deepEqual(
-      detail.items.map((i) => i.kind),
+      detail.items.map(i => i.kind),
       ['task', 'check'],
     )
-    const finish = () =>
-      e.request('/cleaning/tasks/' + taskId + '/status', 'POST', { status: 'done', report: 'RAS' }, cleaner)
+    const finish = () => {
+      return e.request('/cleaning/tasks/' + taskId + '/status', 'POST', { status: 'done', report: 'RAS' }, cleaner)
+    }
     assert.equal((await finish()).status, 409)
     assert.equal(
       (await e.request('/cleaning/tasks/' + taskId + '/status', 'POST', { status: 'cancelled', report: '' }, cleaner))
@@ -1322,7 +1323,7 @@ test('ménage : fiches, planning, checklist, réalisation par l’agent et isola
     )
     assert.equal(done.items[1]!.note, 'Ampoule salle de bain')
     const listed = (await (await e.request(week)).json()) as { id: string; remarks: string[] }[]
-    assert.deepEqual(listed.find((t) => t.id === taskId)!.remarks, ['Ampoules fonctionnelles : Ampoule salle de bain'])
+    assert.deepEqual(listed.find(t => t.id === taskId)!.remarks, ['Ampoules fonctionnelles : Ampoule salle de bain'])
     assert.equal(
       (await e.request('/cleaning/tasks/' + taskId, 'PATCH', { agent_id: agentId, day: '2026-10-13', note: '' }))
         .status,
@@ -1339,15 +1340,16 @@ test('ménage : fiches, planning, checklist, réalisation par l’agent et isola
     )
     assert.equal((await e.request('/cleaning/tasks/' + taskId, 'GET', undefined, cleaner)).status, 404)
 
-    const group = all.filter((t) => t.lot_number !== '101').map((t) => t.id)
-    const reschedule = (task_ids: string[], day: string, as = e.cookie) =>
-      e.request('/cleaning/tasks/bulk', 'POST', { task_ids, day }, as)
+    const group = all.filter(t => t.lot_number !== '101').map(t => t.id)
+    const reschedule = (task_ids: string[], day: string, as = e.cookie) => {
+      return e.request('/cleaning/tasks/bulk', 'POST', { task_ids, day }, as)
+    }
     assert.equal((await reschedule(group, '2026-10-14', cleaner)).status, 403)
     assert.equal((await reschedule([], '2026-10-14')).status, 400)
     assert.equal((await reschedule(group, '2026-10-14')).status, 200)
     const moved = (await (await e.request(week)).json()) as { id: string; day: string }[]
     assert.deepEqual(
-      group.map((id) => moved.find((t) => t.id === id)!.day),
+      group.map(id => moved.find(t => t.id === id)!.day),
       ['2026-10-14', '2026-10-14'],
     )
     assert.equal(
@@ -1427,15 +1429,15 @@ test('ordre de passage ménage : tri manuel dans la journée, remis à zéro au 
     const input = { lot_ids: lots, agent_id: admin, day: '2026-10-12', template_id: 'none', note: '' }
     assert.equal((await e.request('/cleaning/tasks', 'POST', { ...input, priority: 'urgent' })).status, 200)
     const day = '/cleaning/tasks?from=2026-10-12&to=2026-10-12'
-    const list = async () =>
-      ((await (await e.request(day)).json()) as { id: string; lot_number: string; position: number | null }[]).map(
-        (task) => [task.lot_number, task.position],
-      )
+    const list = async () => {
+      return (
+        (await (await e.request(day)).json()) as { id: string; lot_number: string; position: number | null }[]
+      ).map(task => [task.lot_number, task.position])
+    }
     const ids = Object.fromEntries(
-      ((await (await e.request(day)).json()) as { id: string; lot_number: string }[]).map((task) => [
-        task.lot_number,
-        task.id,
-      ]),
+      ((await (await e.request(day)).json()) as { id: string; lot_number: string }[]).map(task => {
+        return [task.lot_number, task.id]
+      }),
     )
     assert.equal(
       (await e.request('/cleaning/tasks/order', 'POST', { day: '2026-10-12', task_ids: [ids.C, ids.A] })).status,
@@ -1527,7 +1529,7 @@ test('priorités ménage : création multiple, filtre agent, correction, report 
     const url = '/cleaning/tasks?from=2026-10-12&to=2026-10-18'
     const tasks = (await (await e.request(url)).json()) as { id: string; priority: string }[]
     assert.deepEqual(
-      tasks.map((row) => row.priority),
+      tasks.map(row => row.priority),
       ['urgent', 'urgent', 'high', 'normal', 'low'],
     )
     const task = tasks[0]!.id
@@ -1582,8 +1584,8 @@ test('priorités ménage : création multiple, filtre agent, correction, report 
       await e.request(url + '&priority=urgent&agent=' + admin, 'GET', undefined, cleaner)
     ).json()) as { id: string }[]
     assert.deepEqual(
-      own.map((row) => row.id),
-      urgent.map((row) => row.id),
+      own.map(row => row.id),
+      urgent.map(row => row.id),
     )
     assert.equal(
       (await e.request('/cleaning/tasks/' + task + '/status', 'POST', { status: 'done', report: '' }, cleaner)).status,
@@ -1668,10 +1670,9 @@ test('ménage en masse : planification tolérante, mouvements du jour, modificat
 
     const day = '/cleaning/tasks?from=2026-10-12&to=2026-10-12'
     const ids = Object.fromEntries(
-      ((await (await e.request(day)).json()) as { id: string; lot_number: string }[]).map((task) => [
-        task.lot_number,
-        task.id,
-      ]),
+      ((await (await e.request(day)).json()) as { id: string; lot_number: string }[]).map(task => {
+        return [task.lot_number, task.id]
+      }),
     ) as { A: string; B: string; C: string }
     const bulk = (payload: object, as = e.cookie) => e.request('/cleaning/tasks/bulk', 'POST', payload, as)
     assert.equal((await bulk({ task_ids: [ids.A], priority: 'high' }, cleaner)).status, 403)
@@ -1690,8 +1691,8 @@ test('ménage en masse : planification tolérante, mouvements du jour, modificat
       total: number
     }[]
     assert.deepEqual(
-      [ids.A, ids.C].map((id) => {
-        const task = tasks.find((row) => row.id === id)!
+      [ids.A, ids.C].map(id => {
+        const task = tasks.find(row => row.id === id)!
         return [task.agent_id, task.priority, task.total]
       }),
       [
@@ -1702,13 +1703,15 @@ test('ménage en masse : planification tolérante, mouvements du jour, modificat
     assert.equal((await bulk({ task_ids: [ids.A], agent_id: 'inconnu' })).status, 400)
 
     type Detail = { items: { id: string; kind: string; label: string; state: string }[] }
-    const detail = async (id: string, as = e.cookie) =>
-      (await (await e.request('/cleaning/tasks/' + id, 'GET', undefined, as)).json()) as Detail
+    const detail = async (id: string, as = e.cookie) => {
+      return (await (await e.request('/cleaning/tasks/' + id, 'GET', undefined, as)).json()) as Detail
+    }
     const [aspirer, detecteur] = (await detail(ids.A)).items
     await e.request('/cleaning/items/' + aspirer!.id, 'PATCH', { state: 'done', note: '' })
     await e.request('/cleaning/items/' + detecteur!.id, 'PATCH', { state: 'issue', note: 'Pile' })
-    const checklist = (items: object[], as = e.cookie) =>
-      e.request('/cleaning/tasks/' + ids.A + '/items', 'PUT', { items }, as)
+    const checklist = (items: object[], as = e.cookie) => {
+      return e.request('/cleaning/tasks/' + ids.A + '/items', 'PUT', { items }, as)
+    }
     assert.equal((await checklist([], cleaner)).status, 403)
     assert.equal((await checklist([{ id: 'inconnu', kind: 'task', label: 'X' }])).status, 404)
     assert.equal(
@@ -1744,15 +1747,16 @@ test('ménage en masse : planification tolérante, mouvements du jour, modificat
       ['todo', 'done', 'done'],
     )
 
-    const calendar = async (as: string) =>
-      (
+    const calendar = async (as: string) => {
+      return (
         (await (await e.request('/calendar?from=2026-10-12&to=2026-10-12', 'GET', undefined, as)).json()) as {
           kind: string
           lotNumber: string
         }[]
       )
-        .filter((event) => event.kind === 'cleaning')
-        .map((event) => event.lotNumber)
+        .filter(event => event.kind === 'cleaning')
+        .map(event => event.lotNumber)
+    }
     assert.deepEqual([await calendar(cleaner), await calendar(e.cookie)], [['B'], []])
 
     const cancelled = await bulk({ task_ids: [ids.A, ids.B], cancel: true })
@@ -1803,10 +1807,12 @@ test('ménage : points d’étape, validation et demande de reprise par le gesti
       comments: { kind: string; body: string; author: string }[]
     }
     const detail = async () => (await (await e.request('/cleaning/tasks/' + id!)).json()) as Detail
-    const comment = (body: string, as = cleaner) =>
-      e.request('/cleaning/tasks/' + id + '/comments', 'POST', { body }, as)
-    const review = (payload: object, as = e.cookie) =>
-      e.request('/cleaning/tasks/' + id + '/review', 'POST', payload, as)
+    const comment = (body: string, as = cleaner) => {
+      return e.request('/cleaning/tasks/' + id + '/comments', 'POST', { body }, as)
+    }
+    const review = (payload: object, as = e.cookie) => {
+      return e.request('/cleaning/tasks/' + id + '/review', 'POST', payload, as)
+    }
     const finish = () => e.request('/cleaning/tasks/' + id + '/status', 'POST', { status: 'done', report: '' }, cleaner)
 
     assert.equal((await comment('Salle de bain faite, cuisine demain')).status, 200)
@@ -1814,7 +1820,7 @@ test('ménage : points d’étape, validation et demande de reprise par le gesti
     assert.equal((await review({ decision: 'approved', comment: '' })).status, 409)
     let current = await detail()
     assert.deepEqual(
-      [current.task.status, current.task.comments, current.comments.map((c) => [c.kind, c.author])],
+      [current.task.status, current.task.comments, current.comments.map(c => [c.kind, c.author])],
       ['planned', 1, [['note', 'Agent']]],
     )
 
@@ -1839,20 +1845,21 @@ test('ménage : points d’étape, validation et demande de reprise par le gesti
     )
     current = await detail()
     assert.deepEqual(
-      [current.task.status, current.task.review, current.task.day, current.items.map((i) => i.state)],
+      [current.task.status, current.task.review, current.task.day, current.items.map(i => i.state)],
       ['planned', 'revision', tomorrow, ['todo', 'done']],
     )
     assert.equal(current.comments.at(-1)!.body, 'Traces sur le miroir')
     assert.deepEqual(
-      current.items.map((i) => i.note),
+      current.items.map(i => i.note),
       ['Traces sur le miroir', ''],
     )
     assert.equal((await finish()).status, 409)
     await e.request('/cleaning/items/' + current.items[0]!.id, 'PATCH', { state: 'done', note: '' }, cleaner)
     assert.equal((await finish()).status, 200)
     assert.equal((await detail()).task.review, null)
-    const ids = async (path: string, as = e.cookie) =>
-      ((await (await e.request(path, 'GET', undefined, as)).json()) as { id: string }[]).map((task) => task.id)
+    const ids = async (path: string, as = e.cookie) => {
+      return ((await (await e.request(path, 'GET', undefined, as)).json()) as { id: string }[]).map(task => task.id)
+    }
     const period = `/cleaning/tasks?from=${day}&to=${tomorrow}&review=`
     assert.deepEqual(await ids('/cleaning/reviews'), [id])
     assert.equal((await e.request('/cleaning/reviews', 'GET', undefined, cleaner)).status, 403)
@@ -1870,12 +1877,12 @@ test('ménage : points d’étape, validation et demande de reprise par le gesti
     )
     assert.equal((await review({ decision: 'revision', comment: 'Encore' })).status, 409)
     assert.deepEqual(
-      current.comments.map((c) => c.kind),
+      current.comments.map(c => c.kind),
       ['note', 'note', 'revision', 'approved'],
     )
     const report = (await (await e.request('/reports/weekly?date=' + day)).json()) as { rows: { kind: string }[] }
-    assert.ok(report.rows.some((row) => row.kind === 'Reprise demandée'))
-    assert.ok(report.rows.some((row) => row.kind === 'Ménage validé'))
+    assert.ok(report.rows.some(row => row.kind === 'Reprise demandée'))
+    assert.ok(report.rows.some(row => row.kind === 'Ménage validé'))
 
     assert.equal(
       (await e.request('/cleaning/tasks/' + id + '/status', 'POST', { status: 'planned', report: '' })).status,
@@ -1928,8 +1935,10 @@ test('préparation des lots : propreté suivie des sorties aux validations, entr
     await e.request('/stays/' + leaving + '/actions', 'POST', { action: 'entry', date: addDays(day, -30) })
     await stay(lots.A, addDays(day, 1), null)
     await stay(lots.B, day, null)
-    const cleanliness = (id: string) =>
-      (e.sqlite.prepare('SELECT cleanliness FROM lots WHERE id=?').get(id) as { cleanliness: string }).cleanliness
+    const cleanliness = (id: string) => {
+      return (e.sqlite.prepare('SELECT cleanliness FROM lots WHERE id=?').get(id) as { cleanliness: string })
+        .cleanliness
+    }
 
     type Readiness = {
       arrivals: { number: string; cleanliness: string; arrival: string; task: { status: string } | null }[]
@@ -1942,14 +1951,14 @@ test('préparation des lots : propreté suivie des sorties aux validations, entr
     assert.equal(cleanliness(lots.A), 'dirty')
     let ready = await readiness()
     assert.deepEqual(
-      ready.arrivals.map((row) => [row.number, row.cleanliness, row.arrival]),
+      ready.arrivals.map(row => [row.number, row.cleanliness, row.arrival]),
       [
         ['B', 'clean', day],
         ['A', 'dirty', addDays(day, 1)],
       ],
     )
     assert.deepEqual(
-      ready.to_prepare.map((row) => [row.number, row.arrival, row.task]),
+      ready.to_prepare.map(row => [row.number, row.arrival, row.task]),
       [['A', addDays(day, 1), null]],
     )
     assert.deepEqual(ready.counts, { dirty: 1, clean: 1, inspected: 0, out_of_service: 0 })
@@ -1986,11 +1995,12 @@ test('préparation des lots : propreté suivie des sorties aux validations, entr
       items: { id: string; label: string; state: string; issue_id: string | null }[]
       supplies: { item_name: string; quantity: number }[]
     }
-    const detail = async (as = e.cookie) =>
-      (await (await e.request('/cleaning/tasks/' + task.id, 'GET', undefined, as)).json()) as Detail
+    const detail = async (as = e.cookie) => {
+      return (await (await e.request('/cleaning/tasks/' + task.id, 'GET', undefined, as)).json()) as Detail
+    }
     let current = await detail()
     assert.deepEqual(
-      [current.task.type, current.task.template_name, current.items.map((i) => i.label), current.task.cleanliness],
+      [current.task.type, current.task.template_name, current.items.map(i => i.label), current.task.cleanliness],
       ['departure', 'Départ', ['Dégivrer le frigo'], 'dirty'],
     )
 
@@ -2054,7 +2064,7 @@ test('préparation des lots : propreté suivie des sorties aux validations, entr
       tasks: Detail[]
     }
     assert.deepEqual(
-      offline.tasks.map((t) => [t.task.type, t.items.length, t.supplies.length]),
+      offline.tasks.map(t => [t.task.type, t.items.length, t.supplies.length]),
       [['departure', 1, 0]],
     )
 
@@ -2073,7 +2083,7 @@ test('préparation des lots : propreté suivie des sorties aux validations, entr
       items: { id: string; title: string; location: { label: string }; cleaning_task_id: string }[]
     }
     assert.deepEqual(
-      issues.items.map((i) => [i.id, i.title, i.location.label, i.cleaning_task_id]),
+      issues.items.map(i => [i.id, i.title, i.location.label, i.cleaning_task_id]),
       [[issueId, 'Dégivrer le frigo', 'Lot A', task.id]],
     )
 
@@ -2085,27 +2095,28 @@ test('préparation des lots : propreté suivie des sorties aux validations, entr
       initial: 5,
     })
     const sponge = (e.sqlite.prepare("SELECT id FROM stock_items WHERE name='Éponge'").get() as { id: string }).id
-    const move = (payload: object) =>
-      e.request('/stock/' + sponge + '/movements', 'POST', {
+    const move = (payload: object) => {
+      return e.request('/stock/' + sponge + '/movements', 'POST', {
         quantity: 2,
         occurred_on: day,
         comment: 'Lot A',
         cleaning_task_id: task.id,
         ...payload,
       })
+    }
     assert.equal((await move({ kind: 'in' })).status, 400)
     assert.equal((await move({ kind: 'out', cleaning_task_id: 'absent' })).status, 400)
     assert.equal((await move({ kind: 'out' })).status, 200)
     current = await detail()
     assert.deepEqual(
-      [current.items[0]!.issue_id, current.supplies.map((s) => [s.item_name, s.quantity])],
+      [current.items[0]!.issue_id, current.supplies.map(s => [s.item_name, s.quantity])],
       [issueId, [['Éponge', 2]]],
     )
     assert.deepEqual((await detail(cleaner)).supplies, [])
 
     await e.request('/cleaning/tasks/' + task.id + '/review', 'POST', { decision: 'approved', comment: '' })
     assert.equal(cleanliness(lots.A), 'inspected')
-    assert.equal((await readiness()).arrivals.find((row) => row.number === 'A')!.cleanliness, 'inspected')
+    assert.equal((await readiness()).arrivals.find(row => row.number === 'A')!.cleanliness, 'inspected')
     assert.equal(
       (await e.request('/cleaning/lots/' + lots.B + '/cleanliness', 'PUT', { cleanliness: 'out_of_service' }, cleaner))
         .status,
@@ -2119,7 +2130,7 @@ test('préparation des lots : propreté suivie des sorties aux validations, entr
       items: { number: string }[]
     }
     assert.deepEqual(
-      filtered.items.map((row) => row.number),
+      filtered.items.map(row => row.number),
       ['B'],
     )
     await e.request('/cleaning/tasks/' + task.id + '/status', 'POST', { status: 'planned', report: '' })
@@ -2173,7 +2184,7 @@ test('ménage des parties communes : lieux, répétition hebdomadaire, jours dé
       template_name: string
     }[]
     assert.deepEqual(
-      tasks.map((t) => [t.day, t.type, t.lot_id, t.place_name, t.building_name, t.template_name]),
+      tasks.map(t => [t.day, t.type, t.lot_id, t.place_name, t.building_name, t.template_name]),
       [
         ['2026-11-12', 'commons', null, 'Laverie', 'Bâtiment test', 'Communs'],
         ['2026-11-09', 'commons', null, 'Laverie', 'Bâtiment test', 'Communs'],
@@ -2183,7 +2194,7 @@ test('ménage des parties communes : lieux, répétition hebdomadaire, jours dé
     )
     const options = (await (await e.request('/cleaning/options')).json()) as { places: { name: string }[] }
     assert.deepEqual(
-      options.places.map((p) => p.name),
+      options.places.map(p => p.name),
       ['Laverie'],
     )
     await e.request('/technical/places/' + place.id, 'PATCH', {

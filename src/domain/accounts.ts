@@ -1,4 +1,5 @@
 import { Schema } from 'effect'
+
 import { Email, RequiredText } from './shared.ts'
 
 const passwordMessage = 'Le mot de passe doit contenir entre 12 et 200 caractères.'

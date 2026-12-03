@@ -1,12 +1,18 @@
+import { Text } from '@astryxdesign/core/Text'
 import { Badge } from '@astryxdesign/core/Badge'
+import { Token } from '@astryxdesign/core/Token'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
-import { List, ListItem } from '@astryxdesign/core/List'
 import { Selector } from '@astryxdesign/core/Selector'
+import { List, ListItem } from '@astryxdesign/core/List'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
-import { Text } from '@astryxdesign/core/Text'
-import { Token } from '@astryxdesign/core/Token'
+
+import { call } from '../lib/api.ts'
+import { useMutation } from '../lib/data.ts'
+import { dateLabel, Feedback } from './shared.tsx'
+import { Cleanliness } from '../../src/domain/lots.ts'
+import { dismissFailure, type Outbox } from '../lib/cleaningOffline.ts'
 import {
   type CleaningReadiness,
   type CleaningTask,
@@ -14,11 +20,6 @@ import {
   isReady,
   type ReadinessLot,
 } from '../../src/domain/cleaning.ts'
-import { Cleanliness } from '../../src/domain/lots.ts'
-import { call } from '../lib/api.ts'
-import { dismissFailure, type Outbox } from '../lib/cleaningOffline.ts'
-import { useMutation } from '../lib/data.ts'
-import { dateLabel, Feedback } from './shared.tsx'
 
 export const cleaningTypeLabels: Record<CleaningType, string> = {
   departure: 'Départ',
@@ -27,7 +28,7 @@ export const cleaningTypeLabels: Record<CleaningType, string> = {
   arrival: 'Avant entrée',
   commons: 'Parties communes',
 }
-export const cleaningTypeOptions = CleaningType.literals.map((value) => ({ value, label: cleaningTypeLabels[value] }))
+export const cleaningTypeOptions = CleaningType.literals.map(value => ({ value, label: cleaningTypeLabels[value] }))
 export const cleanlinessLabels: Record<Cleanliness, string> = {
   dirty: 'Sale',
   clean: 'Propre',
@@ -35,8 +36,9 @@ export const cleanlinessLabels: Record<Cleanliness, string> = {
   out_of_service: 'Hors service',
 }
 const cleanlinessColors = { dirty: 'yellow', clean: 'cyan', inspected: 'teal', out_of_service: 'gray' } as const
-export const hasCleanliness = (lot: { occupancy: string; cleanliness: Cleanliness }) =>
-  lot.occupancy !== 'occupied' || lot.cleanliness === 'out_of_service'
+export const hasCleanliness = (lot: { occupancy: string; cleanliness: Cleanliness }) => {
+  return lot.occupancy !== 'occupied' || lot.cleanliness === 'out_of_service'
+}
 
 export function CleanlinessToken({ cleanliness }: { cleanliness: Cleanliness }) {
   return (
@@ -59,8 +61,11 @@ export function ArrivalToken({ task }: { task: Pick<CleaningTask, 'arrival' | 's
   return task.arrival && task.status === 'planned' ? <Token label="Arrivée ce jour" color="red" size="sm" /> : null
 }
 
-export const taskTarget = (task: Pick<CleaningTask, 'lot_id' | 'lot_number' | 'place_name' | 'building_name'>) =>
-  (task.lot_id ? 'Lot ' + task.lot_number : task.place_name) + (task.building_name ? ' · ' + task.building_name : '')
+export const taskTarget = (task: Pick<CleaningTask, 'lot_id' | 'lot_number' | 'place_name' | 'building_name'>) => {
+  return (
+    (task.lot_id ? 'Lot ' + task.lot_number : task.place_name) + (task.building_name ? ' · ' + task.building_name : '')
+  )
+}
 
 const plural = (count: number, one: string, many: string) => count + ' ' + (count > 1 ? many : one)
 const lotName = (lot: ReadinessLot) => 'Lot ' + lot.number + (lot.building_name ? ' · ' + lot.building_name : '')
@@ -95,22 +100,22 @@ function ReadinessItem({ lot, plan }: { lot: ReadinessLot; plan?: (lotIds: reado
   )
 }
 
-export const readinessCount = (readiness: CleaningReadiness) =>
-  new Set(
-    [...readiness.arrivals.filter((lot) => !isReady(lot)), ...readiness.to_prepare]
-      .filter((lot) => lot.task?.status !== 'planned')
-      .map((lot) => lot.lot_id),
+export const readinessCount = (readiness: CleaningReadiness) => {
+  return new Set(
+    [...readiness.arrivals.filter(lot => !isReady(lot)), ...readiness.to_prepare]
+      .filter(lot => lot.task?.status !== 'planned')
+      .map(lot => lot.lot_id),
   ).size
+}
 
-export function ReadinessPanel({
-  readiness,
-  plan,
-}: {
+interface ReadinessPanelProps {
   readiness: CleaningReadiness
   plan?: (lotIds: readonly string[]) => void
-}) {
-  const unplanned = readiness.to_prepare.filter((lot) => lot.task?.status !== 'planned')
-  const notReady = readiness.arrivals.filter((lot) => !isReady(lot)).length
+}
+
+export function ReadinessPanel({ readiness, plan }: ReadinessPanelProps) {
+  const unplanned = readiness.to_prepare.filter(lot => lot.task?.status !== 'planned')
+  const notReady = readiness.arrivals.filter(lot => !isReady(lot)).length
   const { counts } = readiness
   return (
     <VStack gap={4}>
@@ -133,9 +138,9 @@ export function ReadinessPanel({
           </HStack>
         }
       >
-        {readiness.arrivals.map((lot) => (
-          <ReadinessItem key={lot.lot_id + lot.arrival} lot={lot} plan={plan} />
-        ))}
+        {readiness.arrivals.map(lot => {
+          return <ReadinessItem key={lot.lot_id + lot.arrival} lot={lot} plan={plan} />
+        })}
         {!readiness.arrivals.length && <ListItem label="Aucune entrée prévue." />}
       </List>
       <List
@@ -150,30 +155,28 @@ export function ReadinessPanel({
               <Button
                 size="sm"
                 label={'Planifier les ' + unplanned.length + ' lots'}
-                onClick={() => plan(unplanned.map((lot) => lot.lot_id))}
+                onClick={() => plan(unplanned.map(lot => lot.lot_id))}
               />
             )}
           </HStack>
         }
       >
-        {readiness.to_prepare.map((lot) => (
-          <ReadinessItem key={lot.lot_id} lot={lot} plan={plan} />
-        ))}
+        {readiness.to_prepare.map(lot => {
+          return <ReadinessItem key={lot.lot_id} lot={lot} plan={plan} />
+        })}
         {!readiness.to_prepare.length && <ListItem label="Tous les lots libres sont propres." />}
       </List>
     </VStack>
   )
 }
 
-export function CleanlinessSelect({
-  lotId,
-  cleanliness,
-  saved,
-}: {
+interface CleanlinessSelectProps {
   lotId: string
   cleanliness: Cleanliness
   saved: () => void
-}) {
+}
+
+export function CleanlinessSelect({ lotId, cleanliness, saved }: CleanlinessSelectProps) {
   const mutation = useMutation()
   return (
     <VStack gap={1}>
@@ -183,17 +186,15 @@ export function CleanlinessSelect({
         value={cleanliness}
         isDisabled={mutation.busy}
         presentation="adaptive"
-        options={Cleanliness.literals.map((value) => ({ value, label: cleanlinessLabels[value] }))}
-        onChange={(value) => {
-          const next = Cleanliness.literals.find((state) => state === value)
+        options={Cleanliness.literals.map(value => ({ value, label: cleanlinessLabels[value] }))}
+        onChange={value => {
+          const next = Cleanliness.literals.find(state => state === value)
           if (next && next !== cleanliness)
-            void mutation.run(
-              () =>
-                call((client) =>
-                  client.cleaning.cleanliness({ params: { id: lotId }, payload: { cleanliness: next } }),
-                ),
-              saved,
-            )
+            void mutation.run(() => {
+              return call(client => {
+                return client.cleaning.cleanliness({ params: { id: lotId }, payload: { cleanliness: next } })
+              })
+            }, saved)
         }}
       />
       <Feedback error={mutation.error} />
@@ -201,10 +202,11 @@ export function CleanlinessSelect({
   )
 }
 
-const timeOf = (instant: string) =>
-  new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(
+const timeOf = (instant: string) => {
+  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(
     new Date(instant),
   )
+}
 
 export function OfflineStatus({ userId, outbox, savedAt }: { userId: string; outbox: Outbox; savedAt: string | null }) {
   const waiting = outbox.ops.length
@@ -237,15 +239,17 @@ export function OfflineStatus({ userId, outbox, savedAt }: { userId: string; out
           />
         )
       )}
-      {outbox.failed.map((failure) => (
-        <Banner
-          key={failure.op.id}
-          status="error"
-          title="Action refusée au retour du réseau"
-          description={failure.message}
-          endContent={<Button size="sm" label="Ignorer" onClick={() => dismissFailure(userId, failure.op.id)} />}
-        />
-      ))}
+      {outbox.failed.map(failure => {
+        return (
+          <Banner
+            key={failure.op.id}
+            status="error"
+            title="Action refusée au retour du réseau"
+            description={failure.message}
+            endContent={<Button size="sm" label="Ignorer" onClick={() => dismissFailure(userId, failure.op.id)} />}
+          />
+        )
+      })}
     </>
   )
 }

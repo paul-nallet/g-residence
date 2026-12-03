@@ -1,15 +1,16 @@
-import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addDays, parisDate } from '../src/domain/rules.ts'
-import { createApiHandler } from '../src/server/Http.ts'
+import assert from 'node:assert/strict'
+
 import { database } from './helpers/database.ts'
+import { createApiHandler } from '../src/server/Http.ts'
+import { addDays, parisDate } from '../src/domain/rules.ts'
 
 const environment = async () => {
   const { port, sqlite } = database(),
     web = createApiHandler(port)
   let cookie = ''
-  const request = (path: string, method = 'GET', body?: unknown, session = cookie) =>
-    web.handler(
+  const request = (path: string, method = 'GET', body?: unknown, session = cookie) => {
+    return web.handler(
       new Request('http://localhost/api' + path, {
         method,
         headers: {
@@ -20,6 +21,7 @@ const environment = async () => {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     )
+  }
   const setup = await request('/auth/setup', 'POST', {
     name: 'Gestionnaire',
     residenceName: 'Résidence test',
@@ -34,8 +36,9 @@ const environment = async () => {
     assert.equal(response.status, 200, `${method} ${path} : ${await response.clone().text()}`)
     return (await response.json()) as A
   }
-  const status = async (path: string, method = 'GET', body?: unknown, session = cookie) =>
-    (await request(path, method, body, session)).status
+  const status = async (path: string, method = 'GET', body?: unknown, session = cookie) => {
+    return (await request(path, method, body, session)).status
+  }
   const cleaner = async () => {
     const { token } = await json<{ token: string }>('/team/invitations', 'POST', {
       email: 'menage@example.test',
@@ -107,7 +110,7 @@ test('technique : lieux et fournisseurs uniques, archivage et recherche', async 
     })
     const places = await e.json<{ name: string; building_name: string; archived: boolean }[]>('/technical/places')
     assert.deepEqual(
-      places.map((place) => [place.name, place.building_name, place.archived]),
+      places.map(place => [place.name, place.building_name, place.archived]),
       [['Hall d’entrée', 'Bâtiment A', true]],
     )
     assert.equal(
@@ -127,7 +130,7 @@ test('technique : lieux et fournisseurs uniques, archivage et recherche', async 
     type Page = { items: { name: string }[]; total: number }
     assert.equal((await e.json<Page>('/technical/suppliers')).total, 2)
     assert.deepEqual(
-      (await e.json<Page>('/technical/suppliers?q=' + encodeURIComponent('100%'))).items.map((item) => item.name),
+      (await e.json<Page>('/technical/suppliers?q=' + encodeURIComponent('100%'))).items.map(item => item.name),
       ['Élec 100%'],
     )
     assert.equal((await e.json<Page>('/technical/suppliers?q=plomb')).total, 1)
@@ -139,7 +142,7 @@ test('technique : lieux et fournisseurs uniques, archivage et recherche', async 
     const options = await e.json<{ locations: unknown[]; suppliers: { name: string }[] }>('/technical/options')
     assert.deepEqual(options.locations, [])
     assert.deepEqual(
-      options.suppliers.map((item) => item.name),
+      options.suppliers.map(item => item.name),
       ['Élec 100%'],
     )
     assert.equal(
@@ -200,7 +203,7 @@ test('technique : signalement, travaux, journal, interventions, calendrier et is
     }
     let issues = await e.json<Issues>('/technical/issues')
     assert.deepEqual(
-      issues.items.map((item) => [item.title, item.location?.label ?? null]),
+      issues.items.map(item => [item.title, item.location?.label ?? null]),
       [
         ['Fuite sous évier', 'Lot 101'],
         ['Trace au mur', null],
@@ -242,7 +245,7 @@ test('technique : signalement, travaux, journal, interventions, calendrier et is
     type Works = { items: { id: string; status: string; locations: string[]; suppliers: string[] }[]; active: number }
     let works = await e.json<Works>('/technical/works')
     assert.deepEqual(
-      works.items.map((item) => [item.status, item.locations, item.suppliers]),
+      works.items.map(item => [item.status, item.locations, item.suppliers]),
       [
         ['planned', ['Lot 101', 'Hall'], ['Plomberie Martin']],
         ['to_plan', ['Hall'], []],
@@ -315,7 +318,7 @@ test('technique : signalement, travaux, journal, interventions, calendrier et is
     ])
     const lotEvents = (await e.json<{ events: Event[] }>('/lots/' + lots[0]!.id)).events
     assert.deepEqual(
-      lotEvents.map((event) => [event.kind, event.time, event.workId]),
+      lotEvents.map(event => [event.kind, event.time, event.workId]),
       [['intervention', '14:00', work]],
     )
     assert.deepEqual((await e.json<{ events: Event[] }>('/lots/' + lots[1]!.id)).events, [])
@@ -359,7 +362,7 @@ test('technique : signalement, travaux, journal, interventions, calendrier et is
       locations: { label: string; archived: boolean }[]
     }
     let detail = await e.json<Detail>('/technical/works/' + work)
-    const past = detail.interventions.find((item) => item.supplier === 'Plomberie Martin')!
+    const past = detail.interventions.find(item => item.supplier === 'Plomberie Martin')!
     await e.json('/technical/interventions/' + past.id, 'PATCH', {
       ...intervention,
       supplier_id: plumber,
@@ -379,11 +382,11 @@ test('technique : signalement, travaux, journal, interventions, calendrier et is
     assert.equal(detail.status, 'done')
     assert.deepEqual([detail.actual_start, detail.actual_end], ['2026-03-10', '2026-03-11'])
     assert.deepEqual(
-      detail.issues.map((item) => item.status),
+      detail.issues.map(item => item.status),
       ['resolved'],
     )
     assert.deepEqual(
-      detail.notes.map((note) => [note.kind, note.body]),
+      detail.notes.map(note => [note.kind, note.body]),
       [
         ['status', 'Chantier terminé — RAS'],
         ['status', 'Intervention du 10/03/2026 09:30 réalisée — Siphon remplacé'],
@@ -417,7 +420,7 @@ test('technique : signalement, travaux, journal, interventions, calendrier et is
     assert.equal(await e.status('/technical/works/' + unplanned, 'PATCH', { ...workInput, locations: [otherLot] }), 400)
     detail = await e.json<Detail>('/technical/works/' + work)
     assert.deepEqual(
-      detail.locations.map((item) => [item.label, item.archived]),
+      detail.locations.map(item => [item.label, item.archived]),
       [
         ['Lot 101', true],
         ['Hall', false],
@@ -425,7 +428,7 @@ test('technique : signalement, travaux, journal, interventions, calendrier et is
     )
     works = await e.json<Works>('/technical/works?status=all')
     assert.deepEqual(
-      works.items.map((item) => item.status),
+      works.items.map(item => item.status),
       ['in_progress', 'to_plan'],
     )
 
@@ -505,7 +508,7 @@ test('priorités techniques : héritage, correction, tri paginé, filtres et dro
     }
     const works = await e.json<{ items: { priority: string }[]; total: number }>('/technical/works')
     assert.deepEqual(
-      works.items.map((row) => row.priority),
+      works.items.map(row => row.priority),
       ['urgent', 'high', 'normal', 'low', 'low'],
     )
     const filtered = await e.json<{ items: { priority: string }[]; total: number }>(
@@ -517,7 +520,7 @@ test('priorités techniques : héritage, correction, tri paginé, filtres et dro
       '/technical/issues?priority=high&status=open',
     )
     assert.equal(issues.total, 2)
-    assert.ok(issues.items.every((row) => row.priority === 'high'))
+    assert.ok(issues.items.every(row => row.priority === 'high'))
     for (let i = 0; i < 21; i++)
       await e.json('/technical/works', 'POST', { ...workInput, title: 'Urgence ' + i, priority: 'urgent' })
     const first = await e.json<{ items: { id: string; priority: string }[]; total: number }>(
@@ -529,7 +532,7 @@ test('priorités techniques : héritage, correction, tri paginé, filtres et dro
     assert.equal(first.total, 22)
     assert.equal(first.items.length, 20)
     assert.equal(second.items.length, 2)
-    assert.equal(new Set([...first.items, ...second.items].map((row) => row.id)).size, 22)
+    assert.equal(new Set([...first.items, ...second.items].map(row => row.id)).size, 22)
     assert.equal(await e.status('/technical/works', 'POST', { ...workInput, priority: 'impossible' }), 400)
     assert.equal(await e.status('/technical/issues?priority=impossible'), 400)
     const cleaner = await e.cleaner()

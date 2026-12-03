@@ -1,4 +1,5 @@
 import { Schema } from 'effect'
+
 import type { InvalidInput } from './errors.ts'
 import { CivilDate, OptionalText, RequiredText } from './shared.ts'
 
@@ -120,8 +121,10 @@ export const uniqueCategoryNames = (names: ReadonlyArray<string>) => {
   return [...unique.values()]
 }
 
-export const movementDelta = (kind: 'in' | 'out' | 'count', quantity: number) =>
-  kind === 'count' ? null : kind === 'in' ? quantity : -quantity
+export const movementDelta = (kind: 'in' | 'out' | 'count', quantity: number) => {
+  if (kind === 'count') return null
+  return kind === 'in' ? quantity : -quantity
+}
 
 export const movementYear = (
   year: number,
@@ -132,8 +135,9 @@ export const movementYear = (
   let stock = opening
   const months = Array.from({ length: 12 }, (_, index) => {
     const month = `${year}-${String(index + 1).padStart(2, '0')}`
-    const sum = (kind: MovementKind) =>
-      totals.filter((row) => row.month === month && row.kind === kind).reduce((total, row) => total + row.delta, 0)
+    const sum = (kind: MovementKind) => {
+      return totals.filter(row => row.month === month && row.kind === kind).reduce((total, row) => total + row.delta, 0)
+    }
     const entries = sum('in'),
       exits = 0 - sum('out'),
       adjustments = sum('count')

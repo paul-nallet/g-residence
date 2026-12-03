@@ -1,5 +1,7 @@
-import assert from 'node:assert/strict'
 import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { movementYear } from '../src/domain/stock.ts'
 import {
   appointmentInstant,
   consumptionYear,
@@ -10,7 +12,6 @@ import {
   parisDate,
   toTSV,
 } from '../src/domain/rules.ts'
-import { movementYear } from '../src/domain/stock.ts'
 
 test('dates civiles, semaines et changement d’heure Europe/Paris', () => {
   assert.equal(isCivilDate('2026-02-30'), false)
@@ -39,7 +40,7 @@ test('copie confirmée seulement après réussite et repli en cas de refus', asy
   let copied = ''
   assert.equal(
     await copyText('Date\tLot', {
-      writeText: async (value) => {
+      writeText: async value => {
         copied = value
       },
     }),

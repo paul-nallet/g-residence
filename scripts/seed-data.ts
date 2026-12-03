@@ -18,7 +18,7 @@ const passwordHash = async (password: string, salt: string) => {
     key,
     256,
   )
-  return Array.from(new Uint8Array(bits), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 const R = 'seed-residence'
@@ -26,11 +26,19 @@ const ADMIN = 'seed-user-admin'
 const MANAGER = 'seed-user-manager'
 const CLEANERS = ['seed-user-cleaner-1', 'seed-user-cleaner-2'] as const
 
-const literal = (value: Value) =>
-  value === null ? 'NULL' : typeof value === 'number' ? String(value) : `'${value.replaceAll("'", "''")}'`
+const literal = (value: Value) => {
+  if (value === null) return 'NULL'
+  return typeof value === 'number' ? String(value) : `'${value.replaceAll("'", "''")}'`
+}
 
-const insert = (table: string, row: Record<string, Value>) =>
-  `INSERT INTO ${table}(${Object.keys(row).join(',')}) VALUES(${Object.values(row).map(literal).join(',')});`
+const cleaningItemState = (done: boolean, flagged: boolean) => {
+  if (!done) return 'todo'
+  return flagged ? 'issue' : 'done'
+}
+
+const insert = (table: string, row: Record<string, Value>) => {
+  return `INSERT INTO ${table}(${Object.keys(row).join(',')}) VALUES(${Object.values(row).map(literal).join(',')});`
+}
 
 const at = (day: string, time = '09:00') => appointmentInstant(`${day}T${time}`) ?? `${day}T08:00:00.000Z`
 
@@ -91,10 +99,23 @@ const LAST_NAMES = [
   'Bonnet',
 ]
 
-const person = (index: number) => ({
-  first_name: FIRST_NAMES[index % FIRST_NAMES.length]!,
-  last_name: LAST_NAMES[(index * 7) % LAST_NAMES.length]!,
-})
+const person = (index: number) => {
+  return {
+    first_name: FIRST_NAMES[index % FIRST_NAMES.length]!,
+    last_name: LAST_NAMES[(index * 7) % LAST_NAMES.length]!,
+  }
+}
+
+interface WorkSeed {
+  title: string
+  description: string
+  state: string
+  priority: string
+  planned: [string, string] | null
+  actual: [string, string | null] | null
+  locations: string[]
+  suppliers: string[]
+}
 
 export const seedSql = async (today: string) => {
   const out: string[] = []
@@ -102,8 +123,8 @@ export const seedSql = async (today: string) => {
   const created = at(addDays(today, -400), '10:00')
   let counter = 0
   const id = (prefix: string) => `seed-${prefix}-${String(++counter).padStart(4, '0')}`
-  const history = (lotId: string | null, actor: string, action: string, after: unknown, day: string) =>
-    add('history', {
+  const history = (lotId: string | null, actor: string, action: string, after: unknown, day: string) => {
+    return add('history', {
       id: id('history'),
       residence_id: R,
       lot_id: lotId,
@@ -113,6 +134,7 @@ export const seedSql = async (today: string) => {
       after_json: JSON.stringify(after),
       created_at: at(day, '10:00'),
     })
+  }
 
   add('residences', { id: R, name: 'Résidence Les Tilleuls' })
   for (const account of SEED_ACCOUNTS) {
@@ -137,21 +159,25 @@ export const seedSql = async (today: string) => {
 
   const types = ['Studio', 'Studio', 'T1', 'T1 bis', 'Studio', 'T2', 'Studio', 'T1']
   const lots = [
-    ...[1, 2, 3].flatMap((floor) =>
-      Array.from({ length: 8 }, (_, index) => ({
-        number: `A${floor}0${index + 1}`,
-        floor: String(floor),
-        type: types[index]!,
-        building: 'seed-building-a',
-      })),
-    ),
-    ...Array.from({ length: 6 }, (_, index) => ({
-      number: `B0${index + 1}`,
-      floor: 'RDC',
-      type: index % 3 === 2 ? 'T2' : 'Studio',
-      building: 'seed-building-b',
-    })),
-  ].map((lot) => ({ ...lot, id: `seed-lot-${lot.number.toLowerCase()}` }))
+    ...[1, 2, 3].flatMap(floor => {
+      return Array.from({ length: 8 }, (_, index) => {
+        return {
+          number: `A${floor}0${index + 1}`,
+          floor: String(floor),
+          type: types[index]!,
+          building: 'seed-building-a',
+        }
+      })
+    }),
+    ...Array.from({ length: 6 }, (_, index) => {
+      return {
+        number: `B0${index + 1}`,
+        floor: 'RDC',
+        type: index % 3 === 2 ? 'T2' : 'Studio',
+        building: 'seed-building-b',
+      }
+    }),
+  ].map(lot => ({ ...lot, id: `seed-lot-${lot.number.toLowerCase()}` }))
   for (const lot of lots) {
     add('lots', {
       id: lot.id,
@@ -197,8 +223,8 @@ export const seedSql = async (today: string) => {
     )
     return stay
   }
-  const inspection = (stay: Stay, kind: 'entry' | 'exit', day: string, status: 'planned' | 'done', time = '10:00') =>
-    add('inspections', {
+  const inspection = (stay: Stay, kind: 'entry' | 'exit', day: string, status: 'planned' | 'done', time = '10:00') => {
+    return add('inspections', {
       id: id('inspection'),
       residence_id: R,
       stay_id: stay.id,
@@ -209,6 +235,7 @@ export const seedSql = async (today: string) => {
       completed_on: status === 'done' ? day : null,
       comment: status === 'done' && kind === 'exit' ? 'Logement rendu propre, RAS.' : '',
     })
+  }
 
   const vacant = new Set(['seed-lot-a107', 'seed-lot-a305', 'seed-lot-b05'])
   const arriving = new Set(['seed-lot-a204', 'seed-lot-b06'])
@@ -229,22 +256,21 @@ export const seedSql = async (today: string) => {
     }
     const stay = addStay(lot.id, index, yearStart, addDays(yearStart, 320), true, false)
     inspection(stay, 'entry', stay.start, 'done')
-    if (withNotice.has(lot.id)) {
-      const departure = addDays(today, 6 + (index % 4) * 5)
-      const received = addDays(today, -20 + (index % 3) * 6)
-      add('notices', {
-        id: id('notice'),
-        residence_id: R,
-        stay_id: stay.id,
-        received_on: received,
-        departure_on: departure,
-        previous_end: stay.end,
-        comment: index % 2 ? 'Fin de stage' : 'Départ pour un autre logement',
-      })
-      out.push(`UPDATE stays SET planned_end='${departure}' WHERE id='${stay.id}';`)
-      history(lot.id, MANAGER, 'Préavis reçu', { received_on: received, departure_on: departure }, received)
-      inspection(stay, 'exit', departure, 'planned', '11:00')
-    }
+    if (!withNotice.has(lot.id)) return
+    const departure = addDays(today, 6 + (index % 4) * 5)
+    const received = addDays(today, -20 + (index % 3) * 6)
+    add('notices', {
+      id: id('notice'),
+      residence_id: R,
+      stay_id: stay.id,
+      received_on: received,
+      departure_on: departure,
+      previous_end: stay.end,
+      comment: index % 2 ? 'Fin de stage' : 'Départ pour un autre logement',
+    })
+    out.push(`UPDATE stays SET planned_end='${departure}' WHERE id='${stay.id}';`)
+    history(lot.id, MANAGER, 'Préavis reçu', { received_on: received, departure_on: departure }, received)
+    inspection(stay, 'exit', departure, 'planned', '11:00')
   })
   const cancelled = id('stay')
   add('stays', {
@@ -309,10 +335,12 @@ export const seedSql = async (today: string) => {
     }
   }
 
-  const categories = ['Entretien', 'Linge', 'Consommables', 'Technique'].map((name) => ({
-    id: `seed-category-${name.toLowerCase()}`,
-    name,
-  }))
+  const categories = ['Entretien', 'Linge', 'Consommables', 'Technique'].map(name => {
+    return {
+      id: `seed-category-${name.toLowerCase()}`,
+      name,
+    }
+  })
   for (const category of categories) add('stock_categories', { ...category, residence_id: R })
   const items = [
     { name: 'Produit multi-surfaces', category: 0, unit: 'flacon', threshold: 10, received: 40, used: 26 },
@@ -419,22 +447,22 @@ export const seedSql = async (today: string) => {
       is_default: template.is_default,
       default_type: template.default_type,
     })
-    template.items.forEach(([kind, label], position) =>
-      add('cleaning_template_items', {
+    template.items.forEach(([kind, label], position) => {
+      return add('cleaning_template_items', {
         id: id('template-item'),
         residence_id: R,
         template_id: template.id,
         kind,
         label,
         position,
-      }),
-    )
+      })
+    })
   }
   for (const lot of withNotice)
     add('cleaning_lot_templates', { lot_id: lot, residence_id: R, template_id: 'seed-template-depart' })
 
   const priorities = ['normal', 'normal', 'high', 'normal', 'urgent', 'low'] as const
-  const cleaningLots = lots.filter((lot) => !vacant.has(lot.id))
+  const cleaningLots = lots.filter(lot => !vacant.has(lot.id))
   const doneTasks: { id: string; day: string }[] = []
   const issueItems: { id: string; lot: string; day: string }[] = []
   for (let offset = -7; offset <= 7; offset++) {
@@ -462,11 +490,8 @@ export const seedSql = async (today: string) => {
         created_at: at(addDays(day, -3), '08:00'),
       })
       template.items.forEach(([kind, label], position) => {
-        const state = !done
-          ? 'todo'
-          : issue && kind === 'check' && position === template.items.length - 1
-            ? 'issue'
-            : 'done'
+        const flagged = issue && kind === 'check' && position === template.items.length - 1
+        const state = cleaningItemState(done, flagged)
         const itemId = id('cleaning-item')
         if (state === 'issue') issueItems.push({ id: itemId, lot: lot.id, day })
         add('cleaning_task_items', {
@@ -482,12 +507,14 @@ export const seedSql = async (today: string) => {
           updated_at: done ? at(day, '11:30') : null,
         })
       })
-      if (done) {
-        doneTasks.push({ id: taskId, day })
-        out.push(
-          `UPDATE cleaning_tasks SET status='done',report=${literal(issue ? 'Anomalie signalée' : '')},completed_at='${at(day, '12:00')}',completed_by='${agent}' WHERE id='${taskId}';`,
-        )
+      if (!done) {
+        return
       }
+
+      doneTasks.push({ id: taskId, day })
+      out.push(
+        `UPDATE cleaning_tasks SET status='done',report=${literal(issue ? 'Anomalie signalée' : '')},completed_at='${at(day, '12:00')}',completed_by='${agent}' WHERE id='${taskId}';`,
+      )
     })
   }
 
@@ -567,8 +594,8 @@ export const seedSql = async (today: string) => {
       created_by: MANAGER,
       created_at: at(addDays(day, -2), '08:00'),
     })
-    template.items.forEach(([kind, label], position) =>
-      add('cleaning_task_items', {
+    template.items.forEach(([kind, label], position) => {
+      return add('cleaning_task_items', {
         id: id('cleaning-item'),
         residence_id: R,
         task_id: taskId,
@@ -578,8 +605,8 @@ export const seedSql = async (today: string) => {
         state: done ? 'done' : 'todo',
         updated_by: done ? agent : null,
         updated_at: done ? at(day, '10:30') : null,
-      }),
-    )
+      })
+    })
     if (done)
       out.push(
         `UPDATE cleaning_tasks SET status='done',completed_at='${at(day, '11:00')}',completed_by='${agent}' WHERE id='${taskId}';`,
@@ -587,8 +614,9 @@ export const seedSql = async (today: string) => {
     return taskId
   }
   const [, departure, commons] = templates
-  const lotState = (lot: string, cleanliness: string, since: string) =>
-    out.push(`UPDATE lots SET cleanliness='${cleanliness}',cleanliness_at='${since}' WHERE id='${lot}';`)
+  const lotState = (lot: string, cleanliness: string, since: string) => {
+    return out.push(`UPDATE lots SET cleanliness='${cleanliness}',cleanliness_at='${since}' WHERE id='${lot}';`)
+  }
 
   const departed = (lot: string, index: number, end: string) => {
     const stay = addStay(lot, index, addDays(end, -280), end, true, true)
@@ -644,7 +672,7 @@ export const seedSql = async (today: string) => {
       created_at: at(leak.day, '14:00'),
       cleaning_item_id: leak.id,
     })
-  const supplied = doneTasks.findLast((task) => task.day <= addDays(today, -4)) ?? doneTasks[0]
+  const supplied = doneTasks.findLast(task => task.day <= addDays(today, -4)) ?? doneTasks[0]
   const paper = stockIds['Papier toilette']
   if (supplied && paper)
     out.push(`UPDATE stock_movements SET cleaning_task_id='${supplied.id}' WHERE id='${paper.lastOut}';`)
@@ -676,16 +704,7 @@ export const seedSql = async (today: string) => {
   ]
   for (const supplier of suppliers) add('suppliers', { ...supplier, residence_id: R })
 
-  const work = (row: {
-    title: string
-    description: string
-    state: string
-    priority: string
-    planned: [string, string] | null
-    actual: [string, string | null] | null
-    locations: string[]
-    suppliers: string[]
-  }) => {
+  const work = (row: WorkSeed) => {
     const workId = id('work')
     add('works', {
       id: workId,
@@ -745,8 +764,8 @@ export const seedSql = async (today: string) => {
     locations: ['lot:seed-lot-a203'],
     suppliers: ['seed-supplier-plomberie'],
   })
-  const note = (workId: string, kind: string, body: string, day: string) =>
-    add('work_notes', {
+  const note = (workId: string, kind: string, body: string, day: string) => {
+    return add('work_notes', {
       id: id('work-note'),
       residence_id: R,
       work_id: workId,
@@ -755,11 +774,12 @@ export const seedSql = async (today: string) => {
       actor_id: MANAGER,
       created_at: at(day, '16:00'),
     })
+  }
   note(boiler, 'status', 'Travaux démarrés', addDays(today, -4))
   note(boiler, 'problem', 'Pièce en commande, livraison sous 5 jours.', addDays(today, -3))
   note(shower, 'status', 'Travaux terminés', addDays(today, -14))
-  const intervention = (workId: string, supplier: string, day: string, time: string, status: string, report = '') =>
-    add('interventions', {
+  const intervention = (workId: string, supplier: string, day: string, time: string, status: string, report = '') => {
+    return add('interventions', {
       id: id('intervention'),
       residence_id: R,
       work_id: workId,
@@ -771,6 +791,7 @@ export const seedSql = async (today: string) => {
       created_by: MANAGER,
       created_at: at(addDays(today, -20), '09:00'),
     })
+  }
   intervention(
     boiler,
     'seed-supplier-plomberie',
@@ -895,7 +916,8 @@ export const seedSql = async (today: string) => {
       created_at: at(addDays(scheduled, -7), '09:00'),
     })
     points.forEach((point, position) => {
-      const state = !done ? 'pending' : position === 3 ? 'issue' : 'ok'
+      const finding = position === 3 ? 'issue' : 'ok'
+      const state = done ? finding : 'pending'
       add('visit_points', {
         id: id('visit-point'),
         residence_id: R,

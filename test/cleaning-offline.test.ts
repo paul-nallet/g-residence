@@ -1,19 +1,22 @@
-import assert from 'node:assert/strict'
 import test from 'node:test'
+import assert from 'node:assert/strict'
+
 import type { CleaningTaskDetail } from '../src/domain/cleaning.ts'
 import { applyOps, type CleaningOp, isSatisfied } from '../frontend/lib/cleaningOps.ts'
 
-const item = (id: string, kind: 'task' | 'check') => ({
-  id,
-  kind,
-  label: id,
-  state: 'todo' as const,
-  note: '',
-  updated_by: null,
-  updated_at: null,
-  issue_id: null,
-  issue_status: null,
-})
+const item = (id: string, kind: 'task' | 'check') => {
+  return {
+    id,
+    kind,
+    label: id,
+    state: 'todo' as const,
+    note: '',
+    updated_by: null,
+    updated_at: null,
+    issue_id: null,
+    issue_status: null,
+  }
+}
 const detail = {
   task: { id: 't', status: 'planned', comments: 0, total: 3, handled: 0, issues: 0 },
   items: [item('a', 'task'), item('b', 'task'), item('c', 'check')],
@@ -33,7 +36,7 @@ test('hors ligne : actions appliquées localement dans l’ordre puis reconnues 
   ]
   const result = applyOps(detail, ops, 'Agent')
   assert.deepEqual(
-    result.items.map((entry) => [entry.id, entry.state, entry.note, entry.updated_by]),
+    result.items.map(entry => [entry.id, entry.state, entry.note, entry.updated_by]),
     [
       ['a', 'done', '', 'Agent'],
       ['b', 'done', '', 'Agent'],
@@ -45,12 +48,12 @@ test('hors ligne : actions appliquées localement dans l’ordre puis reconnues 
     ['done', 'Fait', at, 3, 1],
   )
   assert.deepEqual(
-    result.comments.map((comment) => [comment.id, comment.body]),
+    result.comments.map(comment => [comment.id, comment.body]),
     [['4', 'Sous-sol sans réseau']],
   )
   assert.equal(applyOps(result, ops, 'Agent').comments.length, 1)
   assert.deepEqual(
-    ops.map((op) => isSatisfied(result, op)),
+    ops.map(op => isSatisfied(result, op)),
     [true, true, true, true, true, true],
   )
   assert.equal(isSatisfied(detail, ops[0]!), false)

@@ -1,29 +1,37 @@
-import type { Priority } from '../../src/domain/priority.ts'
-import { PriorityField, PriorityFilter, PriorityToken, type PriorityFilterValue } from './priority.tsx'
 import { useCallback, useState } from 'react'
-import { Badge } from '@astryxdesign/core/Badge'
-import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { Grid } from '@astryxdesign/core/Grid'
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
-import { Heading } from '@astryxdesign/core/Heading'
 import { Link } from '@astryxdesign/core/Link'
-import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
-import { List, ListItem } from '@astryxdesign/core/List'
-import { MoreMenu } from '@astryxdesign/core/MoreMenu'
-import { MultiSelector } from '@astryxdesign/core/MultiSelector'
-import { NumberInput } from '@astryxdesign/core/NumberInput'
-import { Selector } from '@astryxdesign/core/Selector'
-import { Section } from '@astryxdesign/core/Section'
-import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
-import { Tab, TabList } from '@astryxdesign/core/TabList'
-import { Table, proportional, useTablePagination } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { TextArea } from '@astryxdesign/core/TextArea'
-import { TextInput } from '@astryxdesign/core/TextInput'
+import { Badge } from '@astryxdesign/core/Badge'
 import { Token } from '@astryxdesign/core/Token'
+import { Button } from '@astryxdesign/core/Button'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Section } from '@astryxdesign/core/Section'
+import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { Selector } from '@astryxdesign/core/Selector'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { List, ListItem } from '@astryxdesign/core/List'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { NumberInput } from '@astryxdesign/core/NumberInput'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { MultiSelector } from '@astryxdesign/core/MultiSelector'
+import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
+import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
+import { Table, proportional, useTablePagination } from '@astryxdesign/core/Table'
+import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
+
+import { call } from '../lib/api.ts'
+import { Journal } from './journal.tsx'
+import { useDetailCrumb } from '../app/crumb.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
+import { useMutation, useQuery } from '../lib/data.ts'
+import type { Priority } from '../../src/domain/priority.ts'
+import { useHashPage, useHashParam } from '../lib/hashParams.ts'
 import { parisDate, parisTime, today } from '../../src/domain/rules.ts'
+import { DateField, dateLabel, Editor, Feedback, Loading, StateToken } from './shared.tsx'
+import { PriorityField, PriorityFilter, PriorityToken, type PriorityFilterValue } from './priority.tsx'
 import {
   type Intervention,
   type Issue,
@@ -40,13 +48,6 @@ import {
   workStatusLabels,
   type WorkSummary,
 } from '../../src/domain/technical.ts'
-import { useDetailCrumb } from '../app/crumb.ts'
-import { PageLayout } from '../app/PageLayout.tsx'
-import { call } from '../lib/api.ts'
-import { useMutation, useQuery } from '../lib/data.ts'
-import { useHashPage, useHashParam } from '../lib/hashParams.ts'
-import { Journal } from './journal.tsx'
-import { DateField, dateLabel, Editor, Feedback, Loading, StateToken } from './shared.tsx'
 
 const pages = {
   works: { title: 'Travaux', description: 'Chantiers de la résidence, de la planification à la réception.' },
@@ -71,26 +72,26 @@ const actionLabels: Record<WorkActionKind, { title: string; label: string; succe
   cancel: { title: 'Annuler le chantier', label: 'Annuler le chantier', success: 'Chantier annulé.' },
   reopen: { title: 'Rouvrir le chantier', label: 'Rouvrir', success: 'Chantier rouvert.' },
 }
-const loadOptions = () => call((client) => client.technical.options())
-const loadBuildings = () => call((client) => client.buildings.list())
+const loadOptions = () => call(client => client.technical.options())
+const loadBuildings = () => call(client => client.buildings.list())
 const instantLabel = (instant: string) => dateLabel(parisDate(instant)) + ' · ' + parisTime(instant)
-const periodLabel = (start: string | null, end: string | null) =>
-  start || end ? (start ? dateLabel(start) : '…') + ' → ' + (end ? dateLabel(end) : '…') : 'Non planifié'
+const periodLabel = (start: string | null, end: string | null) => {
+  if (!start && !end) return 'Non planifié'
+  return (start ? dateLabel(start) : '…') + ' → ' + (end ? dateLabel(end) : '…')
+}
 const plural = (count: number, one: string, many: string) => count + ' ' + (count > 1 ? many : one)
 
 function WorkToken({ status }: { status: WorkStatus }) {
   return <Token label={workStatusLabels[status]} color={workColors[status]} size="sm" />
 }
 
-function TechnicalPage({
-  current,
-  actions,
-  children,
-}: {
+interface TechnicalPageProps {
   current: keyof typeof pages
   actions?: React.ReactNode
   children: React.ReactNode
-}) {
+}
+
+function TechnicalPage({ current, actions, children }: TechnicalPageProps) {
   return (
     <PageLayout
       header={
@@ -112,7 +113,7 @@ const locationOptions = (options: TechnicalOptions, extra: readonly Location[] =
   const groups = new Map<string, { value: string; label: string }[]>()
   for (const location of options.locations)
     groups.set(location.group, [...(groups.get(location.group) ?? []), { value: location.ref, label: location.label }])
-  const archived = extra.filter((location) => !options.locations.some((item) => item.ref === location.ref))
+  const archived = extra.filter(location => !options.locations.some(item => item.ref === location.ref))
   return [
     ...[...groups].map(([title, items]) => ({ type: 'section' as const, title, options: items })),
     ...(archived.length
@@ -120,7 +121,7 @@ const locationOptions = (options: TechnicalOptions, extra: readonly Location[] =
           {
             type: 'section' as const,
             title: 'Archivés',
-            options: archived.map((location) => ({ value: location.ref, label: location.label })),
+            options: archived.map(location => ({ value: location.ref, label: location.label })),
           },
         ]
       : []),
@@ -130,42 +131,50 @@ const locationOptions = (options: TechnicalOptions, extra: readonly Location[] =
 type CreatedPlace = { id: string; name: string; building: string }
 type CreatedSupplier = { id: string; name: string; trades: string }
 const noneCreated: TechnicalOptions = { locations: [], suppliers: [] }
-const withCreated = (options: TechnicalOptions, created: TechnicalOptions): TechnicalOptions => ({
-  locations: [
-    ...options.locations,
-    ...created.locations.filter((location) => !options.locations.some((item) => item.ref === location.ref)),
-  ],
-  suppliers: [
-    ...options.suppliers,
-    ...created.suppliers.filter((supplier) => !options.suppliers.some((item) => item.id === supplier.id)),
-  ].toSorted((a, b) => a.name.localeCompare(b.name, 'fr')),
-})
-const placeOption = (place: CreatedPlace) => ({
-  ref: 'place:' + place.id,
-  label: place.name,
-  group: place.building ? 'Lieu · ' + place.building : 'Lieu',
-})
+const withCreated = (options: TechnicalOptions, created: TechnicalOptions): TechnicalOptions => {
+  return {
+    locations: [
+      ...options.locations,
+      ...created.locations.filter(location => !options.locations.some(item => item.ref === location.ref)),
+    ],
+    suppliers: [
+      ...options.suppliers,
+      ...created.suppliers.filter(supplier => !options.suppliers.some(item => item.id === supplier.id)),
+    ].toSorted((a, b) => a.name.localeCompare(b.name, 'fr')),
+  }
+}
+const placeOption = (place: CreatedPlace) => {
+  return {
+    ref: 'place:' + place.id,
+    label: place.name,
+    group: place.building ? 'Lieu · ' + place.building : 'Lieu',
+  }
+}
 
-function WorkEditor({
-  options,
-  work,
-  issue,
-  close,
-  saved,
-}: {
+interface WorkEditorProps {
   options: TechnicalOptions
   work?: Work
   issue?: Issue
   close: () => void
   saved: (id: string) => void
-}) {
+}
+
+const initialLocations = (work: Work | undefined, issue: Issue | undefined) => {
+  if (work) return work.locations.map(location => location.ref)
+  return issue?.location ? [issue.location.ref] : []
+}
+
+const workEditorTitle = (work: Work | undefined, issue: Issue | undefined) => {
+  if (work) return 'Modifier le chantier'
+  return issue ? 'Créer des travaux depuis le signalement' : 'Nouveau chantier'
+}
+
+function WorkEditor({ options, work, issue, close, saved }: WorkEditorProps) {
   const [title, setTitle] = useState(work?.title ?? issue?.title ?? ''),
     [description, setDescription] = useState(work?.description ?? issue?.description ?? ''),
     [priority, setPriority] = useState<Priority>(work?.priority ?? issue?.priority ?? 'normal'),
-    [locations, setLocations] = useState<string[]>(
-      work ? work.locations.map((location) => location.ref) : issue?.location ? [issue.location.ref] : [],
-    ),
-    [suppliers, setSuppliers] = useState<string[]>(work ? work.suppliers.map((supplier) => supplier.id) : []),
+    [locations, setLocations] = useState<string[]>(() => initialLocations(work, issue)),
+    [suppliers, setSuppliers] = useState<string[]>(work ? work.suppliers.map(supplier => supplier.id) : []),
     [start, setStart] = useState(work?.planned_start ?? ''),
     [end, setEnd] = useState(work?.planned_end ?? ''),
     [created, setCreated] = useState(noneCreated),
@@ -173,7 +182,7 @@ function WorkEditor({
   const mutation = useMutation()
   const all = withCreated(options, created)
   const extraSuppliers = (work?.suppliers ?? []).filter(
-    (supplier) => !all.suppliers.some((item) => item.id === supplier.id),
+    supplier => !all.suppliers.some(item => item.id === supplier.id),
   )
   const payload = {
     title,
@@ -187,7 +196,7 @@ function WorkEditor({
   return (
     <>
       <Editor
-        title={work ? 'Modifier le chantier' : issue ? 'Créer des travaux depuis le signalement' : 'Nouveau chantier'}
+        title={workEditorTitle(work, issue)}
         label={work ? 'Enregistrer' : 'Créer le chantier'}
         close={close}
         busy={mutation.busy}
@@ -197,14 +206,14 @@ function WorkEditor({
           let id = work?.id ?? ''
           void mutation.run(
             async () => {
-              if (work) await call((client) => client.technical.updateWork({ params: { id: work.id }, payload }))
+              if (work) await call(client => client.technical.updateWork({ params: { id: work.id }, payload }))
               else
                 id = (
-                  await call((client) =>
-                    client.technical.createWork({
+                  await call(client => {
+                    return client.technical.createWork({
                       payload: issue ? { ...payload, issue_id: issue.id } : payload,
-                    }),
-                  )
+                    })
+                  })
                 ).id
             },
             () => saved(id),
@@ -241,11 +250,13 @@ function WorkEditor({
           label="Fournisseurs"
           description="Facultatif tant que le chantier est à planifier."
           options={[
-            ...all.suppliers.map((supplier) => ({
-              value: supplier.id,
-              label: supplier.name + (supplier.trades ? ' · ' + supplier.trades : ''),
-            })),
-            ...extraSuppliers.map((supplier) => ({ value: supplier.id, label: supplier.name + ' (archivé)' })),
+            ...all.suppliers.map(supplier => {
+              return {
+                value: supplier.id,
+                label: supplier.name + (supplier.trades ? ' · ' + supplier.trades : ''),
+              }
+            }),
+            ...extraSuppliers.map(supplier => ({ value: supplier.id, label: supplier.name + ' (archivé)' })),
           ]}
           value={suppliers}
           onChange={setSuppliers}
@@ -270,7 +281,7 @@ function WorkEditor({
       {nested === 'place' && (
         <PlaceEditor
           close={() => setNested(null)}
-          saved={(place) => {
+          saved={place => {
             setNested(null)
             setCreated({ ...created, locations: [...created.locations, placeOption(place)] })
             setLocations([...locations, 'place:' + place.id])
@@ -280,7 +291,7 @@ function WorkEditor({
       {nested === 'supplier' && (
         <SupplierEditor
           close={() => setNested(null)}
-          saved={(supplier) => {
+          saved={supplier => {
             setNested(null)
             setCreated({ ...created, suppliers: [...created.suppliers, supplier] })
             setSuppliers([...suppliers, supplier.id])
@@ -291,17 +302,14 @@ function WorkEditor({
   )
 }
 
-function ActionEditor({
-  work,
-  action,
-  close,
-  saved,
-}: {
+interface ActionEditorProps {
   work: Work
   action: WorkActionKind
   close: () => void
   saved: () => void
-}) {
+}
+
+function ActionEditor({ work, action, close, saved }: ActionEditorProps) {
   const dated = action === 'start' || action === 'finish'
   const [date, setDate] = useState(today()),
     [comment, setComment] = useState('')
@@ -314,24 +322,22 @@ function ActionEditor({
       busy={mutation.busy}
       error={mutation.error}
       disabled={dated && !date}
-      submit={() =>
-        void mutation.run(
-          () =>
-            call((client) =>
-              client.technical.actWork({
-                params: { id: work.id },
-                payload: { action, date: dated ? date : null, comment },
-              }),
-            ),
-          saved,
-        )
-      }
+      submit={() => {
+        return void mutation.run(() => {
+          return call(client => {
+            return client.technical.actWork({
+              params: { id: work.id },
+              payload: { action, date: dated ? date : null, comment },
+            })
+          })
+        }, saved)
+      }}
     >
       <Text>{work.title}</Text>
       {dated && (
         <DateField label={action === 'start' ? 'Début réel' : 'Fin réelle'} value={date} onChange={setDate} past />
       )}
-      {action === 'finish' && work.issues.some((issue) => issue.status === 'open') && (
+      {action === 'finish' && work.issues.some(issue => issue.status === 'open') && (
         <Text color="secondary">Les signalements ouverts liés à ce chantier seront marqués résolus.</Text>
       )}
       <TextArea label="Commentaire pour le journal" value={comment} onChange={setComment} isOptional maxLength={2000} />
@@ -350,17 +356,17 @@ function NoteEditor({ work, close, saved }: { work: Work; close: () => void; sav
       busy={mutation.busy}
       error={mutation.error}
       disabled={!body.trim()}
-      submit={() =>
-        void mutation.run(
-          () => call((client) => client.technical.addNote({ params: { id: work.id }, payload: { kind, body } })),
+      submit={() => {
+        return void mutation.run(
+          () => call(client => client.technical.addNote({ params: { id: work.id }, payload: { kind, body } })),
           saved,
         )
-      }
+      }}
     >
       <Selector
         label="Type"
         value={kind}
-        onChange={(value) => setKind(value === 'problem' ? 'problem' : 'note')}
+        onChange={value => setKind(value === 'problem' ? 'problem' : 'note')}
         options={[
           { value: 'note', label: 'Note d’avancement' },
           { value: 'problem', label: 'Problème rencontré' },
@@ -372,17 +378,14 @@ function NoteEditor({ work, close, saved }: { work: Work; close: () => void; sav
   )
 }
 
-function InterventionEditor({
-  work,
-  intervention,
-  close,
-  saved,
-}: {
+interface InterventionEditorProps {
   work: Work
   intervention?: Intervention
   close: () => void
   saved: () => void
-}) {
+}
+
+function InterventionEditor({ work, intervention, close, saved }: InterventionEditorProps) {
   const [localStart, setLocalStart] = useState(
       intervention
         ? `${parisDate(intervention.starts_at)}T${parisTime(intervention.starts_at)}`
@@ -401,24 +404,22 @@ function InterventionEditor({
       busy={mutation.busy}
       error={mutation.error}
       disabled={!localStart}
-      submit={() =>
-        void mutation.run(
-          () =>
-            call((client) =>
-              intervention
-                ? client.technical.updateIntervention({ params: { id: intervention.id }, payload })
-                : client.technical.createIntervention({ params: { id: work.id }, payload }),
-            ),
-          saved,
-        )
-      }
+      submit={() => {
+        return void mutation.run(() => {
+          return call(client => {
+            return intervention
+              ? client.technical.updateIntervention({ params: { id: intervention.id }, payload })
+              : client.technical.createIntervention({ params: { id: work.id }, payload })
+          })
+        }, saved)
+      }}
     >
       <Text>{work.title}</Text>
       <DateTimeInput
         label="Rendez-vous · heure de Paris"
         timeLabel="Heure du rendez-vous"
         value={localStart as ISODateTimeString}
-        onChange={(value) => setLocalStart(value ?? '')}
+        onChange={value => setLocalStart(value ?? '')}
         hourFormat="24h"
         presentation="native"
       />
@@ -439,16 +440,18 @@ function InterventionEditor({
         onChange={setSupplier}
         options={[
           { value: '', label: 'Aucun fournisseur' },
-          ...work.suppliers.map((item) => ({
-            value: item.id,
-            label: item.name + (item.archived ? ' (archivé)' : ''),
-          })),
+          ...work.suppliers.map(item => {
+            return {
+              value: item.id,
+              label: item.name + (item.archived ? ' (archivé)' : ''),
+            }
+          }),
         ]}
       />
       <Selector
         label="État"
         value={status}
-        onChange={(value) => setStatus(value === 'done' ? 'done' : value === 'cancelled' ? 'cancelled' : 'planned')}
+        onChange={value => setStatus(value === 'done' || value === 'cancelled' ? value : 'planned')}
         options={[
           { value: 'planned', label: 'Prévue' },
           { value: 'done', label: 'Réalisée' },
@@ -464,7 +467,7 @@ function InterventionEditor({
 }
 
 export function TechnicalWork({ id }: { id: string }) {
-  const load = useCallback(() => call((client) => client.technical.work({ params: { id } })), [id]),
+  const load = useCallback(() => call(client => client.technical.work({ params: { id } })), [id]),
     result = useQuery('technical-work:' + id, load),
     options = useQuery('technical-options', loadOptions)
   const [dialog, setDialog] = useState<
@@ -500,7 +503,7 @@ export function TechnicalWork({ id }: { id: string }) {
               <WorkToken status={work.status} />
               <PriorityToken priority={work.priority} />
             </HStack>
-            <Text color="secondary">{work.locations.map((location) => location.label).join(' · ')}</Text>
+            <Text color="secondary">{work.locations.map(location => location.label).join(' · ')}</Text>
           </VStack>
           <HStack gap={2} wrap="wrap">
             {closed ? (
@@ -552,29 +555,33 @@ export function TechnicalWork({ id }: { id: string }) {
         <ListItem
           label="Lieux"
           description={work.locations
-            .map((location) => location.label + (location.archived ? ' (archivé)' : ''))
+            .map(location => location.label + (location.archived ? ' (archivé)' : ''))
             .join(', ')}
         />
-        {work.issues.map((issue) => (
-          <ListItem
-            key={issue.id}
-            label={'Signalement · ' + issue.title}
-            href={'#technical/signalements?statut=all&q=' + encodeURIComponent(issue.title)}
-            endContent={<Token label={issueLabels[issue.status]} color={issueColors[issue.status]} size="sm" />}
-          />
-        ))}
+        {work.issues.map(issue => {
+          return (
+            <ListItem
+              key={issue.id}
+              label={'Signalement · ' + issue.title}
+              href={'#technical/signalements?statut=all&q=' + encodeURIComponent(issue.title)}
+              endContent={<Token label={issueLabels[issue.status]} color={issueColors[issue.status]} size="sm" />}
+            />
+          )
+        })}
       </List>
       <List hasDividers header={<Heading level={2}>Fournisseurs</Heading>}>
         {work.suppliers.length ? (
-          work.suppliers.map((supplier) => (
-            <ListItem
-              key={supplier.id}
-              label={supplier.name}
-              href={'#technical/fournisseurs/' + supplier.id}
-              description={[supplier.trades, supplier.phone, supplier.email].filter(Boolean).join(' · ')}
-              endContent={supplier.archived ? <Token label="Archivé" color="gray" size="sm" /> : undefined}
-            />
-          ))
+          work.suppliers.map(supplier => {
+            return (
+              <ListItem
+                key={supplier.id}
+                label={supplier.name}
+                href={'#technical/fournisseurs/' + supplier.id}
+                description={[supplier.trades, supplier.phone, supplier.email].filter(Boolean).join(' · ')}
+                endContent={supplier.archived ? <Token label="Archivé" color="gray" size="sm" /> : undefined}
+              />
+            )
+          })
         ) : (
           <ListItem label="Aucun fournisseur rattaché." />
         )}
@@ -598,42 +605,46 @@ export function TechnicalWork({ id }: { id: string }) {
                 key: 'starts_at',
                 header: 'Rendez-vous',
                 width: proportional(2),
-                renderCell: (row) => (
-                  <VStack gap={1}>
-                    <Text>{instantLabel(row.starts_at)}</Text>
-                    <Text type="supporting">{row.duration} min</Text>
-                  </VStack>
-                ),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Text>{instantLabel(row.starts_at)}</Text>
+                      <Text type="supporting">{row.duration} min</Text>
+                    </VStack>
+                  )
+                },
               },
               {
                 key: 'supplier',
                 header: 'Fournisseur',
                 width: proportional(2),
-                renderCell: (row) => <Text>{row.supplier ?? '—'}</Text>,
+                renderCell: row => <Text>{row.supplier ?? '—'}</Text>,
               },
               {
                 key: 'status',
                 header: 'État',
                 width: proportional(1),
-                renderCell: (row) => <StateToken state={row.status} />,
+                renderCell: row => <StateToken state={row.status} />,
               },
               {
                 key: 'report',
                 header: 'Compte rendu',
                 width: proportional(3),
-                renderCell: (row) => <Text maxLines={3}>{row.report || '—'}</Text>,
+                renderCell: row => <Text maxLines={3}>{row.report || '—'}</Text>,
               },
               {
                 key: 'actions',
                 header: 'Actions',
                 width: proportional(1),
-                renderCell: (row) => (
-                  <Button
-                    label="Modifier"
-                    aria-label={'Modifier l’intervention du ' + instantLabel(row.starts_at)}
-                    onClick={() => setDialog({ kind: 'intervention', intervention: row })}
-                  />
-                ),
+                renderCell: row => {
+                  return (
+                    <Button
+                      label="Modifier"
+                      aria-label={'Modifier l’intervention du ' + instantLabel(row.starts_at)}
+                      onClick={() => setDialog({ kind: 'intervention', intervention: row })}
+                    />
+                  )
+                },
               },
             ]}
           />
@@ -642,10 +653,12 @@ export function TechnicalWork({ id }: { id: string }) {
         )}
       </VStack>
       <Journal
-        entries={work.notes.map((note) => ({
-          ...note,
-          tag: { label: noteLabels[note.kind], color: noteColors[note.kind] },
-        }))}
+        entries={work.notes.map(note => {
+          return {
+            ...note,
+            tag: { label: noteLabels[note.kind], color: noteColors[note.kind] },
+          }
+        })}
         action={<Button label="Ajouter au journal" onClick={() => setDialog({ kind: 'note' })} />}
       />
       {dialog?.kind === 'edit' && options.data && (
@@ -679,17 +692,16 @@ export function TechnicalWork({ id }: { id: string }) {
   )
 }
 
-function WorksTable({
-  query,
-  version = 0,
-}: {
+interface WorksTableProps {
   query: { q?: string; status?: WorkFilter; location?: string; supplier?: string; priority?: Priority }
   version?: number
-}) {
+}
+
+function WorksTable({ query, version = 0 }: WorksTableProps) {
   const [page, setPage] = useState(1)
   const key = JSON.stringify(query)
   const load = useCallback(
-    () => call((client) => client.technical.works({ query: { ...(JSON.parse(key) as typeof query), page } })),
+    () => call(client => client.technical.works({ query: { ...(JSON.parse(key) as typeof query), page } })),
     [key, page],
   )
   const result = useQuery(`technical-works:${key}:${page}:${version}`, load)
@@ -722,50 +734,54 @@ function WorksTable({
             key: 'title',
             header: 'Chantier',
             width: proportional(3),
-            renderCell: (row) => (
-              <VStack gap={1}>
-                <Link href={'#technical/travaux/' + row.id}>{row.title}</Link>
-                <Text type="supporting" maxLines={2}>
-                  {row.locations.join(', ')}
-                </Text>
-              </VStack>
-            ),
+            renderCell: row => {
+              return (
+                <VStack gap={1}>
+                  <Link href={'#technical/travaux/' + row.id}>{row.title}</Link>
+                  <Text type="supporting" maxLines={2}>
+                    {row.locations.join(', ')}
+                  </Text>
+                </VStack>
+              )
+            },
           },
           {
             key: 'priority',
             header: 'Priorité',
             width: proportional(1),
-            renderCell: (row) => <PriorityToken priority={row.priority} />,
+            renderCell: row => <PriorityToken priority={row.priority} />,
           },
           {
             key: 'status',
             header: 'Statut',
             width: proportional(1),
-            renderCell: (row) => <WorkToken status={row.status} />,
+            renderCell: row => <WorkToken status={row.status} />,
           },
           {
             key: 'planned_start',
             header: 'Dates',
             width: proportional(2),
-            renderCell: (row) => (
-              <Text>
-                {row.actual_start
-                  ? periodLabel(row.actual_start, row.actual_end)
-                  : periodLabel(row.planned_start, row.planned_end)}
-              </Text>
-            ),
+            renderCell: row => {
+              return (
+                <Text>
+                  {row.actual_start
+                    ? periodLabel(row.actual_start, row.actual_end)
+                    : periodLabel(row.planned_start, row.planned_end)}
+                </Text>
+              )
+            },
           },
           {
             key: 'suppliers',
             header: 'Fournisseurs',
             width: proportional(2),
-            renderCell: (row) => <Text maxLines={2}>{row.suppliers.join(', ') || '—'}</Text>,
+            renderCell: row => <Text maxLines={2}>{row.suppliers.join(', ') || '—'}</Text>,
           },
           {
             key: 'next_intervention',
             header: 'Prochaine intervention',
             width: proportional(2),
-            renderCell: (row) => <Text>{row.next_intervention ? instantLabel(row.next_intervention) : '—'}</Text>,
+            renderCell: row => <Text>{row.next_intervention ? instantLabel(row.next_intervention) : '—'}</Text>,
           },
         ]}
       />
@@ -773,26 +789,46 @@ function WorksTable({
   )
 }
 
-const workDestinations = (work: WorkSummary): WorkStatus[] => {
-  if (work.status === 'done' || work.status === 'cancelled')
-    return [work.actual_start ? 'in_progress' : work.planned_start ? 'planned' : 'to_plan']
-  return work.status === 'in_progress'
-    ? ['done', 'cancelled']
-    : [work.status === 'planned' ? 'to_plan' : 'planned', 'in_progress', 'done', 'cancelled']
+const reopenTarget = (work: WorkSummary): WorkStatus => {
+  if (work.actual_start) return 'in_progress'
+  return work.planned_start ? 'planned' : 'to_plan'
 }
 
-function WorkMoveEditor({
-  id,
-  target,
-  close,
-  saved,
-}: {
+const workDestinations = (work: WorkSummary): WorkStatus[] => {
+  if (work.status === 'done' || work.status === 'cancelled') return [reopenTarget(work)]
+  if (work.status === 'in_progress') return ['done', 'cancelled']
+  return [work.status === 'planned' ? 'to_plan' : 'planned', 'in_progress', 'done', 'cancelled']
+}
+
+const moveAction = (closed: boolean, target: WorkStatus) => {
+  if (closed) return 'reopen'
+  if (target === 'in_progress') return 'start'
+  return target === 'done' ? 'finish' : 'cancel'
+}
+
+const hasSchedule = (work: WorkSummary) => {
+  return work.suppliers.length > 0 || work.planned_start || work.planned_end || work.actual_end
+}
+
+function WorkSchedule({ work }: { work: WorkSummary }) {
+  if (work.status === 'done' && work.actual_end)
+    return <Text type="supporting">Terminé le {dateLabel(work.actual_end)}</Text>
+  if (work.planned_start && work.planned_end)
+    return <Text type="supporting">{periodLabel(work.planned_start, work.planned_end)}</Text>
+  if (work.planned_start) return <Text type="supporting">Début prévu · {dateLabel(work.planned_start)}</Text>
+  if (work.planned_end) return <Text type="supporting">Fin prévue · {dateLabel(work.planned_end)}</Text>
+  return null
+}
+
+interface WorkMoveEditorProps {
   id: string
   target: WorkStatus
   close: () => void
   saved: () => void
-}) {
-  const load = useCallback(() => call((client) => client.technical.work({ params: { id } })), [id])
+}
+
+function WorkMoveEditor({ id, target, close, saved }: WorkMoveEditorProps) {
+  const load = useCallback(() => call(client => client.technical.work({ params: { id } })), [id])
   const result = useQuery('technical-work:' + id, load)
   const [date, setDate] = useState(today())
   const mutation = useMutation()
@@ -811,14 +847,7 @@ function WorkMoveEditor({
     )
   const closed = work.status === 'done' || work.status === 'cancelled'
   if (closed || target === 'in_progress' || target === 'done' || target === 'cancelled')
-    return (
-      <ActionEditor
-        work={work}
-        action={closed ? 'reopen' : target === 'in_progress' ? 'start' : target === 'done' ? 'finish' : 'cancel'}
-        close={close}
-        saved={saved}
-      />
-    )
+    return <ActionEditor work={work} action={moveAction(closed, target)} close={close} saved={saved} />
   return (
     <Editor
       title={'Déplacer vers « ' + workStatusLabels[target] + ' »'}
@@ -827,26 +856,24 @@ function WorkMoveEditor({
       busy={mutation.busy}
       error={mutation.error}
       disabled={target === 'planned' && !date}
-      submit={() =>
-        void mutation.run(
-          () =>
-            call((client) =>
-              client.technical.updateWork({
-                params: { id },
-                payload: {
-                  title: work.title,
-                  priority: work.priority,
-                  description: work.description,
-                  locations: work.locations.map((location) => location.ref),
-                  supplier_ids: work.suppliers.map((supplier) => supplier.id),
-                  planned_start: target === 'planned' ? date : null,
-                  planned_end: work.planned_end,
-                },
-              }),
-            ),
-          saved,
-        )
-      }
+      submit={() => {
+        return void mutation.run(() => {
+          return call(client => {
+            return client.technical.updateWork({
+              params: { id },
+              payload: {
+                title: work.title,
+                priority: work.priority,
+                description: work.description,
+                locations: work.locations.map(location => location.ref),
+                supplier_ids: work.suppliers.map(supplier => supplier.id),
+                planned_start: target === 'planned' ? date : null,
+                planned_end: work.planned_end,
+              },
+            })
+          })
+        }, saved)
+      }}
     >
       <Text>{work.title}</Text>
       {target === 'planned' ? (
@@ -858,15 +885,7 @@ function WorkMoveEditor({
   )
 }
 
-function WorksColumn({
-  query,
-  status,
-  version,
-  dragged,
-  onDrag,
-  onDropAction,
-  busy,
-}: {
+interface WorksColumnProps {
   dragged: WorkSummary | null
   onDrag: (work: WorkSummary | null) => void
   onDropAction: (id: string, target: WorkStatus) => void
@@ -874,11 +893,13 @@ function WorksColumn({
   query: { q?: string; location?: string; supplier?: string; priority?: Priority }
   status: WorkStatus
   version: number
-}) {
+}
+
+function WorksColumn({ query, status, version, dragged, onDrag, onDropAction, busy }: WorksColumnProps) {
   const [page, setPage] = useState(1)
   const key = JSON.stringify(query)
   const load = useCallback(
-    () => call((client) => client.technical.works({ query: { ...JSON.parse(key), status, page } })),
+    () => call(client => client.technical.works({ query: { ...JSON.parse(key), status, page } })),
     [key, status, page],
   )
   const result = useQuery(`technical-works:${key}:${status}:${page}:${version}`, load)
@@ -889,16 +910,16 @@ function WorksColumn({
     <Section
       padding={3}
       variant={accepts && over ? 'muted' : 'transparent'}
-      onDragOver={(event) => {
+      onDragOver={event => {
         if (!accepts) return
         event.preventDefault()
         event.dataTransfer.dropEffect = 'move'
         setOver(true)
       }}
-      onDragLeave={(event) => {
+      onDragLeave={event => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false)
       }}
-      onDrop={(event) => {
+      onDrop={event => {
         event.preventDefault()
         setOver(false)
         if (accepts && dragged) onDropAction(dragged.id, status)
@@ -915,91 +936,88 @@ function WorksColumn({
         ) : (
           <>
             {result.data.items.length ? (
-              result.data.items.map((work) => (
-                <Card
-                  key={work.id}
-                  padding={3}
-                  draggable={!busy}
-                  elevation={dragged?.id === work.id ? 'med' : 'none'}
-                  onDragStart={(event) => {
-                    event.dataTransfer.effectAllowed = 'move'
-                    event.dataTransfer.setData('text/plain', work.id)
-                    onDrag(work)
-                  }}
-                  onDragEnd={() => {
-                    onDrag(null)
-                    setOver(false)
-                  }}
-                >
-                  <VStack gap={3}>
-                    <HStack gap={2} vAlign="start">
-                      <StackItem size="fill">
+              result.data.items.map(work => {
+                return (
+                  <Card
+                    key={work.id}
+                    padding={3}
+                    draggable={!busy}
+                    elevation={dragged?.id === work.id ? 'med' : 'none'}
+                    onDragStart={event => {
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', work.id)
+                      onDrag(work)
+                    }}
+                    onDragEnd={() => {
+                      onDrag(null)
+                      setOver(false)
+                    }}
+                  >
+                    <VStack gap={3}>
+                      <HStack gap={2} vAlign="start">
+                        <StackItem size="fill">
+                          <VStack gap={1}>
+                            <Link
+                              href={'#technical/travaux/' + work.id}
+                              draggable={false}
+                              isStandalone
+                              color="primary"
+                              weight="semibold"
+                              maxLines={2}
+                            >
+                              {work.title}
+                            </Link>
+                            <Text type="supporting" maxLines={2}>
+                              {work.locations.join(' · ')}
+                            </Text>
+                          </VStack>
+                        </StackItem>
+                        <MoreMenu
+                          label={'Déplacer le chantier ' + work.title}
+                          size="sm"
+                          alignment="end"
+                          presentation="adaptive"
+                          isDisabled={busy}
+                          items={workDestinations(work).map(target => {
+                            return {
+                              label: 'Déplacer vers « ' + workStatusLabels[target] + ' »',
+                              onClick: () => onDropAction(work.id, target),
+                            }
+                          })}
+                        />
+                      </HStack>
+                      <HStack gap={2} wrap="wrap">
+                        <PriorityToken priority={work.priority} />
+                      </HStack>
+                      {hasSchedule(work) && (
                         <VStack gap={1}>
-                          <Link
-                            href={'#technical/travaux/' + work.id}
-                            draggable={false}
-                            isStandalone
-                            color="primary"
-                            weight="semibold"
-                            maxLines={2}
-                          >
-                            {work.title}
-                          </Link>
-                          <Text type="supporting" maxLines={2}>
-                            {work.locations.join(' · ')}
-                          </Text>
+                          {work.suppliers.length > 0 && (
+                            <Text type="supporting" maxLines={1}>
+                              {work.suppliers.join(' · ')}
+                            </Text>
+                          )}
+                          <WorkSchedule work={work} />
                         </VStack>
-                      </StackItem>
-                      <MoreMenu
-                        label={'Déplacer le chantier ' + work.title}
-                        size="sm"
-                        alignment="end"
-                        presentation="adaptive"
-                        isDisabled={busy}
-                        items={workDestinations(work).map((target) => ({
-                          label: 'Déplacer vers « ' + workStatusLabels[target] + ' »',
-                          onClick: () => onDropAction(work.id, target),
-                        }))}
-                      />
-                    </HStack>
-                    <HStack gap={2} wrap="wrap">
-                      <PriorityToken priority={work.priority} />
-                    </HStack>
-                    {(work.suppliers.length > 0 || work.planned_start || work.planned_end || work.actual_end) && (
-                      <VStack gap={1}>
-                        {work.suppliers.length > 0 && (
-                          <Text type="supporting" maxLines={1}>
-                            {work.suppliers.join(' · ')}
-                          </Text>
-                        )}
-                        {work.status === 'done' && work.actual_end ? (
-                          <Text type="supporting">Terminé le {dateLabel(work.actual_end)}</Text>
-                        ) : work.planned_start && work.planned_end ? (
-                          <Text type="supporting">{periodLabel(work.planned_start, work.planned_end)}</Text>
-                        ) : work.planned_start ? (
-                          <Text type="supporting">Début prévu · {dateLabel(work.planned_start)}</Text>
-                        ) : work.planned_end ? (
-                          <Text type="supporting">Fin prévue · {dateLabel(work.planned_end)}</Text>
-                        ) : null}
-                      </VStack>
-                    )}
-                    {work.next_intervention ? (
-                      <HStack gap={2} wrap="wrap">
-                        <Token label={'Intervention · ' + instantLabel(work.next_intervention)} size="sm" />
-                      </HStack>
-                    ) : !closed ? (
-                      <Text type="supporting" color="secondary">
-                        Intervention à prévoir
-                      </Text>
-                    ) : null}
-                    {!closed && work.planned_end && work.planned_end < today() && (
-                      <HStack gap={2} wrap="wrap">
-                        <Token label="Fin prévue dépassée" color="red" size="sm" />
-                      </HStack>
-                    )}
-                  </VStack>
-                </Card>
-              ))
+                      )}
+                      {work.next_intervention && (
+                        <HStack gap={2} wrap="wrap">
+                          <Token label={'Intervention · ' + instantLabel(work.next_intervention)} size="sm" />
+                        </HStack>
+                      )}
+                      {!work.next_intervention && !closed && (
+                        <Text type="supporting" color="secondary">
+                          Intervention à prévoir
+                        </Text>
+                      )}
+                      {!closed && work.planned_end && work.planned_end < today() && (
+                        <HStack gap={2} wrap="wrap">
+                          <Token label="Fin prévue dépassée" color="red" size="sm" />
+                        </HStack>
+                      )}
+                    </VStack>
+                  </Card>
+                )
+              })
             ) : (
               <Text color="secondary">Aucun chantier.</Text>
             )}
@@ -1076,13 +1094,13 @@ export function TechnicalWorks() {
         <Selector
           label="Statut"
           value={status}
-          onChange={(value) => setStatus(WorkFilter.literals.find((item) => item === value) ?? 'active')}
-          options={WorkFilter.literals.map((value) => ({ value, label: workFilterLabels[value] }))}
+          onChange={value => setStatus(WorkFilter.literals.find(item => item === value) ?? 'active')}
+          options={WorkFilter.literals.map(value => ({ value, label: workFilterLabels[value] }))}
         />
         <Selector
           label="Lieu"
           value={location}
-          onChange={(value) => setLocation(value ?? '')}
+          onChange={value => setLocation(value ?? '')}
           hasClear
           hasSearch
           searchPlaceholder="Rechercher un lieu"
@@ -1092,10 +1110,10 @@ export function TechnicalWorks() {
         <Selector
           label="Fournisseur"
           value={supplier}
-          onChange={(value) => setSupplier(value ?? '')}
+          onChange={value => setSupplier(value ?? '')}
           hasClear
           placeholder="Tous les fournisseurs"
-          options={(options.data?.suppliers ?? []).map((item) => ({ value: item.id, label: item.name }))}
+          options={(options.data?.suppliers ?? []).map(item => ({ value: item.id, label: item.name }))}
         />
       </HStack>
       <Feedback success={success} />
@@ -1111,20 +1129,22 @@ export function TechnicalWorks() {
             <Grid columns={{ minWidth: 280, max: 5 }} gap={4} align="stretch">
               {(['to_plan', 'planned', 'in_progress', 'done', 'cancelled'] as const)
                 .filter(
-                  (column) => status === 'all' || (status === 'active' ? column !== 'cancelled' : column === status),
+                  column => status === 'all' || (status === 'active' ? column !== 'cancelled' : column === status),
                 )
-                .map((column) => (
-                  <WorksColumn
-                    key={JSON.stringify(query) + column}
-                    query={query}
-                    status={column}
-                    version={version}
-                    dragged={dragged}
-                    onDrag={setDragged}
-                    busy={move !== null}
-                    onDropAction={onDropAction}
-                  />
-                ))}
+                .map(column => {
+                  return (
+                    <WorksColumn
+                      key={JSON.stringify(query) + column}
+                      query={query}
+                      status={column}
+                      version={version}
+                      dragged={dragged}
+                      onDrag={setDragged}
+                      busy={move !== null}
+                      onDropAction={onDropAction}
+                    />
+                  )
+                })}
             </Grid>
           </LayoutContent>
         </Layout>
@@ -1137,7 +1157,7 @@ export function TechnicalWorks() {
           close={() => setMove(null)}
           saved={() => {
             setMove(null)
-            setVersion((value) => value + 1)
+            setVersion(value => value + 1)
             setSuccess('Chantier déplacé.')
           }}
         />
@@ -1146,7 +1166,7 @@ export function TechnicalWorks() {
         <WorkEditor
           options={options.data}
           close={() => setCreating(false)}
-          saved={(id) => {
+          saved={id => {
             setCreating(false)
             setVersion(version + 1)
             window.location.hash = 'technical/travaux/' + id
@@ -1157,17 +1177,14 @@ export function TechnicalWorks() {
   )
 }
 
-function IssueEditor({
-  options,
-  issue,
-  close,
-  saved,
-}: {
+interface IssueEditorProps {
   options: TechnicalOptions
   issue?: Issue
   close: () => void
   saved: () => void
-}) {
+}
+
+function IssueEditor({ options, issue, close, saved }: IssueEditorProps) {
   const [title, setTitle] = useState(issue?.title ?? ''),
     [description, setDescription] = useState(issue?.description ?? ''),
     [priority, setPriority] = useState<Priority>(issue?.priority ?? 'normal'),
@@ -1186,17 +1203,15 @@ function IssueEditor({
         busy={mutation.busy}
         error={mutation.error}
         disabled={!title.trim() || !reported}
-        submit={() =>
-          void mutation.run(
-            () =>
-              call((client) =>
-                issue
-                  ? client.technical.updateIssue({ params: { id: issue.id }, payload })
-                  : client.technical.createIssue({ payload }),
-              ),
-            saved,
-          )
-        }
+        submit={() => {
+          return void mutation.run(() => {
+            return call(client => {
+              return issue
+                ? client.technical.updateIssue({ params: { id: issue.id }, payload })
+                : client.technical.createIssue({ payload })
+            })
+          }, saved)
+        }}
       >
         <TextInput
           label="Titre"
@@ -1213,7 +1228,7 @@ function IssueEditor({
           label="Lieu"
           description="Sans lieu, le signalement concerne les parties communes en général."
           value={location}
-          onChange={(value) => setLocation(value ?? '')}
+          onChange={value => setLocation(value ?? '')}
           hasClear
           hasSearch
           searchPlaceholder="Rechercher un lot ou un lieu"
@@ -1227,15 +1242,15 @@ function IssueEditor({
           <Selector
             label="État"
             value={status}
-            onChange={(value) => setStatus(IssueStatus.literals.find((item) => item === value) ?? 'open')}
-            options={IssueStatus.literals.map((value) => ({ value, label: issueLabels[value] }))}
+            onChange={value => setStatus(IssueStatus.literals.find(item => item === value) ?? 'open')}
+            options={IssueStatus.literals.map(value => ({ value, label: issueLabels[value] }))}
           />
         )}
       </Editor>
       {nested && (
         <PlaceEditor
           close={() => setNested(false)}
-          saved={(place) => {
+          saved={place => {
             setNested(false)
             setCreated({ ...created, locations: [...created.locations, placeOption(place)] })
             setLocation('place:' + place.id)
@@ -1254,15 +1269,13 @@ export function TechnicalIssues() {
     [dialog, setDialog] = useState<{ kind: 'issue'; issue?: Issue } | { kind: 'work'; issue: Issue } | null>(null),
     [success, setSuccess] = useState('')
   const options = useQuery('technical-options', loadOptions)
-  const load = useCallback(
-    () =>
-      call((client) =>
-        client.technical.issues({
-          query: { ...(q.trim() ? { q } : {}), ...(priority !== 'all' ? { priority } : {}), status, page },
-        }),
-      ),
-    [q, status, priority, page],
-  )
+  const load = useCallback(() => {
+    return call(client => {
+      return client.technical.issues({
+        query: { ...(q.trim() ? { q } : {}), ...(priority !== 'all' ? { priority } : {}), status, page },
+      })
+    })
+  }, [q, status, priority, page])
   const result = useQuery(`technical-issues:${q}:${status}:${priority}:${page}`, load)
   const pagination = useTablePagination<Issue>({
     page,
@@ -1289,7 +1302,7 @@ export function TechnicalIssues() {
         <TextInput
           label="Rechercher"
           value={q}
-          onChange={(value) => {
+          onChange={value => {
             setQ(value)
             setPage(1)
           }}
@@ -1298,7 +1311,7 @@ export function TechnicalIssues() {
         />
         <PriorityFilter
           value={priority}
-          onChange={(value) => {
+          onChange={value => {
             setPriority(value)
             setPage(1)
           }}
@@ -1306,128 +1319,132 @@ export function TechnicalIssues() {
         <Selector
           label="État"
           value={status}
-          onChange={(value) => {
-            setStatus(value === 'all' ? 'all' : (IssueStatus.literals.find((item) => item === value) ?? 'open'))
+          onChange={value => {
+            setStatus(value === 'all' ? 'all' : (IssueStatus.literals.find(item => item === value) ?? 'open'))
             setPage(1)
           }}
           options={[
             { value: 'all', label: 'Tous' },
-            ...IssueStatus.literals.map((value) => ({ value, label: issueLabels[value] })),
+            ...IssueStatus.literals.map(value => ({ value, label: issueLabels[value] })),
           ]}
         />
       </HStack>
       <Feedback success={success} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <VStack gap={2}>
-          <Text type="supporting">
-            {plural(result.data.total, 'signalement', 'signalements')} · {result.data.open} ouvert
-            {result.data.open > 1 ? 's' : ''} dans la résidence
-          </Text>
-          <Table
-            data={[...result.data.items]}
-            idKey="id"
-            rowCount={result.data.total}
-            rowIndexStart={(page - 1) * PAGE_SIZE + 1}
-            plugins={{ pagination }}
-            dividers="rows"
-            columns={[
-              {
-                key: 'title',
-                header: 'Signalement',
-                width: proportional(3),
-                renderCell: (row) => (
-                  <VStack gap={1}>
-                    <Text type="label">{row.title}</Text>
-                    {row.description && (
-                      <Text type="supporting" maxLines={2}>
-                        {row.description}
-                      </Text>
-                    )}
-                  </VStack>
-                ),
-              },
-              {
-                key: 'location',
-                header: 'Lieu',
-                width: proportional(2),
-                renderCell: (row) =>
-                  row.location ? (
-                    row.location.ref.startsWith('lot:') ? (
-                      <Link href={'#lots/' + row.location.ref.slice(4)}>{row.location.label}</Link>
-                    ) : (
-                      <Text>{row.location.label}</Text>
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <VStack gap={2}>
+            <Text type="supporting">
+              {plural(result.data.total, 'signalement', 'signalements')} · {result.data.open} ouvert
+              {result.data.open > 1 ? 's' : ''} dans la résidence
+            </Text>
+            <Table
+              data={[...result.data.items]}
+              idKey="id"
+              rowCount={result.data.total}
+              rowIndexStart={(page - 1) * PAGE_SIZE + 1}
+              plugins={{ pagination }}
+              dividers="rows"
+              columns={[
+                {
+                  key: 'title',
+                  header: 'Signalement',
+                  width: proportional(3),
+                  renderCell: row => {
+                    return (
+                      <VStack gap={1}>
+                        <Text type="label">{row.title}</Text>
+                        {row.description && (
+                          <Text type="supporting" maxLines={2}>
+                            {row.description}
+                          </Text>
+                        )}
+                      </VStack>
                     )
-                  ) : (
-                    <Text color="secondary">Parties communes</Text>
-                  ),
-              },
-              {
-                key: 'reported_on',
-                header: 'Constaté le',
-                width: proportional(1),
-                renderCell: (row) => (
-                  <VStack gap={1}>
-                    <Text>{dateLabel(row.reported_on)}</Text>
-                    <Text type="supporting">{row.actor}</Text>
-                    {row.cleaning_task_id && <Link href={'#cleaning/' + row.cleaning_task_id}>Depuis un ménage</Link>}
-                  </VStack>
-                ),
-              },
-              {
-                key: 'priority',
-                header: 'Priorité',
-                width: proportional(1),
-                renderCell: (row) => <PriorityToken priority={row.priority} />,
-              },
-              {
-                key: 'status',
-                header: 'État',
-                width: proportional(1),
-                renderCell: (row) => (
-                  <Token label={issueLabels[row.status]} color={issueColors[row.status]} size="sm" />
-                ),
-              },
-              {
-                key: 'work_id',
-                header: 'Travaux',
-                width: proportional(2),
-                renderCell: (row) =>
-                  row.work_id ? (
-                    <Link href={'#technical/travaux/' + row.work_id}>{row.work_title}</Link>
-                  ) : row.status === 'open' ? (
-                    <Button
-                      label="Créer des travaux"
-                      aria-label={'Créer des travaux pour ' + row.title}
-                      size="sm"
-                      isDisabled={!options.data}
-                      onClick={() => setDialog({ kind: 'work', issue: row })}
-                    />
-                  ) : (
-                    <Text color="secondary">—</Text>
-                  ),
-              },
-              {
-                key: 'actions',
-                header: 'Actions',
-                width: proportional(1),
-                renderCell: (row) => (
-                  <Button
-                    label="Modifier"
-                    aria-label={'Modifier le signalement ' + row.title}
-                    size="sm"
-                    isDisabled={!options.data}
-                    onClick={() => setDialog({ kind: 'issue', issue: row })}
-                  />
-                ),
-              },
-            ]}
-          />
-        </VStack>
-      ) : (
-        <Text>Aucun signalement ne correspond à ces critères.</Text>
-      )}
+                  },
+                },
+                {
+                  key: 'location',
+                  header: 'Lieu',
+                  width: proportional(2),
+                  renderCell: row => {
+                    if (!row.location) return <Text color="secondary">Parties communes</Text>
+                    if (row.location.ref.startsWith('lot:'))
+                      return <Link href={'#lots/' + row.location.ref.slice(4)}>{row.location.label}</Link>
+                    return <Text>{row.location.label}</Text>
+                  },
+                },
+                {
+                  key: 'reported_on',
+                  header: 'Constaté le',
+                  width: proportional(1),
+                  renderCell: row => {
+                    return (
+                      <VStack gap={1}>
+                        <Text>{dateLabel(row.reported_on)}</Text>
+                        <Text type="supporting">{row.actor}</Text>
+                        {row.cleaning_task_id && (
+                          <Link href={'#cleaning/' + row.cleaning_task_id}>Depuis un ménage</Link>
+                        )}
+                      </VStack>
+                    )
+                  },
+                },
+                {
+                  key: 'priority',
+                  header: 'Priorité',
+                  width: proportional(1),
+                  renderCell: row => <PriorityToken priority={row.priority} />,
+                },
+                {
+                  key: 'status',
+                  header: 'État',
+                  width: proportional(1),
+                  renderCell: row => {
+                    return <Token label={issueLabels[row.status]} color={issueColors[row.status]} size="sm" />
+                  },
+                },
+                {
+                  key: 'work_id',
+                  header: 'Travaux',
+                  width: proportional(2),
+                  renderCell: row => {
+                    if (row.work_id) return <Link href={'#technical/travaux/' + row.work_id}>{row.work_title}</Link>
+                    return row.status === 'open' ? (
+                      <Button
+                        label="Créer des travaux"
+                        aria-label={'Créer des travaux pour ' + row.title}
+                        size="sm"
+                        isDisabled={!options.data}
+                        onClick={() => setDialog({ kind: 'work', issue: row })}
+                      />
+                    ) : (
+                      <Text color="secondary">—</Text>
+                    )
+                  },
+                },
+                {
+                  key: 'actions',
+                  header: 'Actions',
+                  width: proportional(1),
+                  renderCell: row => {
+                    return (
+                      <Button
+                        label="Modifier"
+                        aria-label={'Modifier le signalement ' + row.title}
+                        size="sm"
+                        isDisabled={!options.data}
+                        onClick={() => setDialog({ kind: 'issue', issue: row })}
+                      />
+                    )
+                  },
+                },
+              ]}
+            />
+          </VStack>
+        ) : (
+          <Text>Aucun signalement ne correspond à ces critères.</Text>
+        ))}
       {dialog?.kind === 'issue' && options.data && (
         <IssueEditor
           options={options.data}
@@ -1445,7 +1462,7 @@ export function TechnicalIssues() {
           options={options.data}
           issue={dialog.issue}
           close={() => setDialog(null)}
-          saved={(id) => {
+          saved={id => {
             setDialog(null)
             window.location.hash = 'technical/travaux/' + id
           }}
@@ -1455,15 +1472,13 @@ export function TechnicalIssues() {
   )
 }
 
-function SupplierEditor({
-  supplier,
-  close,
-  saved,
-}: {
+interface SupplierEditorProps {
   supplier?: Supplier
   close: () => void
   saved: (supplier: CreatedSupplier) => void
-}) {
+}
+
+function SupplierEditor({ supplier, close, saved }: SupplierEditorProps) {
   const [name, setName] = useState(supplier?.name ?? ''),
     [trades, setTrades] = useState(supplier?.trades ?? ''),
     [contact, setContact] = useState(supplier?.contact ?? ''),
@@ -1485,11 +1500,11 @@ function SupplierEditor({
         void mutation.run(
           async () => {
             id = (
-              await call((client) =>
-                supplier
+              await call(client => {
+                return supplier
                   ? client.technical.updateSupplier({ params: { id: supplier.id }, payload })
-                  : client.technical.createSupplier({ payload }),
-              )
+                  : client.technical.createSupplier({ payload })
+              })
             ).id
           },
           () => saved({ id, name: name.trim(), trades: trades.trim() }),
@@ -1523,7 +1538,7 @@ export function TechnicalSuppliers() {
     [editor, setEditor] = useState<Supplier | 'new' | null>(null),
     [success, setSuccess] = useState('')
   const load = useCallback(
-    () => call((client) => client.technical.suppliers({ query: { ...(q.trim() ? { q } : {}), archived, page } })),
+    () => call(client => client.technical.suppliers({ query: { ...(q.trim() ? { q } : {}), archived, page } })),
     [q, archived, page],
   )
   const result = useQuery(`technical-suppliers:${q}:${archived}:${page}`, load)
@@ -1545,7 +1560,7 @@ export function TechnicalSuppliers() {
         <TextInput
           label="Rechercher"
           value={q}
-          onChange={(value) => {
+          onChange={value => {
             setQ(value)
             setPage(1)
           }}
@@ -1555,7 +1570,7 @@ export function TechnicalSuppliers() {
         <Selector
           label="Fournisseurs affichés"
           value={archived}
-          onChange={(value) => {
+          onChange={value => {
             setArchived(value === 'yes' ? 'yes' : 'no')
             setPage(1)
           }}
@@ -1566,64 +1581,75 @@ export function TechnicalSuppliers() {
         />
       </HStack>
       <Feedback success={success} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * PAGE_SIZE + 1}
-          plugins={{ pagination }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'name',
-              header: 'Fournisseur',
-              width: proportional(2),
-              renderCell: (row) => (
-                <VStack gap={1}>
-                  <Link href={'#technical/fournisseurs/' + row.id}>{row.name}</Link>
-                  {row.trades && <Text type="supporting">{row.trades}</Text>}
-                </VStack>
-              ),
-            },
-            {
-              key: 'contact',
-              header: 'Contact',
-              width: proportional(3),
-              renderCell: (row) => (
-                <VStack gap={1}>
-                  <Text>{row.contact || '—'}</Text>
-                  {(row.phone || row.email) && (
-                    <Text type="supporting">{[row.phone, row.email].filter(Boolean).join(' · ')}</Text>
-                  )}
-                </VStack>
-              ),
-            },
-            {
-              key: 'active_works',
-              header: 'Chantiers actifs',
-              width: proportional(1),
-              renderCell: (row) => (row.active_works ? <Badge label={row.active_works} /> : <Text>—</Text>),
-            },
-            {
-              key: 'actions',
-              header: 'Actions',
-              width: proportional(1),
-              renderCell: (row) => (
-                <Button label="Modifier" aria-label={'Modifier ' + row.name} size="sm" onClick={() => setEditor(row)} />
-              ),
-            },
-          ]}
-        />
-      ) : (
-        <Text>
-          {archived === 'yes' || q
-            ? 'Aucun fournisseur ne correspond à ces critères.'
-            : 'Aucun fournisseur enregistré.'}
-        </Text>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * PAGE_SIZE + 1}
+            plugins={{ pagination }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'name',
+                header: 'Fournisseur',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Link href={'#technical/fournisseurs/' + row.id}>{row.name}</Link>
+                      {row.trades && <Text type="supporting">{row.trades}</Text>}
+                    </VStack>
+                  )
+                },
+              },
+              {
+                key: 'contact',
+                header: 'Contact',
+                width: proportional(3),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Text>{row.contact || '—'}</Text>
+                      {(row.phone || row.email) && (
+                        <Text type="supporting">{[row.phone, row.email].filter(Boolean).join(' · ')}</Text>
+                      )}
+                    </VStack>
+                  )
+                },
+              },
+              {
+                key: 'active_works',
+                header: 'Chantiers actifs',
+                width: proportional(1),
+                renderCell: row => (row.active_works ? <Badge label={row.active_works} /> : <Text>—</Text>),
+              },
+              {
+                key: 'actions',
+                header: 'Actions',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Button
+                      label="Modifier"
+                      aria-label={'Modifier ' + row.name}
+                      size="sm"
+                      onClick={() => setEditor(row)}
+                    />
+                  )
+                },
+              },
+            ]}
+          />
+        ) : (
+          <Text>
+            {archived === 'yes' || q
+              ? 'Aucun fournisseur ne correspond à ces critères.'
+              : 'Aucun fournisseur enregistré.'}
+          </Text>
+        ))}
       {editor && (
         <SupplierEditor
           supplier={editor === 'new' ? undefined : editor}
@@ -1640,7 +1666,7 @@ export function TechnicalSuppliers() {
 }
 
 export function TechnicalSupplier({ id }: { id: string }) {
-  const load = useCallback(() => call((client) => client.technical.supplier({ params: { id } })), [id]),
+  const load = useCallback(() => call(client => client.technical.supplier({ params: { id } })), [id]),
     result = useQuery('technical-supplier:' + id, load),
     [editing, setEditing] = useState(false),
     [success, setSuccess] = useState('')
@@ -1699,15 +1725,13 @@ export function TechnicalSupplier({ id }: { id: string }) {
   )
 }
 
-function PlaceEditor({
-  place,
-  close,
-  saved,
-}: {
+interface PlaceEditorProps {
   place?: Place
   close: () => void
   saved: (place: CreatedPlace) => void
-}) {
+}
+
+function PlaceEditor({ place, close, saved }: PlaceEditorProps) {
   const [name, setName] = useState(place?.name ?? ''),
     [building, setBuilding] = useState(place?.building_id ?? ''),
     [description, setDescription] = useState(place?.description ?? ''),
@@ -1727,19 +1751,20 @@ function PlaceEditor({
         void mutation.run(
           async () => {
             id = (
-              await call((client) =>
-                place
+              await call(client => {
+                return place
                   ? client.technical.updatePlace({ params: { id: place.id }, payload })
-                  : client.technical.createPlace({ payload }),
-              )
+                  : client.technical.createPlace({ payload })
+              })
             ).id
           },
-          () =>
-            saved({
+          () => {
+            return saved({
               id,
               name: name.trim(),
-              building: buildings.data?.find((item) => item.id === building)?.name ?? '',
-            }),
+              building: buildings.data?.find(item => item.id === building)?.name ?? '',
+            })
+          },
         )
       }}
     >
@@ -1754,11 +1779,11 @@ function PlaceEditor({
       <Selector
         label="Bâtiment"
         value={building}
-        onChange={(value) => setBuilding(value ?? '')}
+        onChange={value => setBuilding(value ?? '')}
         hasClear
         isOptional
         placeholder="Aucun bâtiment"
-        options={(buildings.data ?? []).map((item) => ({ value: item.id, label: item.name }))}
+        options={(buildings.data ?? []).map(item => ({ value: item.id, label: item.name }))}
       />
       <TextArea label="Description" value={description} onChange={setDescription} isOptional maxLength={500} />
       {place && (
@@ -1773,7 +1798,7 @@ function PlaceEditor({
   )
 }
 
-const loadPlaces = () => call((client) => client.technical.places())
+const loadPlaces = () => call(client => client.technical.places())
 
 export function TechnicalPlaces() {
   const result = useQuery('technical-places', loadPlaces),
@@ -1788,69 +1813,85 @@ export function TechnicalPlaces() {
         Chaque lot actif est déjà un lieu. Ajoutez ici les parties communes et locaux techniques.
       </Text>
       <Feedback success={success} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.length ? (
-        <Table
-          data={[...result.data]}
-          idKey="id"
-          dividers="rows"
-          columns={[
-            {
-              key: 'name',
-              header: 'Lieu',
-              width: proportional(2),
-              renderCell: (row) => (
-                <VStack gap={1}>
-                  <Link href={'#technical?lieu=' + encodeURIComponent('place:' + row.id)}>{row.name}</Link>
-                  {row.description && (
-                    <Text type="supporting" maxLines={2}>
-                      {row.description}
-                    </Text>
-                  )}
-                </VStack>
-              ),
-            },
-            {
-              key: 'building_name',
-              header: 'Bâtiment',
-              width: proportional(1),
-              renderCell: (row) => <Text>{row.building_name || '—'}</Text>,
-            },
-            {
-              key: 'active_works',
-              header: 'Chantiers actifs',
-              width: proportional(1),
-              renderCell: (row) => (row.active_works ? <Badge label={row.active_works} /> : <Text>—</Text>),
-            },
-            {
-              key: 'open_issues',
-              header: 'Signalements ouverts',
-              width: proportional(1),
-              renderCell: (row) =>
-                row.open_issues ? <Badge variant="warning" label={row.open_issues} /> : <Text>—</Text>,
-            },
-            {
-              key: 'archived',
-              header: 'État',
-              width: proportional(1),
-              renderCell: (row) => (
-                <Token label={row.archived ? 'Archivé' : 'Actif'} color={row.archived ? 'gray' : 'green'} size="sm" />
-              ),
-            },
-            {
-              key: 'actions',
-              header: 'Actions',
-              width: proportional(1),
-              renderCell: (row) => (
-                <Button label="Modifier" aria-label={'Modifier ' + row.name} size="sm" onClick={() => setEditor(row)} />
-              ),
-            },
-          ]}
-        />
-      ) : (
-        <Text>Aucun lieu commun enregistré.</Text>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.length ? (
+          <Table
+            data={[...result.data]}
+            idKey="id"
+            dividers="rows"
+            columns={[
+              {
+                key: 'name',
+                header: 'Lieu',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Link href={'#technical?lieu=' + encodeURIComponent('place:' + row.id)}>{row.name}</Link>
+                      {row.description && (
+                        <Text type="supporting" maxLines={2}>
+                          {row.description}
+                        </Text>
+                      )}
+                    </VStack>
+                  )
+                },
+              },
+              {
+                key: 'building_name',
+                header: 'Bâtiment',
+                width: proportional(1),
+                renderCell: row => <Text>{row.building_name || '—'}</Text>,
+              },
+              {
+                key: 'active_works',
+                header: 'Chantiers actifs',
+                width: proportional(1),
+                renderCell: row => (row.active_works ? <Badge label={row.active_works} /> : <Text>—</Text>),
+              },
+              {
+                key: 'open_issues',
+                header: 'Signalements ouverts',
+                width: proportional(1),
+                renderCell: row => {
+                  return row.open_issues ? <Badge variant="warning" label={row.open_issues} /> : <Text>—</Text>
+                },
+              },
+              {
+                key: 'archived',
+                header: 'État',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Token
+                      label={row.archived ? 'Archivé' : 'Actif'}
+                      color={row.archived ? 'gray' : 'green'}
+                      size="sm"
+                    />
+                  )
+                },
+              },
+              {
+                key: 'actions',
+                header: 'Actions',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Button
+                      label="Modifier"
+                      aria-label={'Modifier ' + row.name}
+                      size="sm"
+                      onClick={() => setEditor(row)}
+                    />
+                  )
+                },
+              },
+            ]}
+          />
+        ) : (
+          <Text>Aucun lieu commun enregistré.</Text>
+        ))}
       {editor && (
         <PlaceEditor
           place={editor === 'new' ? undefined : editor}

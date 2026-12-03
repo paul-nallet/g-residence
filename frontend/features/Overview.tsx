@@ -1,18 +1,17 @@
-import { PageLayout } from '../app/PageLayout.tsx'
 import { useCallback, useState } from 'react'
-import { Badge } from '@astryxdesign/core/Badge'
-import { Button } from '@astryxdesign/core/Button'
-import { ClickableCard } from '@astryxdesign/core/ClickableCard'
-import { Collapsible } from '@astryxdesign/core/Collapsible'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Grid } from '@astryxdesign/core/Grid'
-import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
+import { Text } from '@astryxdesign/core/Text'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Token } from '@astryxdesign/core/Token'
+import { Button } from '@astryxdesign/core/Button'
+import { Switch } from '@astryxdesign/core/Switch'
+import { Heading } from '@astryxdesign/core/Heading'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
-import { Switch } from '@astryxdesign/core/Switch'
-import { Text } from '@astryxdesign/core/Text'
-import { Token } from '@astryxdesign/core/Token'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Collapsible } from '@astryxdesign/core/Collapsible'
+import { ClickableCard } from '@astryxdesign/core/ClickableCard'
 import {
   AlertTriangle,
   BedDouble,
@@ -26,14 +25,16 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react'
+
+import { call } from '../lib/api.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
 import type { Me } from '../../src/domain/accounts.ts'
+import { useMutation, useQuery } from '../lib/data.ts'
+import { addDays, today } from '../../src/domain/rules.ts'
+import { CommentIcon, taskComments } from './Cleaning.tsx'
+import { readinessCount, taskTarget } from './readiness.tsx'
 import { type Event, OVERDUE_LIMIT } from '../../src/domain/agenda.ts'
 import { type CleaningTask, isReady, REVIEW_LIMIT } from '../../src/domain/cleaning.ts'
-import { readinessCount, taskTarget } from './readiness.tsx'
-import { addDays, today } from '../../src/domain/rules.ts'
-import { call } from '../lib/api.ts'
-import { useMutation, useQuery } from '../lib/data.ts'
-import { CommentIcon, taskComments } from './Cleaning.tsx'
 import {
   DateField,
   dateLabel,
@@ -73,12 +74,16 @@ const writeShowDone = (value: boolean) => {
 }
 const movementKinds: readonly Event['kind'][] = ['entry', 'exit', 'inspection_entry', 'inspection_exit']
 const plural = (count: number, one: string, many: string) => `${count} ${count > 1 ? many : one}`
-const longDate = (date: string) =>
-  new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(
+const longDate = (date: string) => {
+  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(
     new Date(date),
   )
-const monthLabel = (month: string) =>
-  new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(month + '-01'))
+}
+const monthLabel = (month: string) => {
+  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(
+    new Date(month + '-01'),
+  )
+}
 const lotLabel = (task: CleaningTask) => taskTarget(task)
 
 export function Overview({ me }: { me: Me }) {
@@ -104,20 +109,20 @@ export function Overview({ me }: { me: Me }) {
         works,
         revenue,
       ] = await Promise.all([
-        call((client) => client.lots.list({ query: {} })),
-        call((client) => client.lots.list({ query: { state: 'occupied' } })),
-        call((client) => client.calendar.list({ query: { from: date, to: addDays(date, 6) } })),
-        manager ? call((client) => client.calendar.overdue()) : [],
-        call((client) => client.cleaning.tasks({ query: { from: date, to: date } })),
-        call((client) => client.cleaning.tasks({ query: { from: addDays(date, -7), to: addDays(date, -1) } })),
-        manager ? call((client) => client.cleaning.reviews()) : [],
-        manager ? call((client) => client.cleaning.readiness({ query: { day: date } })) : null,
-        manager ? call((client) => client.stock.list({ query: { level: 'alert' } })) : null,
-        manager ? call((client) => client.meters.list({ query: { month } })) : null,
-        manager ? call((client) => client.meters.list({ query: { month, pending: 'true' } })) : null,
-        manager ? call((client) => client.technical.issues({ query: { status: 'open' } })) : null,
-        manager ? call((client) => client.technical.works({ query: { status: 'active' } })) : null,
-        manager ? call((client) => client.revenue.list({ query: { month } })) : null,
+        call(client => client.lots.list({ query: {} })),
+        call(client => client.lots.list({ query: { state: 'occupied' } })),
+        call(client => client.calendar.list({ query: { from: date, to: addDays(date, 6) } })),
+        manager ? call(client => client.calendar.overdue()) : [],
+        call(client => client.cleaning.tasks({ query: { from: date, to: date } })),
+        call(client => client.cleaning.tasks({ query: { from: addDays(date, -7), to: addDays(date, -1) } })),
+        manager ? call(client => client.cleaning.reviews()) : [],
+        manager ? call(client => client.cleaning.readiness({ query: { day: date } })) : null,
+        manager ? call(client => client.stock.list({ query: { level: 'alert' } })) : null,
+        manager ? call(client => client.meters.list({ query: { month } })) : null,
+        manager ? call(client => client.meters.list({ query: { month, pending: 'true' } })) : null,
+        manager ? call(client => client.technical.issues({ query: { status: 'open' } })) : null,
+        manager ? call(client => client.technical.works({ query: { status: 'active' } })) : null,
+        manager ? call(client => client.revenue.list({ query: { month } })) : null,
       ])
       return {
         lots,
@@ -155,13 +160,13 @@ export function Overview({ me }: { me: Me }) {
         (() => {
           const data = result.data,
             overdue = data.overdue,
-            todayEvents = data.events.filter((event) => event.date === date),
-            upcoming = data.events.filter((event) => event.date > date && event.status !== 'cancelled'),
-            upcomingMovements = upcoming.filter((event) => movementKinds.includes(event.kind)),
-            lateCleaning = data.late.filter((task) => task.status === 'planned'),
-            cleaningActive = data.cleaning.filter((task) => task.status !== 'cancelled'),
-            cleaningLeft = cleaningActive.filter((task) => task.status === 'planned'),
-            stockOut = data.stock?.items.filter((item) => item.level === 'out').length ?? 0,
+            todayEvents = data.events.filter(event => event.date === date),
+            upcoming = data.events.filter(event => event.date > date && event.status !== 'cancelled'),
+            upcomingMovements = upcoming.filter(event => movementKinds.includes(event.kind)),
+            lateCleaning = data.late.filter(task => task.status === 'planned'),
+            cleaningActive = data.cleaning.filter(task => task.status !== 'cancelled'),
+            cleaningLeft = cleaningActive.filter(task => task.status === 'planned'),
+            stockOut = data.stock?.items.filter(item => item.level === 'out').length ?? 0,
             stockLow = (data.stock?.items.length ?? 0) - stockOut,
             meterCount = data.meters?.total ?? 0,
             meterLeft = data.metersPending?.total ?? 0,
@@ -219,7 +224,7 @@ export function Overview({ me }: { me: Me }) {
                     },
                     {
                       key: 'readiness',
-                      tone: data.readiness?.arrivals.some((lot) => !isReady(lot) && lot.arrival === date)
+                      tone: data.readiness?.arrivals.some(lot => !isReady(lot) && lot.arrival === date)
                         ? 'error'
                         : 'warning',
                       icon: BedDouble,
@@ -280,10 +285,10 @@ export function Overview({ me }: { me: Me }) {
                 : []),
             ],
             actions = candidates.filter(
-              (action) => (action.key !== 'meters' || meterCount > 0) && (action.key !== 'revenue' || sourceCount > 0),
+              action => (action.key !== 'meters' || meterCount > 0) && (action.key !== 'revenue' || sourceCount > 0),
             ),
-            pending = actions.filter((action) => action.count > 0),
-            completed = actions.filter((action) => action.count === 0),
+            pending = actions.filter(action => action.count > 0),
+            completed = actions.filter(action => action.count === 0),
             shown = showDone ? [...pending, ...completed] : pending
 
           return (
@@ -319,7 +324,7 @@ export function Overview({ me }: { me: Me }) {
                       size="sm"
                       label={`Afficher les tâches faites (${completed.length}/${actions.length})`}
                       value={showDone}
-                      onChange={(value) => {
+                      onChange={value => {
                         setShowDone(value)
                         writeShowDone(value)
                       }}
@@ -327,8 +332,8 @@ export function Overview({ me }: { me: Me }) {
                   </HStack>
                 }
               >
-                {shown.map((action) =>
-                  action.count > 0 ? (
+                {shown.map(action => {
+                  return action.count > 0 ? (
                     <ListItem
                       key={action.key}
                       startContent={<Icon icon={action.tone === 'error' ? AlertTriangle : action.icon} />}
@@ -346,8 +351,8 @@ export function Overview({ me }: { me: Me }) {
                       href={action.href}
                       endContent={<Token label="Fait" color="green" size="sm" />}
                     />
-                  ),
-                )}
+                  )
+                })}
                 {pending.length === 0 && !showDone && (
                   <EmptyState
                     isCompact
@@ -371,9 +376,11 @@ export function Overview({ me }: { me: Me }) {
                     </HStack>
                   }
                 >
-                  {overdue.map((event) => (
-                    <EventItem key={event.id} event={event} withDate confirm={manager ? setConfirming : undefined} />
-                  ))}
+                  {overdue.map(event => {
+                    return (
+                      <EventItem key={event.id} event={event} withDate confirm={manager ? setConfirming : undefined} />
+                    )
+                  })}
                 </List>
               )}
 
@@ -392,28 +399,30 @@ export function Overview({ me }: { me: Me }) {
                   }
                 >
                   <List hasDividers>
-                    {data.reviews.map((task) => (
-                      <ListItem
-                        key={task.id}
-                        startContent={<Icon icon={ClipboardCheck} />}
-                        label={lotLabel(task)}
-                        description={
-                          dateLabel(task.day) +
-                          ' · ' +
-                          task.agent_name +
-                          (task.total ? ' · ' + task.handled + '/' + task.total + ' points' : '')
-                        }
-                        href={'#cleaning/' + task.id}
-                        endContent={
-                          <HStack gap={2} vAlign="center">
-                            {task.issues > 0 && (
-                              <Token label={plural(task.issues, 'anomalie', 'anomalies')} color="orange" size="sm" />
-                            )}
-                            <CommentIcon comments={taskComments(task)} />
-                          </HStack>
-                        }
-                      />
-                    ))}
+                    {data.reviews.map(task => {
+                      return (
+                        <ListItem
+                          key={task.id}
+                          startContent={<Icon icon={ClipboardCheck} />}
+                          label={lotLabel(task)}
+                          description={
+                            dateLabel(task.day) +
+                            ' · ' +
+                            task.agent_name +
+                            (task.total ? ' · ' + task.handled + '/' + task.total + ' points' : '')
+                          }
+                          href={'#cleaning/' + task.id}
+                          endContent={
+                            <HStack gap={2} vAlign="center">
+                              {task.issues > 0 && (
+                                <Token label={plural(task.issues, 'anomalie', 'anomalies')} color="orange" size="sm" />
+                              )}
+                              <CommentIcon comments={taskComments(task)} />
+                            </HStack>
+                          }
+                        />
+                      )
+                    })}
                   </List>
                 </Collapsible>
               )}
@@ -449,29 +458,31 @@ export function Overview({ me }: { me: Me }) {
 
               <Grid columns={{ minWidth: 320, max: 2 }} gap={5}>
                 <List hasDividers header={<Heading level={2}>Aujourd’hui</Heading>}>
-                  {todayEvents.map((event) => (
-                    <EventItem key={event.id} event={event} confirm={manager ? setConfirming : undefined} />
-                  ))}
-                  {data.cleaning.map((task) => (
-                    <ListItem
-                      key={task.id}
-                      startContent={<Icon icon={ClipboardList} />}
-                      label={lotLabel(task)}
-                      description={
-                        'Ménage' +
-                        (manager ? ' · ' + task.agent_name : '') +
-                        ' · ' +
-                        (task.total ? task.handled + '/' + task.total + ' points' : 'Sans checklist')
-                      }
-                      href={'#cleaning/' + task.id}
-                      endContent={
-                        <HStack gap={2} vAlign="center">
-                          <CommentIcon comments={taskComments(task)} />
-                          <StateToken state={task.status} />
-                        </HStack>
-                      }
-                    />
-                  ))}
+                  {todayEvents.map(event => {
+                    return <EventItem key={event.id} event={event} confirm={manager ? setConfirming : undefined} />
+                  })}
+                  {data.cleaning.map(task => {
+                    return (
+                      <ListItem
+                        key={task.id}
+                        startContent={<Icon icon={ClipboardList} />}
+                        label={lotLabel(task)}
+                        description={
+                          'Ménage' +
+                          (manager ? ' · ' + task.agent_name : '') +
+                          ' · ' +
+                          (task.total ? task.handled + '/' + task.total + ' points' : 'Sans checklist')
+                        }
+                        href={'#cleaning/' + task.id}
+                        endContent={
+                          <HStack gap={2} vAlign="center">
+                            <CommentIcon comments={taskComments(task)} />
+                            <StateToken state={task.status} />
+                          </HStack>
+                        }
+                      />
+                    )
+                  })}
                   {todayEvents.length === 0 && data.cleaning.length === 0 && (
                     <ListItem label="Aucun rendez-vous ni ménage aujourd’hui." />
                   )}
@@ -486,9 +497,11 @@ export function Overview({ me }: { me: Me }) {
                     </HStack>
                   }
                 >
-                  {upcoming.slice(0, 8).map((event) => (
-                    <EventItem key={event.id} event={event} withDate confirm={manager ? setConfirming : undefined} />
-                  ))}
+                  {upcoming.slice(0, 8).map(event => {
+                    return (
+                      <EventItem key={event.id} event={event} withDate confirm={manager ? setConfirming : undefined} />
+                    )
+                  })}
                   {upcoming.length === 0 && <ListItem label="Aucun événement prévu cette semaine." />}
                   {upcoming.length > 8 && (
                     <ListItem label={`Voir les ${upcoming.length} événements`} href="#calendar" />
@@ -526,15 +539,13 @@ function ConfirmMovement({ event, close, saved }: { event: Event; close: () => v
       close={close}
       busy={mutation.busy}
       error={mutation.error}
-      submit={() =>
-        void mutation.run(
-          () =>
-            call((client) =>
-              client.stays.action({ params: { id: event.id.split(':')[0]! }, payload: { action, date } }),
-            ),
-          saved,
-        )
-      }
+      submit={() => {
+        return void mutation.run(() => {
+          return call(client => {
+            return client.stays.action({ params: { id: event.id.split(':')[0]! }, payload: { action, date } })
+          })
+        }, saved)
+      }}
     >
       <Text>{eventSubject(event) + (event.resident ? ' · ' + event.resident : '')}</Text>
       <DateField label="Date réelle" value={date} onChange={setDate} past />
@@ -542,18 +553,16 @@ function ConfirmMovement({ event, close, saved }: { event: Event; close: () => v
   )
 }
 
-function EventItem({
-  event,
-  withDate = false,
-  confirm,
-}: {
+interface EventItemProps {
   event: Event
   withDate?: boolean
   confirm?: (event: Event) => void
-}) {
+}
+
+function EventItem({ event, withDate = false, confirm }: EventItemProps) {
   const icon = event.kind === 'intervention' ? Wrench : CalendarClock
-  const confirmable =
-    confirm && (event.kind === 'entry' || event.kind === 'exit') && event.status === 'planned' && event.date <= today()
+  const isStayMove = event.kind === 'entry' || event.kind === 'exit'
+  const confirmable = confirm && isStayMove && event.status === 'planned' && event.date <= today()
   return (
     <ListItem
       startContent={<Icon icon={icon} />}

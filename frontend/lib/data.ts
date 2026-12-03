@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+
 import { messageOf } from './api.ts'
 import { checkForChanges, subscribeToChanges } from './sync.ts'
 
@@ -22,10 +23,10 @@ export function useQuery<A>(key: string, load: () => Promise<A>) {
     const version = ++generation.current
     let active = true
     load().then(
-      (data) => {
+      data => {
         if (active && version === generation.current) setResult({ key, data, error: '' })
       },
-      (error) => {
+      error => {
         if (active && version === generation.current) setResult({ key, data: null, error: messageOf(error) })
       },
     )

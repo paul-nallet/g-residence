@@ -1,6 +1,7 @@
-import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
 import { database } from './helpers/database.ts'
 
 for (const existingBuilding of [false, true]) {

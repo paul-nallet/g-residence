@@ -1,5 +1,5 @@
-import { call, isNetworkError } from './api.ts'
 import { reportReachable } from './network.ts'
+import { call, isNetworkError } from './api.ts'
 
 const ACTIVE_INTERVAL = 10_000
 const IDLE_INTERVAL = 60_000
@@ -33,7 +33,7 @@ export const checkForChanges = async (): Promise<void> => {
   }
   checking = true
   try {
-    const state = await call((client) => client.sync.state())
+    const state = await call(client => client.sync.state())
     reportReachable(true)
     const changed = version !== null && state.version !== version
     version = state.version

@@ -1,5 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Kbd } from '@astryxdesign/core/Kbd'
+import { Icon } from '@astryxdesign/core/Icon'
+import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
+import { HStack } from '@astryxdesign/core/Stack'
 import { Button } from '@astryxdesign/core/Button'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
   CommandPalette,
   CommandPaletteFooter,
@@ -7,28 +13,35 @@ import {
   useCommandPaletteContext,
   type CommandPaletteContextValue,
 } from '@astryxdesign/core/CommandPalette'
-import { Icon } from '@astryxdesign/core/Icon'
-import { Kbd } from '@astryxdesign/core/Kbd'
-import { HStack } from '@astryxdesign/core/Stack'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Text } from '@astryxdesign/core/Text'
-import { Token } from '@astryxdesign/core/Token'
-import type { Me } from '../../src/domain/accounts.ts'
-import { rootView, secondaryView } from './engine.ts'
+
 import { plugins } from './plugins/index.ts'
-import type { CommandContext } from './types.ts'
+import { rootView, secondaryView } from './engine.ts'
+import type { Me } from '../../src/domain/accounts.ts'
+import type { CommandContext, CommandItem } from './types.ts'
 import { useCommandBar, type CommandBarState, type CommandRow } from './useCommandBar.ts'
 
-const isOpenShortcut = (event: {
+interface ShortcutEvent {
   metaKey: boolean
   ctrlKey: boolean
   altKey: boolean
   shiftKey: boolean
   key: string
-}) => (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k'
+}
 
-const highlighted = (palette: CommandPaletteContextValue, bar: CommandBarState) =>
-  bar.itemOf(palette.selectableItems[Math.max(palette.highlightedIndex, 0)]?.value)
+const isOpenShortcut = (event: ShortcutEvent) => {
+  const hasModifier = event.metaKey || event.ctrlKey
+  return hasModifier && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k'
+}
+
+const isBackKey = (event: KeyboardEvent<HTMLInputElement>, search: string) => {
+  if (event.key === 'Escape') return true
+  if (event.key === 'Tab') return event.shiftKey
+  return event.key === 'Backspace' && !search
+}
+
+const highlighted = (palette: CommandPaletteContextValue, bar: CommandBarState) => {
+  return bar.itemOf(palette.selectableItems[Math.max(palette.highlightedIndex, 0)]?.value)
+}
 
 function CommandBarInput({ bar }: { bar: CommandBarState }) {
   const palette = useCommandPaletteContext()
@@ -50,12 +63,7 @@ function CommandBarInput({ bar }: { bar: CommandBarState }) {
     } else if ((event.key === 'Tab' && !event.shiftKey) || isOpenShortcut(event)) {
       event.preventDefault()
       if (item) bar.showSecondary(item, palette.search)
-    } else if (
-      bar.canPop &&
-      (event.key === 'Escape' ||
-        (event.key === 'Tab' && event.shiftKey) ||
-        (event.key === 'Backspace' && !palette.search))
-    ) {
+    } else if (bar.canPop && isBackKey(event, palette.search)) {
       event.preventDefault()
       event.stopPropagation()
       bar.pop()
@@ -76,41 +84,51 @@ function CommandBarInput({ bar }: { bar: CommandBarState }) {
   )
 }
 
+interface FooterContentProps {
+  bar: CommandBarState
+  item: CommandItem | undefined
+}
+
+function FooterContent({ bar, item }: FooterContentProps) {
+  if (bar.busy) return <Text role="status">Enregistrement…</Text>
+  if (bar.notice)
+    return (
+      <HStack gap={2} vAlign="center">
+        <StatusDot
+          variant={bar.notice.tone}
+          label={bar.notice.tone === 'success' ? 'Action effectuée' : 'Action impossible'}
+        />
+        <Text role={bar.notice.tone === 'success' ? 'status' : 'alert'}>{bar.notice.text}</Text>
+      </HStack>
+    )
+  return (
+    <HStack gap={4} vAlign="center">
+      {item ? (
+        <HStack gap={2} vAlign="center">
+          <Kbd keys="enter" />
+          <Text color="secondary">{item.actions[0].title}</Text>
+        </HStack>
+      ) : null}
+      {item && secondaryView(item) ? (
+        <HStack gap={2} vAlign="center">
+          <Kbd keys="tab" />
+          <Text color="secondary">{item.actions[0].kind === 'push' ? 'Entrer' : 'Actions'}</Text>
+        </HStack>
+      ) : null}
+      <HStack gap={2} vAlign="center">
+        <Kbd keys="esc" />
+        <Text color="secondary">{bar.canPop ? 'Retour' : 'Fermer'}</Text>
+      </HStack>
+    </HStack>
+  )
+}
+
 function CommandBarFooter({ bar }: { bar: CommandBarState }) {
   const palette = useCommandPaletteContext()
   const item = palette ? highlighted(palette, bar) : undefined
   return (
     <CommandPaletteFooter>
-      {bar.busy ? (
-        <Text role="status">Enregistrement…</Text>
-      ) : bar.notice ? (
-        <HStack gap={2} vAlign="center">
-          <StatusDot
-            variant={bar.notice.tone}
-            label={bar.notice.tone === 'success' ? 'Action effectuée' : 'Action impossible'}
-          />
-          <Text role={bar.notice.tone === 'success' ? 'status' : 'alert'}>{bar.notice.text}</Text>
-        </HStack>
-      ) : (
-        <HStack gap={4} vAlign="center">
-          {item ? (
-            <HStack gap={2} vAlign="center">
-              <Kbd keys="enter" />
-              <Text color="secondary">{item.actions[0].title}</Text>
-            </HStack>
-          ) : null}
-          {item && secondaryView(item) ? (
-            <HStack gap={2} vAlign="center">
-              <Kbd keys="tab" />
-              <Text color="secondary">{item.actions[0].kind === 'push' ? 'Entrer' : 'Actions'}</Text>
-            </HStack>
-          ) : null}
-          <HStack gap={2} vAlign="center">
-            <Kbd keys="esc" />
-            <Text color="secondary">{bar.canPop ? 'Retour' : 'Fermer'}</Text>
-          </HStack>
-        </HStack>
-      )}
+      <FooterContent bar={bar} item={item} />
     </CommandPaletteFooter>
   )
 }
@@ -118,20 +136,22 @@ function CommandBarFooter({ bar }: { bar: CommandBarState }) {
 export function CommandBar({ me, destinations }: { me: Me; destinations: readonly { id: string }[] }) {
   const [isOpen, setIsOpen] = useState(false)
   const keepOpen = useRef(false)
-  const allowed = destinations.map((section) => section.id).join(' ')
+  const allowed = destinations.map(section => section.id).join(' ')
   const root = useMemo(() => {
     const ids = new Set(allowed.split(' '))
-    const context: CommandContext = { me, canOpen: (section) => ids.has(section) }
+    const context: CommandContext = { me, canOpen: section => ids.has(section) }
     return rootView(plugins, context)
   }, [me, allowed])
   const bar = useCommandBar(root)
 
   useEffect(() => {
     const open = (event: globalThis.KeyboardEvent) => {
-      if (isOpenShortcut(event) && !isOpen) {
-        event.preventDefault()
-        setIsOpen(true)
+      if (!(isOpenShortcut(event) && !isOpen)) {
+        return
       }
+
+      event.preventDefault()
+      setIsOpen(true)
     }
     window.addEventListener('keydown', open)
     return () => window.removeEventListener('keydown', open)
@@ -149,7 +169,7 @@ export function CommandBar({ me, destinations }: { me: Me; destinations: readonl
       />
       <CommandPalette<CommandRow>
         isOpen={isOpen}
-        onOpenChange={(open) => {
+        onOpenChange={open => {
           if (open) setIsOpen(true)
           else if (keepOpen.current) keepOpen.current = false
           else {
@@ -162,18 +182,20 @@ export function CommandBar({ me, destinations }: { me: Me; destinations: readonl
         input={<CommandBarInput bar={bar} />}
         footer={<CommandBarFooter bar={bar} />}
         emptySearchText="Aucun résultat."
-        renderItem={(row) => (
-          <HStack gap={3} vAlign="center">
-            <Icon icon={row.auxiliaryData.item.icon} />
-            <Text>{row.auxiliaryData.item.title}</Text>
-            {row.auxiliaryData.item.subtitle ? (
-              <Text color="secondary" maxLines={1}>
-                {row.auxiliaryData.item.subtitle}
-              </Text>
-            ) : null}
-          </HStack>
-        )}
-        onValueChange={(id) => {
+        renderItem={row => {
+          return (
+            <HStack gap={3} vAlign="center">
+              <Icon icon={row.auxiliaryData.item.icon} />
+              <Text>{row.auxiliaryData.item.title}</Text>
+              {row.auxiliaryData.item.subtitle ? (
+                <Text color="secondary" maxLines={1}>
+                  {row.auxiliaryData.item.subtitle}
+                </Text>
+              ) : null}
+            </HStack>
+          )
+        }}
+        onValueChange={id => {
           const item = bar.itemOf(id)
           if (!item) return
           keepOpen.current = item.actions[0].kind !== 'open'

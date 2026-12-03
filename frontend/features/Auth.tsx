@@ -1,46 +1,55 @@
 import { useCallback, useState } from 'react'
-import { Center } from '@astryxdesign/core/Center'
 import { Card } from '@astryxdesign/core/Card'
-import { Heading } from '@astryxdesign/core/Heading'
-import { VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
-import { TextInput } from '@astryxdesign/core/TextInput'
+import { VStack } from '@astryxdesign/core/Stack'
+import { Center } from '@astryxdesign/core/Center'
 import { Button } from '@astryxdesign/core/Button'
+import { Heading } from '@astryxdesign/core/Heading'
+import { TextInput } from '@astryxdesign/core/TextInput'
+
 import { call } from '../lib/api.ts'
 import { useMutation, useQuery } from '../lib/data.ts'
 import { Feedback, Loading, roleLabels } from './shared.tsx'
 
-export function Auth({
-  setup,
-  allowed,
-  invite,
-  onConnected,
-}: {
+interface AuthProps {
   setup: boolean
   allowed: boolean
   invite: string
   onConnected: () => void
-}) {
+}
+
+const authTexts = {
+  invite: { title: 'Rejoindre la résidence', submit: 'Activer mon compte' },
+  setup: { title: 'Créer votre résidence', submit: 'Créer la résidence' },
+  login: { title: 'Se connecter', submit: 'Se connecter' },
+}
+
+const authMode = (invite: string, setup: boolean) => {
+  if (invite) return 'invite'
+  return setup ? 'setup' : 'login'
+}
+
+export function Auth({ setup, allowed, invite, onConnected }: AuthProps) {
   const [name, setName] = useState(''),
     [residenceName, setResidenceName] = useState(''),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState('')
   const mutation = useMutation()
   const load = useCallback(
-    () => (invite ? call((client) => client.auth.preview({ params: { id: invite } })) : Promise.resolve(null)),
+    () => (invite ? call(client => client.auth.preview({ params: { id: invite } })) : Promise.resolve(null)),
     [invite],
   )
   const preview = useQuery('invite:' + invite, load)
-  const submit = () =>
-    mutation.run(
-      () =>
-        invite
-          ? call((client) => client.auth.accept({ params: { id: invite }, payload: { name, password } }))
-          : setup
-            ? call((client) => client.auth.setup({ payload: { name, residenceName, email, password } }))
-            : call((client) => client.auth.login({ payload: { email, password } })),
-      onConnected,
-    )
+  const submit = () => {
+    return mutation.run(() => {
+      if (invite) return call(client => client.auth.accept({ params: { id: invite }, payload: { name, password } }))
+      if (setup) return call(client => client.auth.setup({ payload: { name, residenceName, email, password } }))
+      return call(client => client.auth.login({ payload: { email, password } }))
+    }, onConnected)
+  }
+  const texts = authTexts[authMode(invite, setup)]
+  const waiting = invite !== '' && !preview.data
+  const locked = !waiting && setup && !allowed
   return (
     <Center axis="both" padding={6} style={{ minHeight: '100dvh', backgroundColor: 'var(--color-background-body)' }}>
       <VStack gap={4} hAlign="center" style={{ width: '100%', maxWidth: 400 }}>
@@ -48,16 +57,12 @@ export function Auth({
         <Text>Gestion de résidence étudiante</Text>
         <Card padding={8} width="100%">
           <VStack gap={4}>
-            <Heading level={2}>
-              {invite ? 'Rejoindre la résidence' : setup ? 'Créer votre résidence' : 'Se connecter'}
-            </Heading>
-            {invite && !preview.data ? (
-              <Loading error={preview.error} retry={() => void preview.refresh()} />
-            ) : setup && !allowed ? (
-              <Text>L’installation est verrouillée. Configurez l’email administrateur côté serveur.</Text>
-            ) : (
+            <Heading level={2}>{texts.title}</Heading>
+            {waiting && <Loading error={preview.error} retry={() => void preview.refresh()} />}
+            {locked && <Text>L’installation est verrouillée. Configurez l’email administrateur côté serveur.</Text>}
+            {!waiting && !locked && (
               <form
-                onSubmit={(event) => {
+                onSubmit={event => {
                   event.preventDefault()
                   void submit()
                 }}
@@ -100,7 +105,7 @@ export function Auth({
                   />
                   <Feedback error={mutation.error} />
                   <Button
-                    label={invite ? 'Activer mon compte' : setup ? 'Créer la résidence' : 'Se connecter'}
+                    label={texts.submit}
                     variant="primary"
                     type="submit"
                     isLoading={mutation.busy}

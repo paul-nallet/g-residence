@@ -1,39 +1,38 @@
 import { useState } from 'react'
-import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
-import { NumberInput } from '@astryxdesign/core/NumberInput'
-import { Selector } from '@astryxdesign/core/Selector'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import { TextArea } from '@astryxdesign/core/TextArea'
 import { Text } from '@astryxdesign/core/Text'
-import type { Inspection, Notice, Stay } from '../../src/domain/stays.ts'
-import { parisDate, parisTime, today } from '../../src/domain/rules.ts'
+import { Selector } from '@astryxdesign/core/Selector'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { NumberInput } from '@astryxdesign/core/NumberInput'
+import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
+
 import { call } from '../lib/api.ts'
 import { useMutation } from '../lib/data.ts'
 import { DateField, Editor } from './shared.tsx'
+import { parisDate, parisTime, today } from '../../src/domain/rules.ts'
+import type { Inspection, Notice, Stay } from '../../src/domain/stays.ts'
 
-export function StayEditor({
-  lotId,
-  stay,
-  close,
-  saved,
-}: {
+interface StayEditorProps {
   lotId: string
   stay?: Stay
   close: () => void
   saved: () => void
-}) {
+}
+
+export function StayEditor({ lotId, stay, close, saved }: StayEditorProps) {
   const [first, setFirst] = useState(stay?.first_name ?? ''),
     [last, setLast] = useState(stay?.last_name ?? ''),
     [start, setStart] = useState(stay?.planned_start ?? today()),
     [end, setEnd] = useState(stay?.planned_end ?? '')
   const mutation = useMutation()
-  const submit = () =>
-    mutation.run(() => {
+  const submit = () => {
+    return mutation.run(() => {
       const payload = { first_name: first, last_name: last, planned_start: start, planned_end: end || null }
       return stay
-        ? call((client) => client.stays.update({ params: { id: stay.id }, payload }))
-        : call((client) => client.stays.create({ params: { id: lotId }, payload }))
+        ? call(client => client.stays.update({ params: { id: stay.id }, payload }))
+        : call(client => client.stays.create({ params: { id: lotId }, payload }))
     }, saved)
+  }
   return (
     <Editor
       title={stay ? 'Corriger le séjour' : 'Prévoir une occupation'}
@@ -52,33 +51,31 @@ export function StayEditor({
     </Editor>
   )
 }
-export function StayActionEditor({
-  stay,
-  action,
-  close,
-  saved,
-}: {
+const stayActionTitles = {
+  entry: 'Confirmer ou corriger l’entrée réelle',
+  exit: 'Confirmer ou corriger la sortie réelle',
+  cancel: 'Annuler ce séjour',
+}
+
+interface StayActionEditorProps {
   stay: Stay
   action: 'entry' | 'exit' | 'cancel'
   close: () => void
   saved: () => void
-}) {
+}
+
+export function StayActionEditor({ stay, action, close, saved }: StayActionEditorProps) {
   const [date, setDate] = useState((action === 'entry' ? stay.actual_start : stay.actual_end) ?? today()),
     mutation = useMutation()
-  const submit = () =>
-    mutation.run(
-      () => call((client) => client.stays.action({ params: { id: stay.id }, payload: { action, date } })),
+  const submit = () => {
+    return mutation.run(
+      () => call(client => client.stays.action({ params: { id: stay.id }, payload: { action, date } })),
       saved,
     )
+  }
   return (
     <Editor
-      title={
-        action === 'entry'
-          ? 'Confirmer ou corriger l’entrée réelle'
-          : action === 'exit'
-            ? 'Confirmer ou corriger la sortie réelle'
-            : 'Annuler ce séjour'
-      }
+      title={stayActionTitles[action]}
       close={close}
       submit={() => void submit()}
       busy={mutation.busy}
@@ -96,28 +93,26 @@ export function StayActionEditor({
     </Editor>
   )
 }
-export function NoticeEditor({
-  stayId,
-  notice,
-  close,
-  saved,
-}: {
+interface NoticeEditorProps {
   stayId: string
   notice?: Notice
   close: () => void
   saved: () => void
-}) {
+}
+
+export function NoticeEditor({ stayId, notice, close, saved }: NoticeEditorProps) {
   const [received, setReceived] = useState(notice?.received_on ?? today()),
     [departure, setDeparture] = useState(notice?.departure_on ?? ''),
     [comment, setComment] = useState(notice?.comment ?? ''),
     mutation = useMutation()
-  const submit = () =>
-    mutation.run(() => {
+  const submit = () => {
+    return mutation.run(() => {
       const payload = { received_on: received, departure_on: departure, comment }
       return notice
-        ? call((client) => client.notices.update({ params: { id: notice.id }, payload }))
-        : call((client) => client.notices.create({ params: { id: stayId }, payload }))
+        ? call(client => client.notices.update({ params: { id: notice.id }, payload }))
+        : call(client => client.notices.create({ params: { id: stayId }, payload }))
     }, saved)
+  }
   return (
     <Editor
       title={notice ? 'Corriger le préavis' : 'Enregistrer un préavis'}
@@ -135,17 +130,14 @@ export function NoticeEditor({
     </Editor>
   )
 }
-export function InspectionEditor({
-  stayId,
-  inspection,
-  close,
-  saved,
-}: {
+interface InspectionEditorProps {
   stayId: string
   inspection?: Inspection
   close: () => void
   saved: () => void
-}) {
+}
+
+export function InspectionEditor({ stayId, inspection, close, saved }: InspectionEditorProps) {
   const [kind, setKind] = useState<'entry' | 'exit'>(inspection?.kind ?? 'entry'),
     [localStart, setLocalStart] = useState(
       inspection ? `${parisDate(inspection.starts_at)}T${parisTime(inspection.starts_at)}` : today() + 'T10:00',
@@ -155,8 +147,8 @@ export function InspectionEditor({
     [completed, setCompleted] = useState(inspection?.completed_on ?? today()),
     [comment, setComment] = useState(inspection?.comment ?? ''),
     mutation = useMutation()
-  const submit = () =>
-    mutation.run(() => {
+  const submit = () => {
+    return mutation.run(() => {
       const payload = {
         kind,
         local_start: localStart,
@@ -166,9 +158,10 @@ export function InspectionEditor({
         comment,
       }
       return inspection
-        ? call((client) => client.inspections.update({ params: { id: inspection.id }, payload }))
-        : call((client) => client.inspections.create({ params: { id: stayId }, payload }))
+        ? call(client => client.inspections.update({ params: { id: inspection.id }, payload }))
+        : call(client => client.inspections.create({ params: { id: stayId }, payload }))
     }, saved)
+  }
   return (
     <Editor
       title={inspection ? 'Modifier l’état des lieux' : 'Planifier un état des lieux'}
@@ -180,7 +173,7 @@ export function InspectionEditor({
       <Selector
         label="Type"
         value={kind}
-        onChange={(value) => setKind(value as 'entry' | 'exit')}
+        onChange={value => setKind(value as 'entry' | 'exit')}
         options={[
           { value: 'entry', label: 'Entrée' },
           { value: 'exit', label: 'Sortie' },
@@ -190,7 +183,7 @@ export function InspectionEditor({
         label="Rendez-vous · heure de Paris"
         timeLabel="Heure du rendez-vous"
         value={localStart as ISODateTimeString}
-        onChange={(value) => setLocalStart(value ?? '')}
+        onChange={value => setLocalStart(value ?? '')}
         hourFormat="24h"
         presentation="native"
       />
@@ -207,7 +200,7 @@ export function InspectionEditor({
       <Selector
         label="État du rendez-vous"
         value={status}
-        onChange={(value) => setStatus(value as 'planned' | 'done' | 'cancelled')}
+        onChange={value => setStatus(value as 'planned' | 'done' | 'cancelled')}
         options={[
           { value: 'planned', label: 'Prévu' },
           { value: 'done', label: 'Réalisé' },

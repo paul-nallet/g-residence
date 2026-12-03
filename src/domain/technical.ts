@@ -1,4 +1,5 @@
 import { Schema } from 'effect'
+
 import { Priority } from './priority.ts'
 import type { InvalidInput } from './errors.ts'
 import { CivilDate, IntegerBetween, LocalDateTime, OptionalText, PageNumber, RequiredText } from './shared.ts'
@@ -243,8 +244,10 @@ export type TechnicalError =
   | BuildingUnavailable
   | InvalidInput
 
-export const workStatus = (state: WorkState, plannedStart: string | null): WorkStatus =>
-  state === 'open' ? (plannedStart ? 'planned' : 'to_plan') : state
+export const workStatus = (state: WorkState, plannedStart: string | null): WorkStatus => {
+  if (state !== 'open') return state
+  return plannedStart ? 'planned' : 'to_plan'
+}
 
 export const workStatusLabels: Record<WorkStatus, string> = {
   to_plan: 'À planifier',

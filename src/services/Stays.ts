@@ -1,10 +1,13 @@
 import { Context, Effect, Layer } from 'effect'
-import { currentDay, now } from '../domain/clock.ts'
-import { manager } from '../domain/CurrentUser.ts'
-import { InvalidInput } from '../domain/errors.ts'
+
+import { auditStatement } from './History.ts'
 import { LotNotFound } from '../domain/lots.ts'
 import type { Me } from '../domain/accounts.ts'
+import { manager } from '../domain/CurrentUser.ts'
+import { InvalidInput } from '../domain/errors.ts'
+import { currentDay, now } from '../domain/clock.ts'
 import { appointmentInstant, isCivilDate } from '../domain/rules.ts'
+import { onViolation, sql, Sql, type SqlError, type Statement } from './Database.ts'
 import {
   DepartureFromNotice,
   type Inspection,
@@ -25,19 +28,18 @@ import {
   StayOverlap,
   StayStarted,
 } from '../domain/stays.ts'
-import { onViolation, sql, Sql, type SqlError, type Statement } from './Database.ts'
-import { auditStatement } from './History.ts'
 
 type NoticeRow = Notice & { previous_end: string | null }
 type StayRow = Stay & { residence_id: string }
 
-const stayViolations = <A, E, R>(self: Effect.Effect<A, E | SqlError, R>) =>
-  self.pipe(
+const stayViolations = <A, E, R>(self: Effect.Effect<A, E | SqlError, R>) => {
+  return self.pipe(
     onViolation('stay_overlap', () => new StayOverlap()),
     onViolation('stay_started', () => new StayStarted()),
     onViolation('lot_unavailable', () => new LotUnavailable()),
     onViolation('UNIQUE constraint failed: stays.lot_id', () => new PreviousOccupantPresent()),
   )
+}
 
 const make = Effect.gen(function* () {
   const db = yield* Sql

@@ -1,22 +1,24 @@
 import { useCallback, useState } from 'react'
-import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
-import { Heading } from '@astryxdesign/core/Heading'
 import { Link } from '@astryxdesign/core/Link'
+import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
+import { Button } from '@astryxdesign/core/Button'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Selector } from '@astryxdesign/core/Selector'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Table, proportional, useTablePagination } from '@astryxdesign/core/Table'
-import { Text } from '@astryxdesign/core/Text'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import { Selector } from '@astryxdesign/core/Selector'
-import { Token } from '@astryxdesign/core/Token'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import type { Meter, MeterKind, MonthlyConsumption, Reading } from '../../src/domain/meters.ts'
-import { today } from '../../src/domain/rules.ts'
-import { useDetailCrumb } from '../app/crumb.ts'
-import { PageLayout } from '../app/PageLayout.tsx'
+
 import { call } from '../lib/api.ts'
-import { useHashPage, useHashParam } from '../lib/hashParams.ts'
+import { useDetailCrumb } from '../app/crumb.ts'
+import { today } from '../../src/domain/rules.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
 import { useMutation, useQuery } from '../lib/data.ts'
+import { useHashPage, useHashParam } from '../lib/hashParams.ts'
+import { DateField, dateLabel, Editor, Feedback, Loading, PeriodNav } from './shared.tsx'
+import type { Meter, MeterKind, MonthlyConsumption, Reading } from '../../src/domain/meters.ts'
 import {
   barRadius,
   chartColors,
@@ -28,12 +30,12 @@ import {
   xAxisProps,
   yAxisProps,
 } from './charts.tsx'
-import { DateField, dateLabel, Editor, Feedback, Loading, PeriodNav } from './shared.tsx'
 
 const kindLabels = { water: 'Eau', electricity: 'Électricité', gas: 'Gaz' }
 const unitLabel = (unit: string) => (unit === 'm3' ? 'm³' : 'kWh')
-const indexLabel = (value: number, unit: string) =>
-  `${value.toLocaleString('fr-FR', { maximumFractionDigits: 20 })} ${unitLabel(unit)}`
+const indexLabel = (value: number, unit: string) => {
+  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 20 })} ${unitLabel(unit)}`
+}
 
 function MeterEditor({ meter, close, saved }: { meter?: Meter; close: () => void; saved: () => void }) {
   const [name, setName] = useState(meter?.name ?? ''),
@@ -47,14 +49,16 @@ function MeterEditor({ meter, close, saved }: { meter?: Meter; close: () => void
     <Editor
       title={meter ? 'Modifier le compteur' : 'Ajouter un compteur des communs'}
       close={close}
-      submit={() =>
-        void mutation.run(() => {
+      submit={() => {
+        return void mutation.run(() => {
           const payload = { name, location, reference, kind, unit }
-          return call((client) =>
-            meter ? client.meters.update({ params: { id: meter.id }, payload }) : client.meters.create({ payload }),
-          )
+          return call(client => {
+            return meter
+              ? client.meters.update({ params: { id: meter.id }, payload })
+              : client.meters.create({ payload })
+          })
         }, saved)
-      }
+      }}
       busy={mutation.busy}
       error={mutation.error}
     >
@@ -83,7 +87,7 @@ function MeterEditor({ meter, close, saved }: { meter?: Meter; close: () => void
           <Selector
             label="Énergie ou fluide"
             value={kind}
-            onChange={(value) => {
+            onChange={value => {
               setKind(value as MeterKind)
               setUnit(value === 'electricity' ? 'kWh' : 'm3')
             }}
@@ -93,7 +97,7 @@ function MeterEditor({ meter, close, saved }: { meter?: Meter; close: () => void
             <Selector
               label="Unité affichée sur le compteur"
               value={unit}
-              onChange={(value) => setUnit(value as 'm3' | 'kWh')}
+              onChange={value => setUnit(value as 'm3' | 'kWh')}
               options={[
                 { value: 'm3', label: 'm³' },
                 { value: 'kWh', label: 'kWh' },
@@ -115,29 +119,22 @@ const defaultDay = (month?: string) => {
   return new Date(Date.UTC(year, index, 0)).toISOString().slice(0, 10)
 }
 
-function ReadingEditor({
-  meter,
-  reading,
-  month,
-  close,
-  saved,
-}: {
+interface ReadingEditorProps {
   meter: Meter
   reading?: Reading
   month?: string
   close: () => void
   saved: () => void
-}) {
+}
+
+function ReadingEditor({ meter, reading, month, close, saved }: ReadingEditorProps) {
   const [date, setDate] = useState(reading?.observed_on ?? defaultDay(month)),
     [value, setValue] = useState(reading ? String(reading.value).replace('.', ',') : '')
   const mutation = useMutation()
   const parsed = Number(value.replace(',', '.'))
-  const valid =
-    value.trim() !== '' &&
-    /^(?:[0-9]+(?:[.,][0-9]+)?)$/.test(value.trim()) &&
-    Number.isFinite(parsed) &&
-    parsed >= 0 &&
-    parsed <= 1e12
+  const wellFormed = value.trim() !== '' && /^(?:[0-9]+(?:[.,][0-9]+)?)$/.test(value.trim())
+  const inRange = Number.isFinite(parsed) && parsed >= 0 && parsed <= 1e12
+  const valid = wellFormed && inRange
   return (
     <Editor
       title={reading ? 'Corriger le relevé' : 'Saisir un relevé'}
@@ -145,20 +142,18 @@ function ReadingEditor({
       busy={mutation.busy}
       error={mutation.error}
       disabled={!valid || !date}
-      submit={() =>
-        void mutation.run(
-          () =>
-            call((client) =>
-              reading
-                ? client.meters.correct({
-                    params: { id: meter.id, readingId: reading.id },
-                    payload: { observed_on: date, value: parsed },
-                  })
-                : client.meters.record({ params: { id: meter.id }, payload: { observed_on: date, value: parsed } }),
-            ),
-          saved,
-        )
-      }
+      submit={() => {
+        return void mutation.run(() => {
+          return call(client => {
+            return reading
+              ? client.meters.correct({
+                  params: { id: meter.id, readingId: reading.id },
+                  payload: { observed_on: date, value: parsed },
+                })
+              : client.meters.record({ params: { id: meter.id }, payload: { observed_on: date, value: parsed } })
+          })
+        }, saved)
+      }}
     >
       <Text>
         {meter.name} · {meter.location}
@@ -187,16 +182,20 @@ function ReadingEditor({
   )
 }
 
-const monthLabel = (month: string, format: 'short' | 'long') =>
-  new Intl.DateTimeFormat('fr-FR', { month: format, timeZone: 'UTC' }).format(new Date(month + '-01'))
-const amountLabel = (value: number, unit: string) =>
-  `${value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ${unitLabel(unit)}`
+const monthLabel = (month: string, format: 'short' | 'long') => {
+  return new Intl.DateTimeFormat('fr-FR', { month: format, timeZone: 'UTC' }).format(new Date(month + '-01'))
+}
+const amountLabel = (value: number, unit: string) => {
+  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} ${unitLabel(unit)}`
+}
 
-const missingLabel = (month: MonthlyConsumption) =>
-  month.reset ? 'Index en baisse' : month.to ? 'Pas d’index antérieur' : 'Aucun relevé'
+const missingLabel = (month: MonthlyConsumption) => {
+  if (month.reset) return 'Index en baisse'
+  return month.to ? 'Pas d’index antérieur' : 'Aucun relevé'
+}
 
 function ConsumptionChart({ months, unit }: { months: ReadonlyArray<MonthlyConsumption>; unit: string }) {
-  const data = months.map((month) => ({ ...month, label: shortMonth(month.month) }))
+  const data = months.map(month => ({ ...month, label: shortMonth(month.month) }))
   return (
     <ResponsiveContainer width="100%" height={260}>
       <BarChart
@@ -214,9 +213,12 @@ function ConsumptionChart({ months, unit }: { months: ReadonlyArray<MonthlyConsu
         <Tooltip
           {...tooltipProps}
           content={chartTooltip<MonthlyConsumption>(
-            (month) => monthLabel(month.month, 'long'),
-            (value, entry) =>
-              typeof value === 'number' ? amountLabel(value, unit) : missingLabel(entry.payload as MonthlyConsumption),
+            month => monthLabel(month.month, 'long'),
+            (value, entry) => {
+              return typeof value === 'number'
+                ? amountLabel(value, unit)
+                : missingLabel(entry.payload as MonthlyConsumption)
+            },
           )}
         />
         <Bar
@@ -234,7 +236,7 @@ function ConsumptionChart({ months, unit }: { months: ReadonlyArray<MonthlyConsu
 function ConsumptionRecap({ meter, version }: { meter: Meter; version: number }) {
   const [year, setYear] = useState(Number(today().slice(0, 4)))
   const load = useCallback(
-    () => call((client) => client.meters.consumption({ params: { id: meter.id }, query: { year } })),
+    () => call(client => client.meters.consumption({ params: { id: meter.id }, query: { year } })),
     [meter.id, year],
   )
   const result = useQuery(`consumption:${meter.id}:${year}:${version}`, load)
@@ -275,30 +277,27 @@ function ConsumptionRecap({ meter, version }: { meter: Meter; version: number })
                 key: 'month',
                 header: 'Mois',
                 width: proportional(1),
-                renderCell: (row) => <Text>{monthLabel(row.month, 'long')}</Text>,
+                renderCell: row => <Text>{monthLabel(row.month, 'long')}</Text>,
               },
               {
                 key: 'value',
                 header: 'Consommation (' + unitLabel(meter.unit) + ')',
                 width: proportional(1),
-                renderCell: (row) =>
-                  row.value !== null ? (
+                renderCell: row => {
+                  return row.value !== null ? (
                     <Text>{amountLabel(row.value, meter.unit)}</Text>
                   ) : (
-                    <Token
-                      label={row.reset ? 'Index en baisse' : row.to ? 'Pas d’index antérieur' : 'Aucun relevé'}
-                      color={row.reset ? 'orange' : 'gray'}
-                      size="sm"
-                    />
-                  ),
+                    <Token label={missingLabel(row)} color={row.reset ? 'orange' : 'gray'} size="sm" />
+                  )
+                },
               },
               {
                 key: 'to',
                 header: 'Période',
                 width: proportional(2),
-                renderCell: (row) => (
-                  <Text>{row.from && row.to ? dateLabel(row.from) + ' → ' + dateLabel(row.to) : '—'}</Text>
-                ),
+                renderCell: row => {
+                  return <Text>{row.from && row.to ? dateLabel(row.from) + ' → ' + dateLabel(row.to) : '—'}</Text>
+                },
               },
             ]}
           />
@@ -309,7 +308,7 @@ function ConsumptionRecap({ meter, version }: { meter: Meter; version: number })
 }
 
 export function MeterDetail({ id }: { id: string }) {
-  const load = useCallback(() => call((client) => client.meters.detail({ params: { id } })), [id]),
+  const load = useCallback(() => call(client => client.meters.detail({ params: { id } })), [id]),
     result = useQuery('meter:' + id, load)
   useDetailCrumb(result.data?.name ?? '')
   if (!result.data)
@@ -328,7 +327,7 @@ function MeterHistory({ meter, changed }: { meter: Meter; changed: () => void })
     [success, setSuccess] = useState(''),
     [version, setVersion] = useState(0)
   const load = useCallback(
-    () => call((client) => client.meters.readings({ params: { id: meter.id }, query: { page } })),
+    () => call(client => client.meters.readings({ params: { id: meter.id }, query: { page } })),
     [meter.id, page],
   )
   const result = useQuery(`readings:${meter.id}:${page}`, load)
@@ -364,47 +363,49 @@ function MeterHistory({ meter, changed }: { meter: Meter; changed: () => void })
       <ConsumptionRecap meter={meter} version={version} />
       <Heading level={2}>Historique des index</Heading>
       <Text color="secondary">Valeurs constatées, de la plus récente à la plus ancienne.</Text>
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * 20 + 1}
-          plugins={{ pagination }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'observed_on',
-              header: 'Date de constat',
-              width: proportional(1),
-              renderCell: (row) => <Text>{dateLabel(row.observed_on)}</Text>,
-            },
-            {
-              key: 'value',
-              header: 'Index (' + unitLabel(meter.unit) + ')',
-              width: proportional(1),
-              renderCell: (row) => <Text>{indexLabel(row.value, meter.unit)}</Text>,
-            },
-            { key: 'actor', header: 'Saisi ou corrigé par', width: proportional(1) },
-            {
-              key: 'actions',
-              header: 'Actions',
-              width: proportional(1),
-              renderCell: (row) => (
-                <Button
-                  label="Corriger"
-                  aria-label={'Corriger le relevé du ' + dateLabel(row.observed_on)}
-                  onClick={() => setEditor(row)}
-                />
-              ),
-            },
-          ]}
-        />
-      ) : (
-        <Text>Aucun relevé pour ce compteur. Saisissez le premier index constaté.</Text>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * 20 + 1}
+            plugins={{ pagination }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'observed_on',
+                header: 'Date de constat',
+                width: proportional(1),
+                renderCell: row => <Text>{dateLabel(row.observed_on)}</Text>,
+              },
+              {
+                key: 'value',
+                header: 'Index (' + unitLabel(meter.unit) + ')',
+                width: proportional(1),
+                renderCell: row => <Text>{indexLabel(row.value, meter.unit)}</Text>,
+              },
+              { key: 'actor', header: 'Saisi ou corrigé par', width: proportional(1) },
+              {
+                key: 'actions',
+                header: 'Actions',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Button
+                      label="Corriger"
+                      aria-label={'Corriger le relevé du ' + dateLabel(row.observed_on)}
+                      onClick={() => setEditor(row)}
+                    />
+                  )
+                },
+              },
+            ]}
+          />
+        ) : (
+          <Text>Aucun relevé pour ce compteur. Saisissez le premier index constaté.</Text>
+        ))}
       {editing && (
         <MeterEditor
           meter={meter}
@@ -440,7 +441,7 @@ export function Meters() {
     [adding, setAdding] = useState(false),
     [recording, setRecording] = useState<Meter | null>(null),
     [success, setSuccess] = useState('')
-  const load = useCallback(() => call((client) => client.meters.list({ query: { month, page } })), [month, page])
+  const load = useCallback(() => call(client => client.meters.list({ query: { month, page } })), [month, page])
   const result = useQuery(`meters:${month}:${page}`, load)
   const pagination = useTablePagination<Meter>({
     page,
@@ -492,81 +493,91 @@ export function Meters() {
         . Saisissez un index daté pour chaque compteur.
       </Text>
       <Feedback success={success} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * 20 + 1}
-          plugins={{ pagination }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'name',
-              header: 'Compteur',
-              width: proportional(2),
-              renderCell: (row) => (
-                <VStack gap={1}>
-                  <Link href={'#meters/' + row.id}>{row.name}</Link>
-                  <Text type="supporting">
-                    {row.location}
-                    {row.reference ? ' · ' + row.reference : ''}
-                  </Text>
-                </VStack>
-              ),
-            },
-            {
-              key: 'kind',
-              header: 'Fluide / unité',
-              width: proportional(1),
-              renderCell: (row) => (
-                <Text>
-                  {kindLabels[row.kind]} · {unitLabel(row.unit)}
-                </Text>
-              ),
-            },
-            {
-              key: 'latest_value',
-              header: 'Dernier index constaté',
-              width: proportional(2),
-              renderCell: (row) => (
-                <VStack gap={1}>
-                  <Text>{row.latest_value === null ? 'Aucun relevé' : indexLabel(row.latest_value, row.unit)}</Text>
-                  {row.latest_date && <Text type="supporting">{dateLabel(row.latest_date)}</Text>}
-                </VStack>
-              ),
-            },
-            {
-              key: 'month_date',
-              header: 'Mois suivi',
-              width: proportional(1),
-              renderCell: (row) => (
-                <Token
-                  label={row.month_date ? 'Relevé enregistré' : 'À relever'}
-                  color={row.month_date ? 'green' : 'gray'}
-                />
-              ),
-            },
-            {
-              key: 'actions',
-              header: 'Actions',
-              width: proportional(2),
-              renderCell: (row) => (
-                <HStack gap={2} wrap="wrap">
-                  <Button label="Relever" aria-label={'Relever ' + row.name} onClick={() => setRecording(row)} />
-                  <Button label="Historique" aria-label={'Historique de ' + row.name} href={'#meters/' + row.id} />
-                </HStack>
-              ),
-            },
-          ]}
-        />
-      ) : (
-        <Text>
-          Aucun compteur identifié. Ajoutez le premier compteur des parties communes pour commencer les relevés.
-        </Text>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * 20 + 1}
+            plugins={{ pagination }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'name',
+                header: 'Compteur',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Link href={'#meters/' + row.id}>{row.name}</Link>
+                      <Text type="supporting">
+                        {row.location}
+                        {row.reference ? ' · ' + row.reference : ''}
+                      </Text>
+                    </VStack>
+                  )
+                },
+              },
+              {
+                key: 'kind',
+                header: 'Fluide / unité',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Text>
+                      {kindLabels[row.kind]} · {unitLabel(row.unit)}
+                    </Text>
+                  )
+                },
+              },
+              {
+                key: 'latest_value',
+                header: 'Dernier index constaté',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <VStack gap={1}>
+                      <Text>{row.latest_value === null ? 'Aucun relevé' : indexLabel(row.latest_value, row.unit)}</Text>
+                      {row.latest_date && <Text type="supporting">{dateLabel(row.latest_date)}</Text>}
+                    </VStack>
+                  )
+                },
+              },
+              {
+                key: 'month_date',
+                header: 'Mois suivi',
+                width: proportional(1),
+                renderCell: row => {
+                  return (
+                    <Token
+                      label={row.month_date ? 'Relevé enregistré' : 'À relever'}
+                      color={row.month_date ? 'green' : 'gray'}
+                    />
+                  )
+                },
+              },
+              {
+                key: 'actions',
+                header: 'Actions',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <HStack gap={2} wrap="wrap">
+                      <Button label="Relever" aria-label={'Relever ' + row.name} onClick={() => setRecording(row)} />
+                      <Button label="Historique" aria-label={'Historique de ' + row.name} href={'#meters/' + row.id} />
+                    </HStack>
+                  )
+                },
+              },
+            ]}
+          />
+        ) : (
+          <Text>
+            Aucun compteur identifié. Ajoutez le premier compteur des parties communes pour commencer les relevés.
+          </Text>
+        ))}
       {adding && (
         <MeterEditor
           close={() => setAdding(false)}

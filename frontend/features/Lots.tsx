@@ -1,16 +1,24 @@
-import { PageLayout } from '../app/PageLayout.tsx'
 import { useCallback, useState } from 'react'
+import { Text } from '@astryxdesign/core/Text'
+import { Link } from '@astryxdesign/core/Link'
+import { Token } from '@astryxdesign/core/Token'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
+import { MoreMenu } from '@astryxdesign/core/MoreMenu'
+import { Selector } from '@astryxdesign/core/Selector'
+import { List, ListItem } from '@astryxdesign/core/List'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Table, pixel, proportional, useTablePagination } from '@astryxdesign/core/Table'
-import { List, ListItem } from '@astryxdesign/core/List'
-import { MoreMenu } from '@astryxdesign/core/MoreMenu'
-import { Text } from '@astryxdesign/core/Text'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import { Selector } from '@astryxdesign/core/Selector'
-import { Token } from '@astryxdesign/core/Token'
-import { Link } from '@astryxdesign/core/Link'
+
+import { call } from '../lib/api.ts'
+import { today } from '../../src/domain/rules.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
+import type { Me } from '../../src/domain/accounts.ts'
+import { useMutation, useQuery } from '../lib/data.ts'
+import { useHashPage, useHashParam } from '../lib/hashParams.ts'
+import { dateLabel, Editor, Feedback, Loading, StateToken } from './shared.tsx'
+import { cleanlinessLabels, CleanlinessToken, hasCleanliness } from './readiness.tsx'
 import {
   CleanlinessFilter,
   type Lot,
@@ -19,15 +27,8 @@ import {
   LotSort,
   LotStateFilter,
 } from '../../src/domain/lots.ts'
-import { cleanlinessLabels, CleanlinessToken, hasCleanliness } from './readiness.tsx'
-import type { Me } from '../../src/domain/accounts.ts'
-import { call } from '../lib/api.ts'
-import { useHashPage, useHashParam } from '../lib/hashParams.ts'
-import { useMutation, useQuery } from '../lib/data.ts'
-import { today } from '../../src/domain/rules.ts'
-import { dateLabel, Editor, Feedback, Loading, StateToken } from './shared.tsx'
 
-const loadBuildings = () => call((client) => client.buildings.list())
+const loadBuildings = () => call(client => client.buildings.list())
 
 function BuildingEditor({ close, saved }: { close: () => void; saved: () => void }) {
   const [name, setName] = useState('')
@@ -40,19 +41,19 @@ function BuildingEditor({ close, saved }: { close: () => void; saved: () => void
       label="Ajouter le bâtiment"
       busy={mutation.busy}
       error={mutation.error}
-      submit={() => void mutation.run(() => call((client) => client.buildings.create({ payload: { name } })), saved)}
+      submit={() => void mutation.run(() => call(client => client.buildings.create({ payload: { name } })), saved)}
     >
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.length ? (
-        <List hasDividers>
-          {result.data.map((building) => (
-            <ListItem key={building.id} label={building.name} />
-          ))}
-        </List>
-      ) : (
-        <Text>Créez un bâtiment avant d’ajouter des lots à la résidence.</Text>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.length ? (
+          <List hasDividers>
+            {result.data.map(building => {
+              return <ListItem key={building.id} label={building.name} />
+            })}
+          </List>
+        ) : (
+          <Text>Créez un bâtiment avant d’ajouter des lots à la résidence.</Text>
+        ))}
       <TextInput label="Nom du nouveau bâtiment" value={name} onChange={setName} isRequired hasAutoFocus />
     </Editor>
   )
@@ -66,20 +67,21 @@ export function LotEditor({ lot, close, saved }: { lot?: Lot; close: () => void;
   const buildings = useQuery('buildings', loadBuildings)
   const mutation = useMutation()
   const selectedBuildingId = buildingId || (buildings.data?.length === 1 ? buildings.data[0]!.id : '')
-  const submit = () =>
-    selectedBuildingId &&
-    mutation.run(
-      () =>
-        lot
-          ? call((client) =>
-              client.lots.update({
+  const submit = () => {
+    return (
+      selectedBuildingId &&
+      mutation.run(() => {
+        return lot
+          ? call(client => {
+              return client.lots.update({
                 params: { id: lot.id },
                 payload: { number, floor, type, building_id: selectedBuildingId },
-              }),
-            )
-          : call((client) => client.lots.create({ payload: { number, floor, type, building_id: selectedBuildingId } })),
-      saved,
+              })
+            })
+          : call(client => client.lots.create({ payload: { number, floor, type, building_id: selectedBuildingId } }))
+      }, saved)
     )
+  }
   if (buildings.data && !buildings.data.length)
     return <BuildingEditor close={close} saved={() => void buildings.refresh()} />
   return (
@@ -101,7 +103,7 @@ export function LotEditor({ lot, close, saved }: { lot?: Lot; close: () => void;
           isRequired
           placeholder="Choisir un bâtiment"
           onChange={setBuildingId}
-          options={buildings.data.map((building) => ({ value: building.id, label: building.name }))}
+          options={buildings.data.map(building => ({ value: building.id, label: building.name }))}
         />
       )}
       <TextInput label="Étage" value={floor} onChange={setFloor} isOptional />
@@ -109,12 +111,11 @@ export function LotEditor({ lot, close, saved }: { lot?: Lot; close: () => void;
     </Editor>
   )
 }
-const stayDates = (row: LotRow) =>
-  row.occupancy === 'planned'
-    ? 'Entrée prévue le ' + dateLabel(row.stay_start ?? '')
-    : row.stay_end
-      ? (row.notice ? 'Départ le ' : 'Fin prévue le ') + dateLabel(row.stay_end)
-      : 'Depuis le ' + dateLabel(row.stay_start ?? '')
+const stayDates = (row: LotRow) => {
+  if (row.occupancy === 'planned') return 'Entrée prévue le ' + dateLabel(row.stay_start ?? '')
+  if (row.stay_end) return (row.notice ? 'Départ le ' : 'Fin prévue le ') + dateLabel(row.stay_end)
+  return 'Depuis le ' + dateLabel(row.stay_start ?? '')
+}
 
 export function Lots({ me }: { me: Me }) {
   const [q, setQ] = useHashParam('q', ''),
@@ -127,7 +128,7 @@ export function Lots({ me }: { me: Me }) {
     [page, setPage] = useHashPage(),
     [editor, setEditor] = useState<Lot | 'new' | null>(null)
   const load = useCallback(
-    () => call((client) => client.lots.list({ query: { q, state, building, cleanliness, archived, sort, page } })),
+    () => call(client => client.lots.list({ query: { q, state, building, cleanliness, archived, sort, page } })),
     [q, state, building, cleanliness, archived, sort, page],
   )
   const result = useQuery(`lots:${q}:${state}:${building}:${cleanliness}:${archived}:${sort}:${page}`, load)
@@ -141,6 +142,10 @@ export function Lots({ me }: { me: Me }) {
     align: 'end',
     label: 'Pagination des lots',
   })
+  const emptyHint = () => {
+    if (q || state !== 'all' || building !== 'all' || archived !== 'no') return 'Modifiez les filtres.'
+    return me.role === 'cleaner' ? 'Les lots seront ajoutés par la gestion.' : 'Ajoutez votre premier appartement.'
+  }
   return (
     <PageLayout
       header={
@@ -167,7 +172,7 @@ export function Lots({ me }: { me: Me }) {
         <TextInput
           label="Rechercher un lot"
           value={q}
-          onChange={(value) => {
+          onChange={value => {
             setQ(value)
             setPage(1)
           }}
@@ -177,20 +182,20 @@ export function Lots({ me }: { me: Me }) {
         <Selector
           label="Bâtiment"
           value={building}
-          onChange={(value) => {
+          onChange={value => {
             setBuilding(value)
             setPage(1)
           }}
           options={[
             { value: 'all', label: 'Tous les bâtiments' },
-            ...(buildings.data ?? []).map((item) => ({ value: item.id, label: item.name })),
+            ...(buildings.data ?? []).map(item => ({ value: item.id, label: item.name })),
           ]}
         />
         <Selector
           label="Occupation"
           value={state}
-          onChange={(value) => {
-            setState(LotStateFilter.literals.find((item) => item === value) ?? 'all')
+          onChange={value => {
+            setState(LotStateFilter.literals.find(item => item === value) ?? 'all')
             setPage(1)
           }}
           options={[
@@ -203,8 +208,8 @@ export function Lots({ me }: { me: Me }) {
         <Selector
           label="Propreté"
           value={cleanliness}
-          onChange={(value) => {
-            setCleanliness(CleanlinessFilter.literals.find((item) => item === value) ?? 'all')
+          onChange={value => {
+            setCleanliness(CleanlinessFilter.literals.find(item => item === value) ?? 'all')
             setPage(1)
           }}
           options={[
@@ -215,8 +220,8 @@ export function Lots({ me }: { me: Me }) {
         <Selector
           label="Lots affichés"
           value={archived}
-          onChange={(value) => {
-            setArchived(LotArchiveFilter.literals.find((item) => item === value) ?? 'no')
+          onChange={value => {
+            setArchived(LotArchiveFilter.literals.find(item => item === value) ?? 'no')
             setPage(1)
           }}
           options={[
@@ -227,8 +232,8 @@ export function Lots({ me }: { me: Me }) {
         <Selector
           label="Trier par"
           value={sort}
-          onChange={(value) => {
-            setSort(LotSort.literals.find((item) => item === value) ?? 'number')
+          onChange={value => {
+            setSort(LotSort.literals.find(item => item === value) ?? 'number')
             setPage(1)
           }}
           options={[
@@ -259,7 +264,7 @@ export function Lots({ me }: { me: Me }) {
                   key: 'number',
                   header: 'Lot',
                   width: proportional(1),
-                  renderCell: (row) => <Link href={'#lots/' + row.id}>{'Lot ' + row.number}</Link>,
+                  renderCell: row => <Link href={'#lots/' + row.id}>{'Lot ' + row.number}</Link>,
                 },
                 ...(me.role !== 'cleaner'
                   ? [
@@ -267,15 +272,16 @@ export function Lots({ me }: { me: Me }) {
                         key: 'resident',
                         header: 'Occupant',
                         width: proportional(2),
-                        renderCell: (row: LotRow) =>
-                          row.resident ? (
+                        renderCell: (row: LotRow) => {
+                          return row.resident ? (
                             <VStack gap={0}>
                               <Text>{row.resident}</Text>
                               <Text type="supporting">{stayDates(row)}</Text>
                             </VStack>
                           ) : (
                             <Text color="secondary">—</Text>
-                          ),
+                          )
+                        },
                       },
                     ]
                   : []),
@@ -283,7 +289,7 @@ export function Lots({ me }: { me: Me }) {
                   key: 'building_name',
                   header: 'Bâtiment',
                   width: proportional(1),
-                  renderCell: (row) => <Text>{row.building_name}</Text>,
+                  renderCell: row => <Text>{row.building_name}</Text>,
                 },
                 { key: 'floor', header: 'Étage', width: proportional(1) },
                 { key: 'type', header: 'Type', width: proportional(1) },
@@ -291,8 +297,8 @@ export function Lots({ me }: { me: Me }) {
                   key: 'occupancy',
                   header: 'Situation',
                   width: proportional(1),
-                  renderCell: (row) =>
-                    row.archived ? (
+                  renderCell: row => {
+                    return row.archived ? (
                       <Token label="Archivé" color="gray" />
                     ) : (
                       <HStack gap={1} wrap="wrap">
@@ -305,36 +311,34 @@ export function Lots({ me }: { me: Me }) {
                           <Token label="Entrée à confirmer" color="red" />
                         ) : null}
                       </HStack>
-                    ),
+                    )
+                  },
                 },
                 {
                   key: 'actions',
                   header: 'Actions',
                   width: pixel(96),
                   align: 'end',
-                  renderCell: (row) => (
-                    <MoreMenu
-                      label={'Actions du lot ' + row.number}
-                      alignment="end"
-                      presentation="adaptive"
-                      items={[
-                        { label: 'Ouvrir la fiche', href: '#lots/' + row.id },
-                        ...(me.role !== 'cleaner' ? [{ label: 'Modifier le lot', onClick: () => setEditor(row) }] : []),
-                      ]}
-                    />
-                  ),
+                  renderCell: row => {
+                    return (
+                      <MoreMenu
+                        label={'Actions du lot ' + row.number}
+                        alignment="end"
+                        presentation="adaptive"
+                        items={[
+                          { label: 'Ouvrir la fiche', href: '#lots/' + row.id },
+                          ...(me.role !== 'cleaner'
+                            ? [{ label: 'Modifier le lot', onClick: () => setEditor(row) }]
+                            : []),
+                        ]}
+                      />
+                    )
+                  },
                 },
               ]}
             />
           ) : (
-            <Text>
-              Aucun lot trouvé.{' '}
-              {q || state !== 'all' || building !== 'all' || archived !== 'no'
-                ? 'Modifiez les filtres.'
-                : me.role === 'cleaner'
-                  ? 'Les lots seront ajoutés par la gestion.'
-                  : 'Ajoutez votre premier appartement.'}
-            </Text>
+            <Text>Aucun lot trouvé. {emptyHint()}</Text>
           )}
           <HStack hAlign="end">
             <Button label="Actualiser" variant="ghost" onClick={() => void result.refresh()} />

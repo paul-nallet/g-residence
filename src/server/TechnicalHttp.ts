@@ -1,8 +1,9 @@
 import { Effect } from 'effect'
 import { HttpApiBuilder } from 'effect/http-api'
+
 import { Api } from '../api/Api.ts'
-import type { TechnicalError } from '../domain/technical.ts'
 import { Technical } from '../services/Technical.ts'
+import type { TechnicalError } from '../domain/technical.ts'
 import { badRequest, conflict, httpErrors, notFound } from './errors.ts'
 
 const toHttp = httpErrors<TechnicalError>({
@@ -42,11 +43,11 @@ export const TechnicalLive = HttpApiBuilder.group(
       .handle('updateWork', ({ params, payload }) => toHttp(technical.updateWork(params.id, payload)))
       .handle('actWork', ({ params, payload }) => toHttp(technical.actWork(params.id, payload)))
       .handle('addNote', ({ params, payload }) => toHttp(technical.addNote(params.id, payload)))
-      .handle('createIntervention', ({ params, payload }) =>
-        toHttp(technical.saveIntervention({ work: params.id }, payload)),
-      )
-      .handle('updateIntervention', ({ params, payload }) =>
-        toHttp(technical.saveIntervention({ intervention: params.id }, payload)),
-      )
+      .handle('createIntervention', ({ params, payload }) => {
+        return toHttp(technical.saveIntervention({ work: params.id }, payload))
+      })
+      .handle('updateIntervention', ({ params, payload }) => {
+        return toHttp(technical.saveIntervention({ intervention: params.id }, payload))
+      })
   }),
 )

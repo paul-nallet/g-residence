@@ -1,16 +1,17 @@
-import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nextVisitDate, type VisitDetail, type VisitTemplate } from '../src/domain/visits.ts'
-import { parisDate, addDays } from '../src/domain/rules.ts'
-import { createApiHandler } from '../src/server/Http.ts'
+import assert from 'node:assert/strict'
+
 import { database } from './helpers/database.ts'
+import { createApiHandler } from '../src/server/Http.ts'
+import { parisDate, addDays } from '../src/domain/rules.ts'
+import { nextVisitDate, type VisitDetail, type VisitTemplate } from '../src/domain/visits.ts'
 
 const environment = async () => {
   const { port, sqlite } = database(),
     web = createApiHandler(port)
   let cookie = ''
-  const request = (path: string, method = 'GET', body?: unknown, session = cookie) =>
-    web.handler(
+  const request = (path: string, method = 'GET', body?: unknown, session = cookie) => {
+    return web.handler(
       new Request('http://localhost/api' + path, {
         method,
         headers: {
@@ -21,6 +22,7 @@ const environment = async () => {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     )
+  }
   const response = await request('/auth/setup', 'POST', {
     name: 'Gestionnaire',
     residenceName: 'Résidence test',
@@ -35,8 +37,9 @@ const environment = async () => {
     assert.equal(result.status, 200, `${method} ${path} : ${await result.clone().text()}`)
     return (await result.json()) as A
   }
-  const status = async (path: string, method = 'GET', body?: unknown, session = cookie) =>
-    (await request(path, method, body, session)).status
+  const status = async (path: string, method = 'GET', body?: unknown, session = cookie) => {
+    return (await request(path, method, body, session)).status
+  }
   return {
     json,
     status,
@@ -162,12 +165,12 @@ test('visites : snapshots, constats, clôture, signalement idempotent, calendrie
     assert.equal(next.next_due, '2026-04-10')
     const calendar = await e.json<{ kind: string; visitId?: string }[]>('/calendar?from=2026-03-09&to=2026-03-15')
     assert.deepEqual(
-      calendar.map((v) => [v.kind, v.visitId]),
+      calendar.map(v => [v.kind, v.visitId]),
       [['technical_visit', visit]],
     )
     const report = await e.json<{ rows: { kind: string; comment: string }[] }>('/reports/weekly?date=2026-03-10')
-    assert.equal(report.rows.filter((r) => r.kind === 'Visite technique réalisée').length, 1)
-    assert.match(report.rows.find((r) => r.kind === 'Visite technique réalisée')!.comment, /Couloir inaccessible/)
+    assert.equal(report.rows.filter(r => r.kind === 'Visite technique réalisée').length, 1)
+    assert.match(report.rows.find(r => r.kind === 'Visite technique réalisée')!.comment, /Couloir inaccessible/)
     assert.equal((e.sqlite.prepare('SELECT COUNT(*) AS n FROM visit_changes').get() as { n: number }).n, 7)
   } finally {
     await e.dispose()
@@ -178,8 +181,9 @@ test('visites : annulation, archivage, filtre, pagination et permissions de rés
   const e = await environment()
   try {
     const template = (await e.json<{ id: string }>('/technical/visit-templates', 'POST', model)).id
-    const create = () =>
-      e.json<{ id: string }>('/technical/visits', 'POST', { template_id: template, scheduled_on: '2026-03-10' })
+    const create = () => {
+      return e.json<{ id: string }>('/technical/visits', 'POST', { template_id: template, scheduled_on: '2026-03-10' })
+    }
     const first = (await create()).id
     await e.json('/technical/visits/' + first, 'PATCH', { scheduled_on: '2026-03-11' })
     await e.json('/technical/visits/' + first + '/actions', 'POST', {
@@ -190,7 +194,7 @@ test('visites : annulation, archivage, filtre, pagination et permissions de rés
     assert.equal((await e.json<VisitTemplate>('/technical/visit-templates/' + template)).next_due, model.first_due)
     assert.equal(
       (await e.json<{ rows: { kind: string }[] }>('/reports/weekly?date=2026-03-10')).rows.some(
-        (r) => r.kind === 'Visite technique réalisée',
+        r => r.kind === 'Visite technique réalisée',
       ),
       false,
     )

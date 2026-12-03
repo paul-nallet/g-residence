@@ -1,5 +1,6 @@
-import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import assert from 'node:assert/strict'
+
 import { folded, sql } from '../src/services/Database.ts'
 import { database, expressionDepth } from './helpers/database.ts'
 

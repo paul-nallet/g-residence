@@ -1,8 +1,9 @@
 import { Effect } from 'effect'
 import { HttpApiBuilder } from 'effect/http-api'
+
 import { Api } from '../api/Api.ts'
-import type { MetersError } from '../domain/meters.ts'
 import { Meters } from '../services/Meters.ts'
+import type { MetersError } from '../domain/meters.ts'
 import { conflict, httpErrors, notFound } from './errors.ts'
 
 const toHttp = httpErrors<MetersError>({

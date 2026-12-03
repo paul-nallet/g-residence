@@ -1,3 +1,49 @@
+import { Schema, SchemaIssue } from 'effect'
+import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSecurity } from 'effect/http-api'
+
+import { SyncState } from '../domain/sync.ts'
+import { Priority } from '../domain/priority.ts'
+import { Event, Report } from '../domain/agenda.ts'
+import { CurrentUser } from '../domain/CurrentUser.ts'
+import { StudioInput, StudioReply, StudioStatus } from '../domain/studio.ts'
+import { FeedbackInput, FeedbackPage, FeedbackQuery } from '../domain/feedback.ts'
+import { CivilDate, CivilMonth, Health, Ok, PageNumber } from '../domain/shared.ts'
+import { InspectionInput, NoticeInput, StayAction, StayInput } from '../domain/stays.ts'
+import { Building, BuildingInput, LotDetail, LotInput, LotPage, LotQuery } from '../domain/lots.ts'
+import { ConsumptionYear, Meter, MeterInput, MeterPage, ReadingInput, ReadingPage } from '../domain/meters.ts'
+import {
+  AcceptInput,
+  InviteInput,
+  InvitePreview,
+  LoginInput,
+  Me,
+  MemberInput,
+  SetupInput,
+  Status,
+  Team,
+} from '../domain/accounts.ts'
+import {
+  Period,
+  RevenueEntryInput,
+  RevenueEntryPage,
+  RevenuePage,
+  RevenueSource,
+  RevenueSourceInput,
+  RevenueYear,
+  RevenueYearQuery,
+} from '../domain/revenue.ts'
+import {
+  MovementInput,
+  MovementPage,
+  MovementYear,
+  StockItem,
+  StockItemCreate,
+  StockItemInput,
+  StockThresholdInput,
+  StockLevelFilter,
+  StockPage,
+  StockViewInput,
+} from '../domain/stock.ts'
 import {
   VisitTemplateInput,
   VisitTemplate,
@@ -12,22 +58,26 @@ import {
   VisitPointUpdate,
   VisitAction,
 } from '../domain/visits.ts'
-import { Priority } from '../domain/priority.ts'
-import { Schema, SchemaIssue } from 'effect'
-import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSecurity } from 'effect/http-api'
-import { CurrentUser } from '../domain/CurrentUser.ts'
 import {
-  AcceptInput,
-  InviteInput,
-  InvitePreview,
-  LoginInput,
-  Me,
-  MemberInput,
-  SetupInput,
-  Status,
-  Team,
-} from '../domain/accounts.ts'
-import { Event, Report } from '../domain/agenda.ts'
+  InterventionInput,
+  IssueInput,
+  IssuePage,
+  IssueQuery,
+  NoteInput,
+  Place,
+  PlaceInput,
+  Supplier,
+  SupplierInput,
+  SupplierPage,
+  SupplierQuery,
+  TechnicalOptions,
+  WorkAction,
+  WorkCreate,
+  WorkDetail,
+  WorkInput,
+  WorkPage,
+  WorkQuery,
+} from '../domain/technical.ts'
 import {
   CleaningItemInput,
   CleaningOptions,
@@ -53,55 +103,6 @@ import {
   CleaningTemplate,
   CleaningTemplateInput,
 } from '../domain/cleaning.ts'
-import { FeedbackInput, FeedbackPage, FeedbackQuery } from '../domain/feedback.ts'
-import { SyncState } from '../domain/sync.ts'
-import { Building, BuildingInput, LotDetail, LotInput, LotPage, LotQuery } from '../domain/lots.ts'
-import { ConsumptionYear, Meter, MeterInput, MeterPage, ReadingInput, ReadingPage } from '../domain/meters.ts'
-import {
-  Period,
-  RevenueEntryInput,
-  RevenueEntryPage,
-  RevenuePage,
-  RevenueSource,
-  RevenueSourceInput,
-  RevenueYear,
-  RevenueYearQuery,
-} from '../domain/revenue.ts'
-import { CivilDate, CivilMonth, Health, Ok, PageNumber } from '../domain/shared.ts'
-import { InspectionInput, NoticeInput, StayAction, StayInput } from '../domain/stays.ts'
-import { StudioInput, StudioReply, StudioStatus } from '../domain/studio.ts'
-import {
-  MovementInput,
-  MovementPage,
-  MovementYear,
-  StockItem,
-  StockItemCreate,
-  StockItemInput,
-  StockThresholdInput,
-  StockLevelFilter,
-  StockPage,
-  StockViewInput,
-} from '../domain/stock.ts'
-import {
-  InterventionInput,
-  IssueInput,
-  IssuePage,
-  IssueQuery,
-  NoteInput,
-  Place,
-  PlaceInput,
-  Supplier,
-  SupplierInput,
-  SupplierPage,
-  SupplierQuery,
-  TechnicalOptions,
-  WorkAction,
-  WorkCreate,
-  WorkDetail,
-  WorkInput,
-  WorkPage,
-  WorkQuery,
-} from '../domain/technical.ts'
 
 export class BadRequest extends Schema.TaggedError<BadRequest>()(
   'BadRequest',
@@ -145,8 +146,8 @@ const annotatedMessage = (issue: SchemaIssue.Leaf) => {
   return typeof message === 'string' ? message : undefined
 }
 const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1({
-  leafHook: (issue) => annotatedMessage(issue) ?? invalidData,
-  checkHook: (issue) => SchemaIssue.defaultCheckHook(issue) ?? invalidData,
+  leafHook: issue => annotatedMessage(issue) ?? invalidData,
+  checkHook: issue => SchemaIssue.defaultCheckHook(issue) ?? invalidData,
 })
 export const issueMessage = (issue: SchemaIssue.Issue) => formatIssue(issue).issues[0]?.message ?? invalidData
 export { CurrentUser }

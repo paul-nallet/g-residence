@@ -1,18 +1,15 @@
 import type { ReactNode } from 'react'
-import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from '@astryxdesign/core/Layout'
 import { VStack } from '@astryxdesign/core/Stack'
+import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from '@astryxdesign/core/Layout'
 
-export function PageLayout({
-  header,
-  navigation,
-  footer,
-  children,
-}: {
+interface PageLayoutProps {
   header: ReactNode
   navigation?: ReactNode
   footer?: ReactNode
   children: ReactNode
-}) {
+}
+
+export function PageLayout({ header, navigation, footer, children }: PageLayoutProps) {
   return (
     <Layout
       height="fill"

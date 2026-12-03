@@ -1,26 +1,33 @@
-import { type Priority, priorityLabels } from '../../src/domain/priority.ts'
-import { PriorityField, PriorityFilter, PriorityToken, type PriorityFilterValue } from './priority.tsx'
-import { type ClipboardEvent, type ReactNode, useCallback, useRef, useState } from 'react'
-import { AlertDialog } from '@astryxdesign/core/AlertDialog'
+import { Icon } from '@astryxdesign/core/Icon'
+import { Link } from '@astryxdesign/core/Link'
+import { Text } from '@astryxdesign/core/Text'
 import { Badge } from '@astryxdesign/core/Badge'
+import { Token } from '@astryxdesign/core/Token'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Collapsible } from '@astryxdesign/core/Collapsible'
-import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { ClickableCard } from '@astryxdesign/core/ClickableCard'
 import { Heading } from '@astryxdesign/core/Heading'
-import { Icon } from '@astryxdesign/core/Icon'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { Link } from '@astryxdesign/core/Link'
-import { List, ListItem } from '@astryxdesign/core/List'
+import { Popover } from '@astryxdesign/core/Popover'
+import { Toolbar } from '@astryxdesign/core/Toolbar'
+import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
-import { MultiSelector } from '@astryxdesign/core/MultiSelector'
+import { Selector } from '@astryxdesign/core/Selector'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { List, ListItem } from '@astryxdesign/core/List'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { AlertDialog } from '@astryxdesign/core/AlertDialog'
+import { Collapsible } from '@astryxdesign/core/Collapsible'
 import { NumberInput } from '@astryxdesign/core/NumberInput'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Selector } from '@astryxdesign/core/Selector'
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { ClickableCard } from '@astryxdesign/core/ClickableCard'
+import { MultiSelector } from '@astryxdesign/core/MultiSelector'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
+import { type ClipboardEvent, type ReactNode, useCallback, useRef, useState } from 'react'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import {
   Table,
   type TablePlugin,
@@ -30,15 +37,6 @@ import {
   useTablePagination,
   useTableSelection,
 } from '@astryxdesign/core/Table'
-import { Popover } from '@astryxdesign/core/Popover'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Text } from '@astryxdesign/core/Text'
-import { TextArea } from '@astryxdesign/core/TextArea'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
-import { Token } from '@astryxdesign/core/Token'
-import { Toolbar } from '@astryxdesign/core/Toolbar'
-import { Tooltip } from '@astryxdesign/core/Tooltip'
 import {
   Check,
   ChevronLeft,
@@ -51,6 +49,33 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+
+import { rowLink } from '../lib/rowLink.ts'
+import { call, messageOf } from '../lib/api.ts'
+import { useMobile } from '../lib/useMobile.ts'
+import { useDetailCrumb } from '../app/crumb.ts'
+import { checkForChanges } from '../lib/sync.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
+import { useHashParam } from '../lib/hashParams.ts'
+import type { Me } from '../../src/domain/accounts.ts'
+import { useMutation, useQuery } from '../lib/data.ts'
+import { addDays, monday, today } from '../../src/domain/rules.ts'
+import { type Priority, priorityLabels } from '../../src/domain/priority.ts'
+import { enqueue, useCleaningDay, useCleaningTask, useOutbox } from '../lib/cleaningOffline.ts'
+import { PriorityField, PriorityFilter, PriorityToken, type PriorityFilterValue } from './priority.tsx'
+import { DateField, dateLabel, Editor, Feedback, Loading, PeriodNav, roleLabels, StateToken } from './shared.tsx'
+import {
+  ArrivalToken,
+  cleaningTypeLabels,
+  CleaningTypeToken,
+  cleaningTypeOptions,
+  cleanlinessLabels,
+  CleanlinessToken,
+  OfflineStatus,
+  ReadinessPanel,
+  readinessCount,
+  taskTarget,
+} from './readiness.tsx'
 import {
   type CleaningComment,
   type CleaningCommentKind,
@@ -65,30 +90,6 @@ import {
   isoWeekday,
   templateFor,
 } from '../../src/domain/cleaning.ts'
-import type { Me } from '../../src/domain/accounts.ts'
-import { addDays, monday, today } from '../../src/domain/rules.ts'
-import { useDetailCrumb } from '../app/crumb.ts'
-import { PageLayout } from '../app/PageLayout.tsx'
-import { call, messageOf } from '../lib/api.ts'
-import { useMutation, useQuery } from '../lib/data.ts'
-import { useHashParam } from '../lib/hashParams.ts'
-import { enqueue, useCleaningDay, useCleaningTask, useOutbox } from '../lib/cleaningOffline.ts'
-import { checkForChanges } from '../lib/sync.ts'
-import { useMobile } from '../lib/useMobile.ts'
-import { rowLink } from '../lib/rowLink.ts'
-import { DateField, dateLabel, Editor, Feedback, Loading, PeriodNav, roleLabels, StateToken } from './shared.tsx'
-import {
-  ArrivalToken,
-  cleaningTypeLabels,
-  CleaningTypeToken,
-  cleaningTypeOptions,
-  cleanlinessLabels,
-  CleanlinessToken,
-  OfflineStatus,
-  ReadinessPanel,
-  readinessCount,
-  taskTarget,
-} from './readiness.tsx'
 
 const kinds = ['task', 'check'] as const
 const wrapped = (text: string | undefined, color?: 'secondary') => text && <Text color={color}>{text}</Text>
@@ -111,37 +112,41 @@ function TextItem({ label, description }: { label: string; description?: string 
   return <ListItem label={wrapped(label)} description={wrapped(description, 'secondary')} />
 }
 
-const openTask = rowLink<CleaningTask>((task) => '#cleaning/' + task.id)
-const openTemplate = rowLink<CleaningTemplate>((template) => '#cleaning/fiches/' + template.id)
+const openTask = rowLink<CleaningTask>(task => '#cleaning/' + task.id)
+const openTemplate = rowLink<CleaningTemplate>(template => '#cleaning/fiches/' + template.id)
 
 const kindTitles: Record<CleaningItemKind, string> = { task: 'À faire', check: 'À vérifier' }
+const itemColors: Partial<Record<CleaningItemState, 'orange' | 'green'>> = { issue: 'orange', done: 'green' }
 const stateLabels: Record<CleaningItemKind, Record<CleaningItemState, string>> = {
   task: { todo: 'À faire', done: 'Fait', issue: 'Non fait' },
   check: { todo: 'À vérifier', done: 'Conforme', issue: 'Anomalie' },
 }
 const examples: Record<CleaningItemKind, string> = { task: 'Aspirer les sols', check: 'Ampoules fonctionnelles' }
-const dayLabel = (date: string) =>
-  new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(
+const dayLabel = (date: string) => {
+  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(
     new Date(date),
   )
-const timeLabel = (instant: string) =>
-  new Intl.DateTimeFormat('fr-FR', {
+}
+const timeLabel = (instant: string) => {
+  return new Intl.DateTimeFormat('fr-FR', {
     timeZone: 'Europe/Paris',
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(instant))
-const lotLabel = (lot: { number: string; building_name: string }) =>
-  'Lot ' + lot.number + (lot.building_name ? ' · ' + lot.building_name : '')
+}
+const lotLabel = (lot: { number: string; building_name: string }) => {
+  return 'Lot ' + lot.number + (lot.building_name ? ' · ' + lot.building_name : '')
+}
 const taskLot = taskTarget
 const shortTarget = (task: CleaningTask) => (task.lot_id ? 'Lot ' + task.lot_number : task.place_name)
 const plural = (count: number, one: string, many: string) => count + ' ' + (count > 1 ? many : one)
 const pointsSummary = (items: readonly { kind: CleaningItemKind }[]) => {
-  const tasks = items.filter((item) => item.kind === 'task').length
+  const tasks = items.filter(item => item.kind === 'task').length
   return plural(tasks, 'tâche', 'tâches') + ' · ' + plural(items.length - tasks, 'vérification', 'vérifications')
 }
-const loadOptions = () => call((client) => client.cleaning.options())
+const loadOptions = () => call(client => client.cleaning.options())
 const noOptions = () => Promise.resolve(null)
 
 const agentKey = 'cleaning-agent'
@@ -160,26 +165,26 @@ const rememberAgent = (id: string) => {
   }
 }
 const defaultAgent = (agents: CleaningOptions['agents'], ...preferred: string[]) => {
-  const cleaners = agents.filter((agent) => agent.role === 'cleaner')
-  return preferred.find((id) => cleaners.some((agent) => agent.id === id)) ?? cleaners[0]?.id ?? ''
+  const cleaners = agents.filter(agent => agent.role === 'cleaner')
+  return preferred.find(id => cleaners.some(agent => agent.id === id)) ?? cleaners[0]?.id ?? ''
 }
 
-const agentOption = (agent: CleaningOptions['agents'][number]) => ({
-  value: agent.id,
-  label: agent.name,
-  description: roleLabels[agent.role],
-})
-function AgentField({
-  agents,
-  value,
-  onChange,
-}: {
+const agentOption = (agent: CleaningOptions['agents'][number]) => {
+  return {
+    value: agent.id,
+    label: agent.name,
+    description: roleLabels[agent.role],
+  }
+}
+interface AgentFieldProps {
   agents: CleaningOptions['agents']
   value: string
   onChange: (value: string) => void
-}) {
-  const cleaners = agents.filter((agent) => agent.role === 'cleaner'),
-    others = agents.filter((agent) => agent.role !== 'cleaner')
+}
+
+function AgentField({ agents, value, onChange }: AgentFieldProps) {
+  const cleaners = agents.filter(agent => agent.role === 'cleaner'),
+    others = agents.filter(agent => agent.role !== 'cleaner')
   return (
     <VStack gap={2}>
       <Selector
@@ -210,62 +215,69 @@ function AgentField({
 
 type Row = { key: string; id?: string; kind: CleaningItemKind; label: string }
 const newRow = (kind: CleaningItemKind, label = ''): Row => ({ key: crypto.randomUUID(), kind, label })
-const rowsOf = (items: readonly { id?: string; kind: CleaningItemKind; label: string }[]): Row[] =>
-  items.map((item) => ({ ...item, key: crypto.randomUUID() }))
-const pointsOf = (rows: readonly Row[]) =>
-  kinds.flatMap((kind) =>
-    rows
-      .filter((row) => row.kind === kind && row.label.trim())
-      .map(({ id, label }) => ({ ...(id ? { id } : {}), kind, label: label.trim() })),
-  )
+const rowsOf = (items: readonly { id?: string; kind: CleaningItemKind; label: string }[]): Row[] => {
+  return items.map(item => ({ ...item, key: crypto.randomUUID() }))
+}
+const pointsOf = (rows: readonly Row[]) => {
+  return kinds.flatMap(kind => {
+    return rows
+      .filter(row => row.kind === kind && row.label.trim())
+      .map(({ id, label }) => ({ ...(id ? { id } : {}), kind, label: label.trim() }))
+  })
+}
 
-function ChecklistEditor({
-  rows,
-  setRows,
-  description,
-}: {
+interface ChecklistEditorProps {
   rows: readonly Row[]
   setRows: (update: (current: Row[]) => Row[]) => void
   description?: string
-}) {
+}
+
+function ChecklistEditor({ rows, setRows, description }: ChecklistEditorProps) {
   const inputs = useRef(new Map<string, HTMLInputElement>())
   const focus = useRef('')
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set())
-  const unfold = (key: string) =>
-    setUnfolded((current) => {
+  const unfold = (key: string) => {
+    return setUnfolded(current => {
       const next = new Set(current)
       if (!next.delete(key)) next.add(key)
       return next
     })
+  }
   const insert = (kind: CleaningItemKind, after?: string, labels = ['']) => {
-    const created = labels.map((label) => newRow(kind, label))
-    setRows((current) => {
-      const index = after ? current.findIndex((row) => row.key === after) + 1 : current.length
+    const created = labels.map(label => newRow(kind, label))
+    setRows(current => {
+      const index = after ? current.findIndex(row => row.key === after) + 1 : current.length
       return [...current.slice(0, index), ...created, ...current.slice(index)]
     })
     focus.current = created[created.length - 1]!.key
   }
-  const change = (key: string, patch: Partial<Row>) =>
-    setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)))
-  const remove = (key: string) => setRows((current) => current.filter((row) => row.key !== key))
-  const move = (key: string, offset: number) =>
-    setRows((current) => {
-      const row = current.find((item) => item.key === key)!
-      const siblings = current.filter((item) => item.kind === row.kind)
+  const change = (key: string, patch: Partial<Row>) => {
+    return setRows(current => current.map(row => (row.key === key ? { ...row, ...patch } : row)))
+  }
+  const remove = (key: string) => setRows(current => current.filter(row => row.key !== key))
+  const move = (key: string, offset: number) => {
+    return setRows(current => {
+      const row = current.find(item => item.key === key)!
+      const siblings = current.filter(item => item.kind === row.kind)
       const target = siblings[siblings.indexOf(row) + offset]
       if (!target) return current
-      return current.map((item) => (item.key === key ? target : item.key === target.key ? row : item))
+      return current.map(item => {
+        if (item.key === key) return target
+        if (item.key === target.key) return row
+        return item
+      })
     })
+  }
   return (
     <VStack gap={4}>
       {description && <Text color="secondary">{description}</Text>}
-      {kinds.map((kind) => {
-        const list = rows.filter((row) => row.kind === kind)
+      {kinds.map(kind => {
+        const list = rows.filter(row => row.kind === kind)
         return (
           <VStack key={kind} gap={2}>
             <HStack gap={2} vAlign="center">
               <Heading level={3}>{kindTitles[kind]}</Heading>
-              <Badge label={String(list.filter((row) => row.label.trim()).length)} />
+              <Badge label={String(list.filter(row => row.label.trim()).length)} />
             </HStack>
             {list.map((row, index) => {
               const name = kindTitles[kind] + ', point ' + (index + 1)
@@ -280,7 +292,7 @@ function ChecklistEditor({
                         rows={Math.min(6, Math.ceil(row.label.length / 32) + 1)}
                         value={row.label}
                         placeholder={examples[kind]}
-                        onChange={(value) => change(row.key, { label: value.replace(/\s*\n\s*/g, ' ') })}
+                        onChange={value => change(row.key, { label: value.replace(/\s*\n\s*/g, ' ') })}
                       />
                     ) : (
                       <TextInput
@@ -296,8 +308,8 @@ function ChecklistEditor({
                         width="100%"
                         value={row.label}
                         placeholder={examples[kind]}
-                        onChange={(value) => change(row.key, { label: value })}
-                        onKeyDown={(event) => {
+                        onChange={value => change(row.key, { label: value })}
+                        onKeyDown={event => {
                           if (event.key === 'Enter') {
                             event.preventDefault()
                             insert(kind, row.key)
@@ -312,7 +324,7 @@ function ChecklistEditor({
                           const lines = event.clipboardData
                             .getData('text')
                             .split(/\r?\n/)
-                            .map((line) => line.trim())
+                            .map(line => line.trim())
                             .filter(Boolean)
                           if (lines.length < 2) return
                           event.preventDefault()
@@ -368,9 +380,9 @@ function ChecklistEditor({
 function Lines({ text }: { text: string }) {
   return (
     <VStack gap={1}>
-      {text.split('\n').map((line, index) => (
-        <Text key={index}>{line || ' '}</Text>
-      ))}
+      {text.split('\n').map((line, index) => {
+        return <Text key={index}>{line || ' '}</Text>
+      })}
     </VStack>
   )
 }
@@ -385,15 +397,7 @@ const weekdays = [
   { value: 7, short: 'D', label: 'Dimanche' },
 ]
 
-function PlanEditor({
-  options,
-  day,
-  agentId = '',
-  lotIds = [],
-  type: initialType,
-  close,
-  saved,
-}: {
+interface PlanEditorProps {
   options: CleaningOptions
   day: string
   agentId?: string
@@ -401,17 +405,20 @@ function PlanEditor({
   type?: CleaningType
   close: () => void
   saved: (created: number, skipped: readonly string[]) => void
-}) {
-  const lotOf = (id: string) => options.lots.find((lot) => lot.id === id)
+}
+
+function PlanEditor({ options, day, agentId = '', lotIds = [], type: initialType, close, saved }: PlanEditorProps) {
+  const lotOf = (id: string) => options.lots.find(lot => lot.id === id)
   const [lots, setLots] = useState<string[]>([...lotIds]),
     [places, setPlaces] = useState<string[]>([]),
-    [type, setType] = useState<CleaningType>(
-      () =>
+    [type, setType] = useState<CleaningType>(() => {
+      return (
         initialType ??
-        (lotIds.length && lotIds.every((id) => lotOf(id)?.cleanliness === 'dirty' && !lotOf(id)?.occupied)
+        (lotIds.length && lotIds.every(id => lotOf(id)?.cleanliness === 'dirty' && !lotOf(id)?.occupied)
           ? 'departure'
-          : 'routine'),
-    ),
+          : 'routine')
+      )
+    }),
     [agent, setAgent] = useState(() => defaultAgent(options.agents, agentId, rememberedAgent())),
     [date, setDate] = useState(day),
     [repeat, setRepeat] = useState(false),
@@ -422,52 +429,51 @@ function PlanEditor({
     [note, setNote] = useState(''),
     [rows, setRows] = useState<Row[]>([])
   const mutation = useMutation()
-  const loadMovements = useCallback(() => call((client) => client.cleaning.movements({ query: { day: date } })), [date])
+  const loadMovements = useCallback(() => call(client => client.cleaning.movements({ query: { day: date } })), [date])
   const movements = useQuery(date ? 'cleaning-movements:' + date : '', loadMovements)
-  const loadDay = useCallback(
-    () => call((client) => client.cleaning.tasks({ query: { from: date, to: date } })),
-    [date],
-  )
+  const loadDay = useCallback(() => call(client => client.cleaning.tasks({ query: { from: date, to: date } })), [date])
   const planned = useQuery(date ? 'cleaning-day:' + date : '', loadDay)
-  const active = new Set(options.lots.map((lot) => lot.id))
+  const active = new Set(options.lots.map(lot => lot.id))
   const taken = new Set(
-    (planned.data ?? [])
-      .filter((task) => task.status !== 'cancelled')
-      .map((task) => task.lot_id ?? task.place_id ?? ''),
+    (planned.data ?? []).filter(task => task.status !== 'cancelled').map(task => task.lot_id ?? task.place_id ?? ''),
   )
-  const free = repeat ? lots : lots.filter((id) => !taken.has(id)),
-    freePlaces = repeat ? places : places.filter((id) => !taken.has(id))
-  const blocked = repeat ? [] : [...lots, ...places].filter((id) => taken.has(id))
-  const placeOf = (id: string) => options.places.find((place) => place.id === id)
-  const resolved = (lotId: string | null) =>
-    template === 'none'
-      ? undefined
-      : template
-        ? options.templates.find((item) => item.id === template)
-        : templateFor(options.templates, type, lotId)
+  const free = repeat ? lots : lots.filter(id => !taken.has(id)),
+    freePlaces = repeat ? places : places.filter(id => !taken.has(id))
+  const blocked = repeat ? [] : [...lots, ...places].filter(id => taken.has(id))
+  const placeOf = (id: string) => options.places.find(place => place.id === id)
+  const resolved = (lotId: string | null) => {
+    if (template === 'none') return undefined
+    if (template) return options.templates.find(item => item.id === template)
+    return templateFor(options.templates, type, lotId)
+  }
   const targets = [
-    ...free.map((id) => ({ id, label: 'Lot ' + (lotOf(id)?.number ?? '?'), template: resolved(id) })),
-    ...freePlaces.map((id) => ({ id, label: placeOf(id)?.name ?? '?', template: resolved(null) })),
+    ...free.map(id => ({ id, label: 'Lot ' + (lotOf(id)?.number ?? '?'), template: resolved(id) })),
+    ...freePlaces.map(id => ({ id, label: placeOf(id)?.name ?? '?', template: resolved(null) })),
   ]
-  const groups = [...new Set(targets.map((target) => target.template?.id ?? ''))].map((id) => ({
-    template: options.templates.find((item) => item.id === id),
-    labels: targets.filter((target) => (target.template?.id ?? '') === id).map((target) => target.label),
-  }))
-  const names = (ids: readonly string[]) =>
-    ids.map((id) => (lotOf(id) ? 'lot ' + lotOf(id)!.number : (placeOf(id)?.name ?? '?'))).join(', ')
-  const add = (ids: readonly string[]) =>
-    setLots((current) => [...new Set([...current, ...ids.filter((id) => active.has(id))])])
-  const departures = (movements.data?.departures ?? []).filter((id) => active.has(id)),
-    arrivals = (movements.data?.arrivals ?? []).filter((id) => active.has(id)),
-    dirty = options.lots.filter((lot) => lot.cleanliness === 'dirty' && !lot.occupied).map((lot) => lot.id),
-    buildings = [...new Set(options.lots.map((lot) => lot.building_name).filter(Boolean))]
+  const groups = [...new Set(targets.map(target => target.template?.id ?? ''))].map(id => {
+    return {
+      template: options.templates.find(item => item.id === id),
+      labels: targets.filter(target => (target.template?.id ?? '') === id).map(target => target.label),
+    }
+  })
+  const names = (ids: readonly string[]) => {
+    return ids.map(id => (lotOf(id) ? 'lot ' + lotOf(id)!.number : (placeOf(id)?.name ?? '?'))).join(', ')
+  }
+  const add = (ids: readonly string[]) => {
+    return setLots(current => [...new Set([...current, ...ids.filter(id => active.has(id))])])
+  }
+  const departures = (movements.data?.departures ?? []).filter(id => active.has(id)),
+    arrivals = (movements.data?.arrivals ?? []).filter(id => active.has(id)),
+    dirty = options.lots.filter(lot => lot.cleanliness === 'dirty' && !lot.occupied).map(lot => lot.id),
+    buildings = [...new Set(options.lots.map(lot => lot.building_name).filter(Boolean))]
   const occurrences = repeat
     ? Array.from({ length: 92 }, (_, index) => addDays(date || today(), index)).filter(
-        (current) => current <= until && repeatDays.includes(isoWeekday(current)),
+        current => current <= until && repeatDays.includes(isoWeekday(current)),
       ).length
     : 1
   const count = targets.length * occurrences
   const extra = pointsOf(rows)
+  const incomplete = !count || !agent || !date
   return (
     <Editor
       title="Planifier un ménage"
@@ -476,11 +482,11 @@ function PlanEditor({
       close={close}
       busy={mutation.busy}
       error={mutation.error}
-      disabled={!count || !agent || !date || (repeat && !until)}
-      submit={() =>
-        void mutation.run(async () => {
-          const result = await call((client) =>
-            client.cleaning.create({
+      disabled={incomplete || (repeat && !until)}
+      submit={() => {
+        return void mutation.run(async () => {
+          const result = await call(client => {
+            return client.cleaning.create({
               payload: {
                 type,
                 lot_ids: free,
@@ -493,17 +499,17 @@ function PlanEditor({
                 items: extra,
                 ...(repeat ? { repeat: { weekdays: repeatDays, until } } : {}),
               },
-            }),
-          )
+            })
+          })
           rememberAgent(agent)
           saved(result.created, result.skipped)
         })
-      }
+      }}
     >
       <Selector
         label="Type de ménage"
         value={type}
-        onChange={(value) => setType(CleaningType.literals.find((item) => item === value) ?? 'routine')}
+        onChange={value => setType(CleaningType.literals.find(item => item === value) ?? 'routine')}
         options={cleaningTypeOptions}
         presentation="adaptive"
       />
@@ -529,25 +535,29 @@ function PlanEditor({
             onClick={() => add(arrivals)}
           />
           {buildings.length > 1 &&
-            buildings.map((building) => (
-              <Button
-                key={building}
-                size="sm"
-                label={building}
-                aria-label={'Ajouter les lots du bâtiment ' + building}
-                onClick={() => add(options.lots.filter((lot) => lot.building_name === building).map((lot) => lot.id))}
-              />
-            ))}
+            buildings.map(building => {
+              return (
+                <Button
+                  key={building}
+                  size="sm"
+                  label={building}
+                  aria-label={'Ajouter les lots du bâtiment ' + building}
+                  onClick={() => add(options.lots.filter(lot => lot.building_name === building).map(lot => lot.id))}
+                />
+              )
+            })}
           {lots.length > 0 && <Button size="sm" variant="ghost" label="Vider" onClick={() => setLots([])} />}
         </HStack>
         <MultiSelector
           label="Lots"
           isLabelHidden
-          options={options.lots.map((lot) => ({
-            value: lot.id,
-            label: lotLabel(lot),
-            description: lot.occupied ? 'Occupé' : cleanlinessLabels[lot.cleanliness],
-          }))}
+          options={options.lots.map(lot => {
+            return {
+              value: lot.id,
+              label: lotLabel(lot),
+              description: lot.occupied ? 'Occupé' : cleanlinessLabels[lot.cleanliness],
+            }
+          })}
           value={lots}
           onChange={setLots}
           hasSearch
@@ -562,10 +572,12 @@ function PlanEditor({
             label="Parties communes"
             description="Lieux gérés dans Technique : laverie, couloirs, cuisine partagée…"
             isOptional
-            options={options.places.map((place) => ({
-              value: place.id,
-              label: place.name + (place.building_name ? ' · ' + place.building_name : ''),
-            }))}
+            options={options.places.map(place => {
+              return {
+                value: place.id,
+                label: place.name + (place.building_name ? ' · ' + place.building_name : ''),
+              }
+            })}
             value={places}
             onChange={setPlaces}
             hasSearch
@@ -600,20 +612,24 @@ function PlanEditor({
         {repeat && (
           <HStack gap={3} wrap="wrap" vAlign="end">
             <HStack gap={1} wrap="wrap">
-              {weekdays.map((weekday) => (
-                <ToggleButton
-                  key={weekday.value}
-                  label={weekday.label}
-                  isPressed={repeatDays.includes(weekday.value)}
-                  onPressedChange={(pressed) =>
-                    setRepeatDays((current) =>
-                      pressed ? [...current, weekday.value].sort() : current.filter((value) => value !== weekday.value),
-                    )
-                  }
-                >
-                  {weekday.short}
-                </ToggleButton>
-              ))}
+              {weekdays.map(weekday => {
+                return (
+                  <ToggleButton
+                    key={weekday.value}
+                    label={weekday.label}
+                    isPressed={repeatDays.includes(weekday.value)}
+                    onPressedChange={pressed => {
+                      return setRepeatDays(current => {
+                        return pressed
+                          ? [...current, weekday.value].sort()
+                          : current.filter(value => value !== weekday.value)
+                      })
+                    }}
+                  >
+                    {weekday.short}
+                  </ToggleButton>
+                )
+              })}
             </HStack>
             <DateField label="Jusqu’au" value={until} onChange={setUntil} />
             <Text color="secondary">{plural(occurrences, 'jour', 'jours')}</Text>
@@ -625,41 +641,43 @@ function PlanEditor({
         <Selector
           label="Fiche de ménage"
           value={template || 'auto'}
-          onChange={(value) => setTemplate(value === 'auto' ? '' : value)}
+          onChange={value => setTemplate(value === 'auto' ? '' : value)}
           presentation="adaptive"
           options={[
             { value: 'auto', label: 'Fiche habituelle (type de ménage, puis lot)' },
-            ...options.templates.map((item) => ({ value: item.id, label: item.name })),
+            ...options.templates.map(item => ({ value: item.id, label: item.name })),
             { value: 'none', label: 'Aucune fiche : uniquement les points saisis ici' },
           ]}
         />
         {template !== 'none' &&
-          groups.map((group) => (
-            <List
-              key={group.template?.id ?? 'none'}
-              hasDividers
-              header={
-                <VStack gap={0}>
-                  <Text weight="semibold">{group.template ? group.template.name : 'Sans fiche'}</Text>
-                  <Text type="supporting">{group.labels.join(', ')}</Text>
-                </VStack>
-              }
-            >
-              {group.template?.items.length ? (
-                group.template.items.map((item, index) => (
-                  <TextItem key={index} label={item.label} description={kindTitles[item.kind]} />
-                ))
-              ) : (
-                <ListItem
-                  label={
-                    group.template
-                      ? 'Cette fiche est vide.'
-                      : 'Aucune fiche par défaut : seuls les points ajoutés ci-dessous seront à cocher.'
-                  }
-                />
-              )}
-            </List>
-          ))}
+          groups.map(group => {
+            return (
+              <List
+                key={group.template?.id ?? 'none'}
+                hasDividers
+                header={
+                  <VStack gap={0}>
+                    <Text weight="semibold">{group.template ? group.template.name : 'Sans fiche'}</Text>
+                    <Text type="supporting">{group.labels.join(', ')}</Text>
+                  </VStack>
+                }
+              >
+                {group.template?.items.length ? (
+                  group.template.items.map((item, index) => {
+                    return <TextItem key={index} label={item.label} description={kindTitles[item.kind]} />
+                  })
+                ) : (
+                  <ListItem
+                    label={
+                      group.template
+                        ? 'Cette fiche est vide.'
+                        : 'Aucune fiche par défaut : seuls les points ajoutés ci-dessous seront à cocher.'
+                    }
+                  />
+                )}
+              </List>
+            )
+          })}
         <ChecklistEditor
           rows={rows}
           setRows={setRows}
@@ -683,13 +701,14 @@ function PlanEditor({
   )
 }
 
-export const taskComments = (task: Pick<CleaningTask, 'note' | 'report' | 'remarks' | 'comments'>) =>
-  [
+export const taskComments = (task: Pick<CleaningTask, 'note' | 'report' | 'remarks' | 'comments'>) => {
+  return [
     task.note && 'Consigne : ' + task.note,
     task.report && 'Commentaire : ' + task.report,
-    ...task.remarks.map((remark) => 'Constat · ' + remark),
+    ...task.remarks.map(remark => 'Constat · ' + remark),
     task.comments > 0 && plural(task.comments, 'commentaire', 'commentaires'),
   ].filter((comment): comment is string => Boolean(comment))
+}
 export function ReviewToken({ task }: { task: Pick<CleaningTask, 'status' | 'review'> }) {
   if (task.status === 'done' && !task.review) return <Token label="À vérifier" color="orange" size="sm" />
   if (task.status === 'done' && task.review === 'approved') return <Token label="Validé" color="green" size="sm" />
@@ -715,11 +734,13 @@ export function CommentIcon({ comments }: { comments: readonly string[] }) {
     <Tooltip
       content={
         <VStack gap={1}>
-          {comments.map((comment, index) => (
-            <Text key={index} color="inherit">
-              {comment}
-            </Text>
-          ))}
+          {comments.map((comment, index) => {
+            return (
+              <Text key={index} color="inherit">
+                {comment}
+              </Text>
+            )
+          })}
         </VStack>
       }
       touchTrigger="tap"
@@ -737,33 +758,28 @@ const bulkTitles: Record<BulkMode, string> = {
   items: 'Ajouter des points',
 }
 
-function BulkEditor({
-  mode,
-  tasks,
-  options,
-  close,
-  saved,
-}: {
+interface BulkEditorProps {
   mode: BulkMode
   tasks: readonly CleaningTask[]
   options: CleaningOptions
   close: () => void
   saved: (updated: number, skipped: number) => void
-}) {
+}
+
+function BulkEditor({ mode, tasks, options, close, saved }: BulkEditorProps) {
   const [agent, setAgent] = useState(() => defaultAgent(options.agents, rememberedAgent())),
     [day, setDay] = useState(tasks[0]?.day ?? today()),
     [priority, setPriority] = useState<Priority>('normal'),
     [rows, setRows] = useState<Row[]>(() => [newRow('task')])
   const mutation = useMutation()
   const items = pointsOf(rows)
-  const change =
-    mode === 'agent'
-      ? { agent_id: agent }
-      : mode === 'day'
-        ? { day }
-        : mode === 'priority'
-          ? { priority }
-          : { items: items.map(({ kind, label }) => ({ kind, label })) }
+  const bulkChange = () => {
+    if (mode === 'agent') return { agent_id: agent }
+    if (mode === 'day') return { day }
+    if (mode === 'priority') return { priority }
+    return { items: items.map(({ kind, label }) => ({ kind, label })) }
+  }
+  const missing: Record<BulkMode, boolean> = { agent: !agent, day: !day, priority: false, items: !items.length }
   return (
     <Editor
       title={bulkTitles[mode] + ' · ' + plural(tasks.length, 'tâche', 'tâches')}
@@ -772,21 +788,21 @@ function BulkEditor({
       close={close}
       busy={mutation.busy}
       error={mutation.error}
-      disabled={(mode === 'agent' && !agent) || (mode === 'day' && !day) || (mode === 'items' && !items.length)}
-      submit={() =>
-        void mutation.run(async () => {
-          const result = await call((client) =>
-            client.cleaning.bulk({ payload: { task_ids: tasks.map((task) => task.id), ...change } }),
-          )
+      disabled={missing[mode]}
+      submit={() => {
+        return void mutation.run(async () => {
+          const result = await call(client => {
+            return client.cleaning.bulk({ payload: { task_ids: tasks.map(task => task.id), ...bulkChange() } })
+          })
           if (mode === 'agent') rememberAgent(agent)
           saved(result.updated, result.skipped)
         })
-      }
+      }}
     >
       <Text color="secondary">
         {tasks
           .slice(0, 12)
-          .map((task) => shortTarget(task) + ' (' + dateLabel(task.day) + ')')
+          .map(task => shortTarget(task) + ' (' + dateLabel(task.day) + ')')
           .join(', ') + (tasks.length > 12 ? '…' : '')}
       </Text>
       {mode === 'agent' && <AgentField agents={options.agents} value={agent} onChange={setAgent} />}
@@ -810,65 +826,63 @@ function BulkEditor({
   )
 }
 
-function OrderEditor({
-  date,
-  tasks,
-  close,
-  saved,
-}: {
+interface OrderEditorProps {
   date: string
   tasks: readonly CleaningTask[]
   close: () => void
   saved: () => void
-}) {
+}
+
+function OrderEditor({ date, tasks, close, saved }: OrderEditorProps) {
   const [list, setList] = useState([...tasks])
   const mutation = useMutation()
-  const move = (index: number, offset: number) =>
-    setList((current) => {
+  const move = (index: number, offset: number) => {
+    return setList(current => {
       const next = [...current]
       const [task] = next.splice(index, 1)
       next.splice(index + offset, 0, task!)
       return next
     })
+  }
   return (
     <Editor
       title={'Ordre de passage du ' + dayLabel(date)}
       close={close}
       busy={mutation.busy}
       error={mutation.error}
-      submit={() =>
-        void mutation.run(
-          () =>
-            call((client) => client.cleaning.order({ payload: { day: date, task_ids: list.map((task) => task.id) } })),
-          saved,
-        )
-      }
+      submit={() => {
+        return void mutation.run(() => {
+          return call(client => client.cleaning.order({ payload: { day: date, task_ids: list.map(task => task.id) } }))
+        }, saved)
+      }}
     >
       <Text color="secondary">
         Les ménages prévus s’affichent dans cet ordre pour les agents. Un ménage déplacé à un autre jour perd sa place.
       </Text>
       <List hasDividers>
-        {list.map((task, index) => (
-          <ListItem
-            key={task.id}
-            label={index + 1 + '. ' + taskLot(task)}
-            description={task.agent_name + ' · ' + (task.template_name || 'Sans fiche')}
-            endContent={
-              <HStack gap={1} vAlign="center">
-                <PriorityToken priority={task.priority} />
-                <MoreMenu
-                  label={'Déplacer ' + taskLot(task)}
-                  alignment="end"
-                  presentation="adaptive"
-                  items={[
-                    ...(index > 0 ? [{ label: 'Avancer', onClick: () => move(index, -1) }] : []),
-                    ...(index < list.length - 1 ? [{ label: 'Reculer', onClick: () => move(index, 1) }] : []),
-                  ]}
-                />
-              </HStack>
-            }
-          />
-        ))}
+        {list.map((task, index) => {
+          return (
+            <ListItem
+              key={task.id}
+              label={index + 1 + '. ' + taskLot(task)}
+              description={task.agent_name + ' · ' + (task.template_name || 'Sans fiche')}
+              endContent={
+                <HStack gap={1} vAlign="center">
+                  <PriorityToken priority={task.priority} />
+                  <MoreMenu
+                    label={'Déplacer ' + taskLot(task)}
+                    alignment="end"
+                    presentation="adaptive"
+                    items={[
+                      ...(index > 0 ? [{ label: 'Avancer', onClick: () => move(index, -1) }] : []),
+                      ...(index < list.length - 1 ? [{ label: 'Reculer', onClick: () => move(index, 1) }] : []),
+                    ]}
+                  />
+                </HStack>
+              }
+            />
+          )
+        })}
       </List>
     </Editor>
   )
@@ -885,43 +899,43 @@ function Progress({ task }: { task: CleaningTask }) {
 }
 
 const selectionSpacer: TablePlugin<CleaningTask> = {
-  transformColumns: (columns) => [
-    { key: 'selection-spacer', header: '', width: pixel(36), resizable: false, renderCell: () => null },
-    ...columns,
-  ],
+  transformColumns: columns => {
+    return [
+      { key: 'selection-spacer', header: '', width: pixel(36), resizable: false, renderCell: () => null },
+      ...columns,
+    ]
+  },
 }
 
-function DayTable({
-  date,
-  tasks,
-  selected,
-  select,
-  order,
-}: {
+interface DayTableProps {
   date: string
   tasks: readonly CleaningTask[]
   selected: ReadonlySet<string>
   select: (ids: readonly string[], isSelected: boolean) => void
   order: (date: string, tasks: readonly CleaningTask[]) => void
-}) {
-  const movable = tasks.filter((task) => task.status === 'planned')
-  const all = movable.length > 0 && movable.every((task) => selected.has(task.id))
+}
+
+function DayTable({ date, tasks, selected, select, order }: DayTableProps) {
+  const movable = tasks.filter(task => task.status === 'planned')
+  const all = movable.length > 0 && movable.every(task => selected.has(task.id))
   const selection = useTableSelection<CleaningTask>({
-    getIsItemSelected: (task) => selected.has(task.id),
+    getIsItemSelected: task => selected.has(task.id),
     onSelectItem: ({ item, isSelected }) => select([item.id], isSelected),
-    onSelectAll: ({ isAllSelected }) =>
-      select(
-        movable.map((task) => task.id),
+    onSelectAll: ({ isAllSelected }) => {
+      return select(
+        movable.map(task => task.id),
         isAllSelected,
-      ),
+      )
+    },
     getIsAllSelected: () => all,
-    getIsIndeterminate: () => !all && movable.some((task) => selected.has(task.id)),
-    getIsItemSelectable: (task) => task.status === 'planned',
+    getIsIndeterminate: () => !all && movable.some(task => selected.has(task.id)),
+    getIsItemSelectable: task => task.status === 'planned',
     getRowLabel: taskLot,
   })
   const mobile = useMobile()
-  const rank = (task: CleaningTask) =>
-    task.status === 'planned' && task.position !== null ? movable.indexOf(task) + 1 + '. ' : ''
+  const rank = (task: CleaningTask) => {
+    return task.status === 'planned' && task.position !== null ? movable.indexOf(task) + 1 + '. ' : ''
+  }
   return (
     <VStack gap={2}>
       <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
@@ -940,38 +954,40 @@ function DayTable({
       </HStack>
       {mobile ? (
         <List hasDividers>
-          {tasks.map((task) => (
-            <ListItem
-              key={task.id}
-              href={'#cleaning/' + task.id}
-              label={rank(task) + taskLot(task)}
-              description={[
-                task.agent_name,
-                task.total ? task.handled + '/' + task.total + ' points' : 'Sans checklist',
-                task.issues ? plural(task.issues, 'anomalie', 'anomalies') : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              startContent={
-                task.status === 'planned' ? (
-                  <CheckboxInput
-                    label={'Sélectionner ' + taskLot(task)}
-                    isLabelHidden
-                    value={selected.has(task.id)}
-                    onChange={(checked) => select([task.id], checked)}
-                  />
-                ) : undefined
-              }
-              endContent={
-                <VStack gap={1} hAlign="end">
-                  <StateToken state={task.status} />
-                  <ArrivalToken task={task} />
-                  <ReviewToken task={task} />
-                  {task.priority !== 'normal' && <PriorityToken priority={task.priority} />}
-                </VStack>
-              }
-            />
-          ))}
+          {tasks.map(task => {
+            return (
+              <ListItem
+                key={task.id}
+                href={'#cleaning/' + task.id}
+                label={rank(task) + taskLot(task)}
+                description={[
+                  task.agent_name,
+                  task.total ? task.handled + '/' + task.total + ' points' : 'Sans checklist',
+                  task.issues ? plural(task.issues, 'anomalie', 'anomalies') : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                startContent={
+                  task.status === 'planned' ? (
+                    <CheckboxInput
+                      label={'Sélectionner ' + taskLot(task)}
+                      isLabelHidden
+                      value={selected.has(task.id)}
+                      onChange={checked => select([task.id], checked)}
+                    />
+                  ) : undefined
+                }
+                endContent={
+                  <VStack gap={1} hAlign="end">
+                    <StateToken state={task.status} />
+                    <ArrivalToken task={task} />
+                    <ReviewToken task={task} />
+                    {task.priority !== 'normal' && <PriorityToken priority={task.priority} />}
+                  </VStack>
+                }
+              />
+            )
+          })}
         </List>
       ) : (
         <Table
@@ -985,40 +1001,42 @@ function DayTable({
               key: 'lot_number',
               header: 'Lot',
               width: proportional(2, { minWidth: 140 }),
-              renderCell: (task) => (
-                <VStack gap={1}>
-                  <Link href={'#cleaning/' + task.id}>{rank(task) + taskLot(task)}</Link>
-                  <HStack gap={1} vAlign="center" wrap="wrap">
-                    <Text type="supporting">{task.template_name || 'Sans fiche'}</Text>
-                    <CleaningTypeToken type={task.type} />
-                    <ArrivalToken task={task} />
-                  </HStack>
-                </VStack>
-              ),
+              renderCell: task => {
+                return (
+                  <VStack gap={1}>
+                    <Link href={'#cleaning/' + task.id}>{rank(task) + taskLot(task)}</Link>
+                    <HStack gap={1} vAlign="center" wrap="wrap">
+                      <Text type="supporting">{task.template_name || 'Sans fiche'}</Text>
+                      <CleaningTypeToken type={task.type} />
+                      <ArrivalToken task={task} />
+                    </HStack>
+                  </VStack>
+                )
+              },
             },
             {
               key: 'agent_name',
               header: 'Agent',
               width: proportional(1, { minWidth: 100 }),
-              renderCell: (task) => <Text>{task.agent_name}</Text>,
+              renderCell: task => <Text>{task.agent_name}</Text>,
             },
             {
               key: 'handled',
               header: 'Points traités',
               width: proportional(1, { minWidth: 110 }),
-              renderCell: (task) => <Progress task={task} />,
+              renderCell: task => <Progress task={task} />,
             },
             {
               key: 'priority',
               header: 'Priorité',
               width: proportional(1, { minWidth: 90 }),
-              renderCell: (task) => <PriorityToken priority={task.priority} />,
+              renderCell: task => <PriorityToken priority={task.priority} />,
             },
             {
               key: 'status',
               header: 'Statut',
               width: proportional(1, { minWidth: 120 }),
-              renderCell: (task) => <TaskState task={task} />,
+              renderCell: task => <TaskState task={task} />,
             },
           ]}
         />
@@ -1032,7 +1050,7 @@ export function LotCleaning({ lotId, archived }: { lotId: string; archived: bool
     [planning, setPlanning] = useState(false),
     [success, setSuccess] = useState('')
   const load = useCallback(
-    () => call((client) => client.cleaning.lotTasks({ params: { id: lotId }, query: { page } })),
+    () => call(client => client.cleaning.lotTasks({ params: { id: lotId }, query: { page } })),
     [lotId, page],
   )
   const result = useQuery(`lot-cleaning:${lotId}:${page}`, load)
@@ -1062,66 +1080,66 @@ export function LotCleaning({ lotId, archived }: { lotId: string; archived: bool
         )}
       </HStack>
       <Feedback success={success} error={options.error} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : result.data.items.length ? (
-        <Table
-          data={[...result.data.items]}
-          idKey="id"
-          rowCount={result.data.total}
-          rowIndexStart={(page - 1) * 20 + 1}
-          hasHover
-          plugins={{ pagination, open: openTask }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'day',
-              header: 'Jour',
-              width: proportional(1),
-              renderCell: (task) => <Link href={'#cleaning/' + task.id}>{dateLabel(task.day)}</Link>,
-            },
-            {
-              key: 'agent_name',
-              header: 'Agent',
-              width: proportional(1),
-              renderCell: (task) => <Text>{task.agent_name}</Text>,
-            },
-            {
-              key: 'template_name',
-              header: 'Fiche',
-              width: proportional(1),
-              renderCell: (task) => <Text>{task.template_name || 'Sans fiche'}</Text>,
-            },
-            {
-              key: 'handled',
-              header: 'Points traités',
-              width: proportional(1),
-              renderCell: (task) => <Progress task={task} />,
-            },
-            {
-              key: 'priority',
-              header: 'Priorité',
-              width: proportional(1),
-              renderCell: (task) => <PriorityToken priority={task.priority} />,
-            },
-            {
-              key: 'status',
-              header: 'Statut',
-              width: proportional(1),
-              renderCell: (task) => <TaskState task={task} />,
-            },
-          ]}
-        />
-      ) : (
-        <Text>Aucun ménage enregistré pour ce lot.</Text>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (result.data.items.length ? (
+          <Table
+            data={[...result.data.items]}
+            idKey="id"
+            rowCount={result.data.total}
+            rowIndexStart={(page - 1) * 20 + 1}
+            hasHover
+            plugins={{ pagination, open: openTask }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'day',
+                header: 'Jour',
+                width: proportional(1),
+                renderCell: task => <Link href={'#cleaning/' + task.id}>{dateLabel(task.day)}</Link>,
+              },
+              {
+                key: 'agent_name',
+                header: 'Agent',
+                width: proportional(1),
+                renderCell: task => <Text>{task.agent_name}</Text>,
+              },
+              {
+                key: 'template_name',
+                header: 'Fiche',
+                width: proportional(1),
+                renderCell: task => <Text>{task.template_name || 'Sans fiche'}</Text>,
+              },
+              {
+                key: 'handled',
+                header: 'Points traités',
+                width: proportional(1),
+                renderCell: task => <Progress task={task} />,
+              },
+              {
+                key: 'priority',
+                header: 'Priorité',
+                width: proportional(1),
+                renderCell: task => <PriorityToken priority={task.priority} />,
+              },
+              {
+                key: 'status',
+                header: 'Statut',
+                width: proportional(1),
+                renderCell: task => <TaskState task={task} />,
+              },
+            ]}
+          />
+        ) : (
+          <Text>Aucun ménage enregistré pour ce lot.</Text>
+        ))}
       {planning && options.data && (
         <PlanEditor
           options={options.data}
           day={today()}
           lotIds={[lotId]}
           close={() => setPlanning(false)}
-          saved={(created) => {
+          saved={created => {
             setPlanning(false)
             setSuccess(created > 1 ? created + ' tâches planifiées.' : 'Tâche planifiée.')
             setPage(1)
@@ -1133,24 +1151,30 @@ export function LotCleaning({ lotId, archived }: { lotId: string; archived: bool
   )
 }
 
-const plannedMessage = (created: number, skipped: readonly string[]) =>
-  plural(created, 'tâche planifiée', 'tâches planifiées') +
-  (skipped.length ? ' ; déjà prévus, ignorés : ' + skipped.join(', ') : '') +
-  '.'
-const bulkMessage = (updated: number, skipped: number) =>
-  plural(updated, 'tâche modifiée', 'tâches modifiées') +
-  (skipped
-    ? ' ; ' + plural(skipped, 'tâche terminée ou annulée ignorée', 'tâches terminées ou annulées ignorées')
-    : '') +
-  '.'
+const plannedMessage = (created: number, skipped: readonly string[]) => {
+  return (
+    plural(created, 'tâche planifiée', 'tâches planifiées') +
+    (skipped.length ? ' ; déjà prévus, ignorés : ' + skipped.join(', ') : '') +
+    '.'
+  )
+}
+const bulkMessage = (updated: number, skipped: number) => {
+  return (
+    plural(updated, 'tâche modifiée', 'tâches modifiées') +
+    (skipped
+      ? ' ; ' + plural(skipped, 'tâche terminée ou annulée ignorée', 'tâches terminées ou annulées ignorées')
+      : '') +
+    '.'
+  )
+}
 
 function MyDay({ me }: { me: Me }) {
   const [date, setDate] = useHashParam('date', today())
   const result = useCleaningDay(me.id, me.name, date)
   const outbox = useOutbox(me.id)
-  const tasks = (result.data?.tasks ?? []).map((detail) => detail.task)
-  const todo = tasks.filter((task) => task.status === 'planned'),
-    done = tasks.filter((task) => task.status === 'done')
+  const tasks = (result.data?.tasks ?? []).map(detail => detail.task)
+  const todo = tasks.filter(task => task.status === 'planned'),
+    done = tasks.filter(task => task.status === 'done')
   return (
     <PageLayout
       header={
@@ -1173,78 +1197,82 @@ function MyDay({ me }: { me: Me }) {
         <Text weight="semibold">{dayLabel(date)}</Text>
       </HStack>
       <OfflineStatus userId={me.id} outbox={outbox} savedAt={result.savedAt} />
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : !todo.length && !done.length ? (
-        <Text>Aucun ménage prévu ce jour.</Text>
-      ) : (
-        <>
-          <ProgressBar
-            label="Lots terminés"
-            value={done.length}
-            max={todo.length + done.length}
-            hasValueLabel
-            formatValueLabel={(value, max) => value + '/' + max}
-            variant={todo.length ? 'accent' : 'success'}
-          />
-          {todo.length ? (
-            <VStack gap={3}>
-              {todo.map((task, index) => (
-                <ClickableCard
-                  key={task.id}
-                  label={'Ouvrir ' + taskLot(task)}
-                  href={'#cleaning/' + task.id}
-                  variant={index === 0 ? 'blue' : 'default'}
-                  elevation="low"
-                >
-                  <VStack gap={2}>
-                    <HStack gap={2} vAlign="center" wrap="wrap">
-                      <Heading level={2}>{index + 1 + '. ' + taskLot(task)}</Heading>
-                      {index === 0 && <Token label="Prochain lot" color="blue" size="sm" />}
-                      <ArrivalToken task={task} />
-                      <CleaningTypeToken type={task.type} />
-                      <ReviewToken task={task} />
-                      {task.priority !== 'normal' && <PriorityToken priority={task.priority} />}
-                    </HStack>
-                    {task.total > 0 && (
-                      <ProgressBar
-                        label="Points traités"
-                        value={task.handled}
-                        max={task.total}
-                        hasValueLabel
-                        formatValueLabel={(value, max) => value + '/' + max}
-                      />
-                    )}
-                    {task.note && <Text>{'Consigne : ' + task.note.split('\n')[0]}</Text>}
-                  </VStack>
-                </ClickableCard>
-              ))}
-            </VStack>
-          ) : (
-            <Banner status="success" title="Journée terminée" description="Tous vos lots du jour sont faits." />
-          )}
-          {done.length > 0 && (
-            <List hasDividers header={<Heading level={2}>Terminés</Heading>}>
-              {done.map((task) => (
-                <ListItem
-                  key={task.id}
-                  label={taskLot(task)}
-                  href={'#cleaning/' + task.id}
-                  description={task.completed_at ? 'Terminé ' + timeLabel(task.completed_at) : undefined}
-                  endContent={
-                    <HStack gap={1} vAlign="center">
-                      {task.issues > 0 && (
-                        <Token label={plural(task.issues, 'anomalie', 'anomalies')} color="orange" size="sm" />
-                      )}
-                      <ReviewToken task={task} />
-                    </HStack>
-                  }
-                />
-              ))}
-            </List>
-          )}
-        </>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (!todo.length && !done.length ? (
+          <Text>Aucun ménage prévu ce jour.</Text>
+        ) : (
+          <>
+            <ProgressBar
+              label="Lots terminés"
+              value={done.length}
+              max={todo.length + done.length}
+              hasValueLabel
+              formatValueLabel={(value, max) => value + '/' + max}
+              variant={todo.length ? 'accent' : 'success'}
+            />
+            {todo.length ? (
+              <VStack gap={3}>
+                {todo.map((task, index) => {
+                  return (
+                    <ClickableCard
+                      key={task.id}
+                      label={'Ouvrir ' + taskLot(task)}
+                      href={'#cleaning/' + task.id}
+                      variant={index === 0 ? 'blue' : 'default'}
+                      elevation="low"
+                    >
+                      <VStack gap={2}>
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <Heading level={2}>{index + 1 + '. ' + taskLot(task)}</Heading>
+                          {index === 0 && <Token label="Prochain lot" color="blue" size="sm" />}
+                          <ArrivalToken task={task} />
+                          <CleaningTypeToken type={task.type} />
+                          <ReviewToken task={task} />
+                          {task.priority !== 'normal' && <PriorityToken priority={task.priority} />}
+                        </HStack>
+                        {task.total > 0 && (
+                          <ProgressBar
+                            label="Points traités"
+                            value={task.handled}
+                            max={task.total}
+                            hasValueLabel
+                            formatValueLabel={(value, max) => value + '/' + max}
+                          />
+                        )}
+                        {task.note && <Text>{'Consigne : ' + task.note.split('\n')[0]}</Text>}
+                      </VStack>
+                    </ClickableCard>
+                  )
+                })}
+              </VStack>
+            ) : (
+              <Banner status="success" title="Journée terminée" description="Tous vos lots du jour sont faits." />
+            )}
+            {done.length > 0 && (
+              <List hasDividers header={<Heading level={2}>Terminés</Heading>}>
+                {done.map(task => {
+                  return (
+                    <ListItem
+                      key={task.id}
+                      label={taskLot(task)}
+                      href={'#cleaning/' + task.id}
+                      description={task.completed_at ? 'Terminé ' + timeLabel(task.completed_at) : undefined}
+                      endContent={
+                        <HStack gap={1} vAlign="center">
+                          {task.issues > 0 && (
+                            <Token label={plural(task.issues, 'anomalie', 'anomalies')} color="orange" size="sm" />
+                          )}
+                          <ReviewToken task={task} />
+                        </HStack>
+                      }
+                    />
+                  )
+                })}
+              </List>
+            )}
+          </>
+        ))}
     </PageLayout>
   )
 }
@@ -1270,37 +1298,35 @@ function Planning() {
     from = week ? monday(date) : date,
     to = week ? addDays(from, 6) : date,
     step = week ? 7 : 1
-  const load = useCallback(
-    () =>
-      call((client) =>
-        client.cleaning.tasks({
-          query: {
-            from,
-            to,
-            ...(agent ? { agent } : {}),
-            ...(priority !== 'all' ? { priority } : {}),
-            ...(review !== 'all' ? { review } : {}),
-          },
-        }),
-      ),
-    [from, to, agent, priority, review],
-  )
+  const load = useCallback(() => {
+    return call(client => {
+      return client.cleaning.tasks({
+        query: {
+          from,
+          to,
+          ...(agent ? { agent } : {}),
+          ...(priority !== 'all' ? { priority } : {}),
+          ...(review !== 'all' ? { review } : {}),
+        },
+      })
+    })
+  }, [from, to, agent, priority, review])
   const result = useQuery(`cleaning:${from}:${to}:${agent}:${priority}:${review}`, load)
   const options = useQuery<CleaningOptions | null>('cleaning-options', loadOptions)
   const readyDay = week ? today() : date
   const loadReadiness = useCallback(
-    () => call((client) => client.cleaning.readiness({ query: { day: readyDay } })),
+    () => call(client => client.cleaning.readiness({ query: { day: readyDay } })),
     [readyDay],
   )
   const readiness = useQuery('cleaning-readiness:' + readyDay, loadReadiness)
   const mutation = useMutation()
   const tasks = result.data ?? []
-  const active = tasks.filter((task) => task.status !== 'cancelled')
-  const done = active.filter((task) => task.status === 'done').length
+  const active = tasks.filter(task => task.status !== 'cancelled')
+  const done = active.filter(task => task.status === 'done').length
   const issues = active.reduce((sum, task) => sum + task.issues, 0)
-  const toReview = active.filter((task) => task.status === 'done' && !task.review).length
+  const toReview = active.filter(task => task.status === 'done' && !task.review).length
   const filtered = [agent, priority !== 'all', review !== 'all'].filter(Boolean).length
-  const agentName = options.data?.agents.find((item) => item.id === agent)?.name
+  const agentName = options.data?.agents.find(item => item.id === agent)?.name
   const filterTags = filtered > 0 && (
     <>
       {agent && <Token label={'Agent : ' + (agentName ?? '…')} size="sm" onRemove={() => setAgent('')} />}
@@ -1321,10 +1347,10 @@ function Planning() {
       />
     </>
   )
-  const movable = tasks.filter((task) => task.status === 'planned')
-  const chosen = movable.filter((task) => selected.has(task.id))
-  const select = (ids: readonly string[], isSelected: boolean) =>
-    setSelected((current) => {
+  const movable = tasks.filter(task => task.status === 'planned')
+  const chosen = movable.filter(task => selected.has(task.id))
+  const select = (ids: readonly string[], isSelected: boolean) => {
+    return setSelected(current => {
       const next = new Set(current)
       for (const id of ids) {
         if (isSelected) next.add(id)
@@ -1332,6 +1358,7 @@ function Planning() {
       }
       return next
     })
+  }
   const clear = () => setSelected(new Set())
   const changed = (message: string) => {
     setBulk(null)
@@ -1340,7 +1367,60 @@ function Planning() {
     setSuccess(message)
     void result.refresh()
   }
-  const days = [...new Set(tasks.map((task) => task.day))]
+  const days = [...new Set(tasks.map(task => task.day))]
+  const selectionFooter = () => {
+    if (!chosen.length || !options.data) return undefined
+    if (mobile)
+      return (
+        <HStack gap={2} vAlign="center" hAlign="between">
+          <Text weight="semibold">{plural(chosen.length, 'sélectionnée', 'sélectionnées')}</Text>
+          <HStack gap={2}>
+            <Button label="Désélectionner" variant="ghost" onClick={clear} />
+            <DropdownMenu
+              button={{ label: 'Modifier', variant: 'primary' }}
+              presentation="adaptive"
+              alignment="end"
+              placement="above"
+              items={[
+                { label: 'Réaffecter', onClick: () => setBulk('agent') },
+                { label: 'Changer le jour', onClick: () => setBulk('day') },
+                { label: 'Priorité', onClick: () => setBulk('priority') },
+                { label: 'Ajouter des points', onClick: () => setBulk('items') },
+                { type: 'divider' },
+                { label: 'Annuler les tâches', variant: 'destructive', onClick: () => setCancelling(true) },
+              ]}
+            />
+          </HStack>
+        </HStack>
+      )
+    return (
+      <TableSelectionToolbar
+        selection={{
+          selectedKeys: new Set(chosen.map(task => task.id)),
+          selectedCount: chosen.length,
+          hasSelection: true,
+          clearSelection: clear,
+        }}
+        label="Actions groupées"
+        renderSelectionLabel={count => plural(count, 'tâche sélectionnée', 'tâches sélectionnées')}
+        clearLabel="Désélectionner"
+        size="md"
+        startContent={
+          <HStack gap={2} wrap="wrap">
+            <Button label="Réaffecter" onClick={() => setBulk('agent')} />
+            <Button label="Changer le jour" onClick={() => setBulk('day')} />
+            <Button label="Priorité" onClick={() => setBulk('priority')} />
+            <Button label="Ajouter des points" onClick={() => setBulk('items')} />
+            <Button label="Annuler" variant="destructive" onClick={() => setCancelling(true)} />
+          </HStack>
+        }
+      />
+    )
+  }
+  const emptyPlanning = () => {
+    if (review !== 'all') return 'Aucun ménage « ' + reviewFilters[review] + ' » sur cette période.'
+    return week ? 'Aucun ménage prévu cette semaine.' : 'Aucun ménage prévu ce jour.'
+  }
   return (
     <PageLayout
       header={
@@ -1354,52 +1434,7 @@ function Planning() {
           />
         </HStack>
       }
-      footer={
-        chosen.length > 0 && options.data && mobile ? (
-          <HStack gap={2} vAlign="center" hAlign="between">
-            <Text weight="semibold">{plural(chosen.length, 'sélectionnée', 'sélectionnées')}</Text>
-            <HStack gap={2}>
-              <Button label="Désélectionner" variant="ghost" onClick={clear} />
-              <DropdownMenu
-                button={{ label: 'Modifier', variant: 'primary' }}
-                presentation="adaptive"
-                alignment="end"
-                placement="above"
-                items={[
-                  { label: 'Réaffecter', onClick: () => setBulk('agent') },
-                  { label: 'Changer le jour', onClick: () => setBulk('day') },
-                  { label: 'Priorité', onClick: () => setBulk('priority') },
-                  { label: 'Ajouter des points', onClick: () => setBulk('items') },
-                  { type: 'divider' },
-                  { label: 'Annuler les tâches', variant: 'destructive', onClick: () => setCancelling(true) },
-                ]}
-              />
-            </HStack>
-          </HStack>
-        ) : chosen.length > 0 && options.data ? (
-          <TableSelectionToolbar
-            selection={{
-              selectedKeys: new Set(chosen.map((task) => task.id)),
-              selectedCount: chosen.length,
-              hasSelection: true,
-              clearSelection: clear,
-            }}
-            label="Actions groupées"
-            renderSelectionLabel={(count) => plural(count, 'tâche sélectionnée', 'tâches sélectionnées')}
-            clearLabel="Désélectionner"
-            size="md"
-            startContent={
-              <HStack gap={2} wrap="wrap">
-                <Button label="Réaffecter" onClick={() => setBulk('agent')} />
-                <Button label="Changer le jour" onClick={() => setBulk('day')} />
-                <Button label="Priorité" onClick={() => setBulk('priority')} />
-                <Button label="Ajouter des points" onClick={() => setBulk('items')} />
-                <Button label="Annuler" variant="destructive" onClick={() => setCancelling(true)} />
-              </HStack>
-            }
-          />
-        ) : undefined
-      }
+      footer={selectionFooter()}
     >
       <Toolbar
         label="Période et filtres du planning"
@@ -1454,7 +1489,7 @@ function Planning() {
                   <DateField
                     label="Aller à la date"
                     value={date}
-                    onChange={(value) => {
+                    onChange={value => {
                       if (value) setDate(value)
                     }}
                   />
@@ -1462,10 +1497,10 @@ function Planning() {
                     <Selector
                       label="Agent"
                       value={agent || 'all'}
-                      onChange={(value) => setAgent(value === 'all' ? '' : value)}
+                      onChange={value => setAgent(value === 'all' ? '' : value)}
                       options={[
                         { value: 'all', label: 'Tous les agents' },
-                        ...options.data.agents.map((item) => ({ value: item.id, label: item.name })),
+                        ...options.data.agents.map(item => ({ value: item.id, label: item.name })),
                       ]}
                     />
                   )}
@@ -1473,9 +1508,9 @@ function Planning() {
                   <Selector
                     label="Vérification"
                     value={review}
-                    onChange={(value) =>
-                      setReview(Object.hasOwn(reviewFilters, value) ? (value as CleaningReviewFilter) : 'all')
-                    }
+                    onChange={value => {
+                      return setReview(Object.hasOwn(reviewFilters, value) ? (value as CleaningReviewFilter) : 'all')
+                    }}
                     options={[
                       { value: 'all', label: 'Toutes' },
                       ...Object.entries(reviewFilters).map(([value, label]) => ({ value, label })),
@@ -1513,14 +1548,14 @@ function Planning() {
               ? 'Tout désélectionner'
               : 'Sélectionner les ' + movable.length + ' tâches prévues'
           }
-          onClick={() =>
-            chosen.length === movable.length
+          onClick={() => {
+            return chosen.length === movable.length
               ? clear()
               : select(
-                  movable.map((task) => task.id),
+                  movable.map(task => task.id),
                   true,
                 )
-          }
+          }}
         />
       )}
       <Feedback success={success} error={options.error} />
@@ -1539,32 +1574,28 @@ function Planning() {
         >
           <ReadinessPanel
             readiness={readiness.data}
-            plan={options.data ? (lotIds) => setPlanning({ lotIds, type: 'departure' }) : undefined}
+            plan={options.data ? lotIds => setPlanning({ lotIds, type: 'departure' }) : undefined}
           />
         </Collapsible>
       )}
-      {!result.data ? (
-        <Loading error={result.error} retry={() => void result.refresh()} />
-      ) : days.length ? (
-        days.map((day) => (
-          <DayTable
-            key={day}
-            date={day}
-            tasks={tasks.filter((task) => task.day === day)}
-            selected={selected}
-            select={select}
-            order={(target, list) => setOrdering({ date: target, tasks: list })}
-          />
-        ))
-      ) : (
-        <Text>
-          {review !== 'all'
-            ? 'Aucun ménage « ' + reviewFilters[review] + ' » sur cette période.'
-            : week
-              ? 'Aucun ménage prévu cette semaine.'
-              : 'Aucun ménage prévu ce jour.'}
-        </Text>
-      )}
+      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
+      {result.data &&
+        (days.length ? (
+          days.map(day => {
+            return (
+              <DayTable
+                key={day}
+                date={day}
+                tasks={tasks.filter(task => task.day === day)}
+                selected={selected}
+                select={select}
+                order={(target, list) => setOrdering({ date: target, tasks: list })}
+              />
+            )
+          })
+        ) : (
+          <Text>{emptyPlanning()}</Text>
+        ))}
       {ordering && (
         <OrderEditor
           date={ordering.date}
@@ -1589,7 +1620,7 @@ function Planning() {
       {cancelling && (
         <AlertDialog
           isOpen
-          onOpenChange={(open) => {
+          onOpenChange={open => {
             if (!open && !mutation.busy) setCancelling(false)
           }}
           title={'Annuler ' + plural(chosen.length, 'ménage', 'ménages') + ' ?'}
@@ -1600,18 +1631,18 @@ function Planning() {
           actionLabel="Annuler les tâches"
           cancelLabel="Garder"
           isActionLoading={mutation.busy}
-          onAction={() =>
-            void mutation.run(async () => {
-              const outcome = await call((client) =>
-                client.cleaning.bulk({ payload: { task_ids: chosen.map((task) => task.id), cancel: true } }),
-              )
+          onAction={() => {
+            return void mutation.run(async () => {
+              const outcome = await call(client => {
+                return client.cleaning.bulk({ payload: { task_ids: chosen.map(task => task.id), cancel: true } })
+              })
               changed(
                 plural(outcome.updated, 'tâche annulée', 'tâches annulées') +
                   (outcome.skipped ? ' ; ' + plural(outcome.skipped, 'tâche ignorée', 'tâches ignorées') : '') +
                   '.',
               )
             })
-          }
+          }}
         />
       )}
       {planning && options.data && (
@@ -1634,17 +1665,14 @@ function Planning() {
   )
 }
 
-function TaskEditor({
-  task,
-  options,
-  close,
-  saved,
-}: {
+interface TaskEditorProps {
   task: CleaningTask
   options: CleaningOptions
   close: () => void
   saved: () => void
-}) {
+}
+
+function TaskEditor({ task, options, close, saved }: TaskEditorProps) {
   const [agent, setAgent] = useState(task.agent_id),
     [type, setType] = useState<CleaningType>(task.type),
     [day, setDay] = useState(task.day),
@@ -1658,23 +1686,21 @@ function TaskEditor({
       busy={mutation.busy}
       error={mutation.error}
       disabled={!agent || !day}
-      submit={() =>
-        void mutation.run(
-          () =>
-            call((client) =>
-              client.cleaning.update({
-                params: { id: task.id },
-                payload: { agent_id: agent, day, note, priority, type },
-              }),
-            ),
-          saved,
-        )
-      }
+      submit={() => {
+        return void mutation.run(() => {
+          return call(client => {
+            return client.cleaning.update({
+              params: { id: task.id },
+              payload: { agent_id: agent, day, note, priority, type },
+            })
+          })
+        }, saved)
+      }}
     >
       <Selector
         label="Type de ménage"
         value={type}
-        onChange={(value) => setType(CleaningType.literals.find((item) => item === value) ?? task.type)}
+        onChange={value => setType(CleaningType.literals.find(item => item === value) ?? task.type)}
         options={cleaningTypeOptions}
         presentation="adaptive"
       />
@@ -1686,17 +1712,14 @@ function TaskEditor({
   )
 }
 
-function TaskChecklistEditor({
-  taskId,
-  items,
-  close,
-  saved,
-}: {
+interface TaskChecklistEditorProps {
   taskId: string
   items: readonly CleaningItem[]
   close: () => void
   saved: () => void
-}) {
+}
+
+function TaskChecklistEditor({ taskId, items, close, saved }: TaskChecklistEditorProps) {
   const [rows, setRows] = useState<Row[]>(() => rowsOf(items))
   const mutation = useMutation()
   return (
@@ -1706,13 +1729,13 @@ function TaskChecklistEditor({
       close={close}
       busy={mutation.busy}
       error={mutation.error}
-      submit={() =>
-        void mutation.run(
-          () =>
-            call((client) => client.cleaning.checklist({ params: { id: taskId }, payload: { items: pointsOf(rows) } })),
-          saved,
-        )
-      }
+      submit={() => {
+        return void mutation.run(() => {
+          return call(client => {
+            return client.cleaning.checklist({ params: { id: taskId }, payload: { items: pointsOf(rows) } })
+          })
+        }, saved)
+      }}
     >
       <ChecklistEditor
         rows={rows}
@@ -1723,15 +1746,13 @@ function TaskChecklistEditor({
   )
 }
 
-function SaveAsTemplate({
-  items,
-  close,
-  saved,
-}: {
+interface SaveAsTemplateProps {
   items: readonly CleaningItem[]
   close: () => void
   saved: (id: string) => void
-}) {
+}
+
+function SaveAsTemplate({ items, close, saved }: SaveAsTemplateProps) {
   const [name, setName] = useState('')
   const mutation = useMutation()
   return (
@@ -1741,23 +1762,23 @@ function SaveAsTemplate({
       busy={mutation.busy}
       error={mutation.error}
       disabled={!name.trim()}
-      submit={() =>
-        void mutation.run(async () => {
-          const result = await call((client) =>
-            client.cleaning.createTemplate({
+      submit={() => {
+        return void mutation.run(async () => {
+          const result = await call(client => {
+            return client.cleaning.createTemplate({
               payload: {
                 name,
                 is_default: false,
-                items: kinds.flatMap((kind) =>
-                  items.filter((item) => item.kind === kind).map(({ label }) => ({ kind, label })),
-                ),
+                items: kinds.flatMap(kind => {
+                  return items.filter(item => item.kind === kind).map(({ label }) => ({ kind, label }))
+                }),
                 lot_ids: [],
               },
-            }),
-          )
+            })
+          })
           saved(result.id)
         })
-      }
+      }}
     >
       <TextInput label="Nom de la fiche" value={name} onChange={setName} isRequired hasAutoFocus />
       <Text color="secondary">{pointsSummary(items) + ', repris de cette tâche. Aucun lot n’y est rattaché.'}</Text>
@@ -1765,17 +1786,14 @@ function SaveAsTemplate({
   )
 }
 
-function IssueEditor({
-  item,
-  close,
-  saved,
-  save,
-}: {
+interface IssueEditorProps {
   item: CleaningItem
   close: () => void
   saved: () => void
   save?: (note: string) => void
-}) {
+}
+
+function IssueEditor({ item, close, saved, save }: IssueEditorProps) {
   const [note, setNote] = useState(item.state === 'issue' ? item.note : '')
   const mutation = useMutation()
   const title = item.kind === 'task' ? 'Non fait' : 'Anomalie'
@@ -1786,15 +1804,15 @@ function IssueEditor({
       close={close}
       busy={mutation.busy}
       error={mutation.error}
-      submit={() =>
-        save
+      submit={() => {
+        return save
           ? (save(note), saved())
-          : void mutation.run(
-              () =>
-                call((client) => client.cleaning.item({ params: { id: item.id }, payload: { state: 'issue', note } })),
-              saved,
-            )
-      }
+          : void mutation.run(() => {
+              return call(client => {
+                return client.cleaning.item({ params: { id: item.id }, payload: { state: 'issue', note } })
+              })
+            }, saved)
+      }}
     >
       <TextArea
         label={item.kind === 'task' ? 'Pourquoi ?' : 'Qu’avez-vous constaté ?'}
@@ -1808,21 +1826,16 @@ function IssueEditor({
   )
 }
 
-function FinishEditor({
-  task,
-  handled,
-  issues,
-  close,
-  saved,
-  save,
-}: {
+interface FinishEditorProps {
   task: CleaningTask
   handled: number
   issues: number
   close: () => void
   saved: () => void
   save?: (report: string) => void
-}) {
+}
+
+function FinishEditor({ task, handled, issues, close, saved, save }: FinishEditorProps) {
   const [report, setReport] = useState('')
   const mutation = useMutation()
   return (
@@ -1832,17 +1845,15 @@ function FinishEditor({
       close={close}
       busy={mutation.busy}
       error={mutation.error}
-      submit={() =>
-        save
+      submit={() => {
+        return save
           ? (save(report), saved())
-          : void mutation.run(
-              () =>
-                call((client) =>
-                  client.cleaning.status({ params: { id: task.id }, payload: { status: 'done', report } }),
-                ),
-              saved,
-            )
-      }
+          : void mutation.run(() => {
+              return call(client => {
+                return client.cleaning.status({ params: { id: task.id }, payload: { status: 'done', report } })
+              })
+            }, saved)
+      }}
     >
       <Text>
         {task.total
@@ -1859,17 +1870,14 @@ function FinishEditor({
   )
 }
 
-function CommentEditor({
-  task,
-  close,
-  saved,
-  save,
-}: {
+interface CommentEditorProps {
   task: CleaningTask
   close: () => void
   saved: () => void
   save?: (body: string) => void
-}) {
+}
+
+function CommentEditor({ task, close, saved, save }: CommentEditorProps) {
   const [body, setBody] = useState('')
   const mutation = useMutation()
   return (
@@ -1880,14 +1888,14 @@ function CommentEditor({
       busy={mutation.busy}
       error={mutation.error}
       disabled={!body.trim()}
-      submit={() =>
-        save
+      submit={() => {
+        return save
           ? (save(body.trim()), saved())
           : void mutation.run(
-              () => call((client) => client.cleaning.comment({ params: { id: task.id }, payload: { body } })),
+              () => call(client => client.cleaning.comment({ params: { id: task.id }, payload: { body } })),
               saved,
             )
-      }
+      }}
     >
       <Text color="secondary">Visible par l’équipe. La checklist et le statut ne changent pas.</Text>
       <TextArea
@@ -1902,19 +1910,15 @@ function CommentEditor({
   )
 }
 
-function ReviewEditor({
-  task,
-  items,
-  decision,
-  close,
-  saved,
-}: {
+interface ReviewEditorProps {
   task: CleaningTask
   items: readonly CleaningItem[]
   decision: 'approved' | 'revision'
   close: () => void
   saved: () => void
-}) {
+}
+
+function ReviewEditor({ task, items, decision, close, saved }: ReviewEditorProps) {
   const revision = decision === 'revision'
   const [comment, setComment] = useState(''),
     [day, setDay] = useState(task.day > today() ? task.day : today()),
@@ -1928,18 +1932,16 @@ function ReviewEditor({
       busy={mutation.busy}
       error={mutation.error}
       disabled={revision && (!comment.trim() || !day)}
-      submit={() =>
-        void mutation.run(
-          () =>
-            call((client) =>
-              client.cleaning.review({
-                params: { id: task.id },
-                payload: revision ? { decision, comment, day, item_ids: redo } : { decision, comment },
-              }),
-            ),
-          saved,
-        )
-      }
+      submit={() => {
+        return void mutation.run(() => {
+          return call(client => {
+            return client.cleaning.review({
+              params: { id: task.id },
+              payload: revision ? { decision, comment, day, item_ids: redo } : { decision, comment },
+            })
+          })
+        }, saved)
+      }}
     >
       <Text color="secondary">
         {revision
@@ -1961,7 +1963,7 @@ function ReviewEditor({
           label="Points à refaire"
           description="Ces points repassent à faire, avec votre commentaire. Les autres restent cochés."
           isOptional
-          options={items.map((item) => ({ value: item.id, label: kindTitles[item.kind] + ' · ' + item.label }))}
+          options={items.map(item => ({ value: item.id, label: kindTitles[item.kind] + ' · ' + item.label }))}
           value={redo}
           onChange={setRedo}
           placeholder="Aucun"
@@ -1971,6 +1973,10 @@ function ReviewEditor({
   )
 }
 
+const commentTokens: Partial<Record<CleaningCommentKind, ReactNode>> = {
+  approved: <Token label="Validé" color="green" size="sm" />,
+  revision: <Token label="À reprendre" color="red" size="sm" />,
+}
 const commentTitles: Record<CleaningCommentKind, string> = {
   note: 'Commentaire',
   approved: 'Validation',
@@ -1992,20 +1998,16 @@ function CommentThread({ comments, add }: { comments: readonly CleaningComment[]
       }
     >
       {comments.length ? (
-        comments.map((comment) => (
-          <ListItem
-            key={comment.id}
-            label={comment.body ? <Lines text={comment.body} /> : commentTitles[comment.kind]}
-            description={commentTitles[comment.kind] + ' · ' + comment.author + ', ' + timeLabel(comment.created_at)}
-            endContent={
-              comment.kind === 'approved' ? (
-                <Token label="Validé" color="green" size="sm" />
-              ) : comment.kind === 'revision' ? (
-                <Token label="À reprendre" color="red" size="sm" />
-              ) : undefined
-            }
-          />
-        ))
+        comments.map(comment => {
+          return (
+            <ListItem
+              key={comment.id}
+              label={comment.body ? <Lines text={comment.body} /> : commentTitles[comment.kind]}
+              description={commentTitles[comment.kind] + ' · ' + comment.author + ', ' + timeLabel(comment.created_at)}
+              endContent={commentTokens[comment.kind]}
+            />
+          )
+        })
       ) : (
         <ListItem label="Aucun commentaire pour l’instant." />
       )}
@@ -2013,15 +2015,7 @@ function CommentThread({ comments, add }: { comments: readonly CleaningComment[]
   )
 }
 
-function Checklist({
-  kind,
-  items,
-  editable,
-  setState,
-  report,
-  checkAll,
-  renderAction,
-}: {
+interface ChecklistProps {
   kind: CleaningItemKind
   items: readonly CleaningItem[]
   editable: boolean
@@ -2029,11 +2023,13 @@ function Checklist({
   report: (item: CleaningItem) => void
   checkAll: (kind: CleaningItemKind) => void
   renderAction?: (item: CleaningItem) => ReactNode
-}) {
+}
+
+function Checklist({ kind, items, editable, setState, report, checkAll, renderAction }: ChecklistProps) {
   const mobile = useMobile()
-  const list = items.filter((item) => item.kind === kind)
+  const list = items.filter(item => item.kind === kind)
   if (!list.length) return null
-  const todo = list.filter((item) => item.state === 'todo').length
+  const todo = list.filter(item => item.state === 'todo').length
   return (
     <List
       hasDividers
@@ -2055,34 +2051,38 @@ function Checklist({
         </HStack>
       }
     >
-      {list.map((item) => {
+      {list.map(item => {
         const trace =
           item.updated_by && item.updated_at ? item.updated_by + ', ' + timeLabel(item.updated_at) : undefined
-        const status =
-          item.state === 'issue' ? (
-            <VStack gap={1}>
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <Token label={stateLabels[kind].issue} color="orange" icon={<Icon icon={X} />} size="sm" />
-                {item.note && <Text weight="semibold">{item.note}</Text>}
-              </HStack>
-              {wrapped(trace, 'secondary')}
-            </VStack>
-          ) : item.state === 'todo' ? (
-            item.note && (
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <Token label="À reprendre" color="orange" size="sm" />
-                <Text weight="semibold">{item.note}</Text>
-              </HStack>
+        const itemStatus = () => {
+          if (item.state === 'issue')
+            return (
+              <VStack gap={1}>
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <Token label={stateLabels[kind].issue} color="orange" icon={<Icon icon={X} />} size="sm" />
+                  {item.note && <Text weight="semibold">{item.note}</Text>}
+                </HStack>
+                {wrapped(trace, 'secondary')}
+              </VStack>
             )
-          ) : (
-            wrapped(stateLabels[kind].done + (trace ? ' · ' + trace : ''), 'secondary')
-          )
-        const flag =
-          item.state === 'issue' ? (
-            <StatusDot variant="warning" label={stateLabels[kind].issue} icon={<Icon icon={X} />} />
-          ) : item.state === 'todo' && item.note ? (
-            <StatusDot variant="accent" label="À reprendre" />
-          ) : undefined
+          if (item.state === 'todo')
+            return (
+              item.note && (
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <Token label="À reprendre" color="orange" size="sm" />
+                  <Text weight="semibold">{item.note}</Text>
+                </HStack>
+              )
+            )
+          return wrapped(stateLabels[kind].done + (trace ? ' · ' + trace : ''), 'secondary')
+        }
+        const itemFlag = () => {
+          if (item.state === 'issue')
+            return <StatusDot variant="warning" label={stateLabels[kind].issue} icon={<Icon icon={X} />} />
+          return item.state === 'todo' && item.note ? <StatusDot variant="accent" label="À reprendre" /> : undefined
+        }
+        const status = itemStatus()
+        const flag = itemFlag()
         return (
           <ListItem
             key={item.id}
@@ -2129,11 +2129,7 @@ function Checklist({
               editable ? undefined : (
                 <HStack gap={1} vAlign="center">
                   {renderAction?.(item)}
-                  <Token
-                    label={stateLabels[kind][item.state]}
-                    color={item.state === 'issue' ? 'orange' : item.state === 'done' ? 'green' : 'default'}
-                    size="sm"
-                  />
+                  <Token label={stateLabels[kind][item.state]} color={itemColors[item.state] ?? 'default'} size="sm" />
                 </HStack>
               )
             }
@@ -2144,17 +2140,14 @@ function Checklist({
   )
 }
 
-function SupplyEditor({
-  task,
-  comment: initialComment,
-  close,
-  saved,
-}: {
+interface SupplyEditorProps {
   task: CleaningTask
   comment: string
   close: () => void
   saved: () => void
-}) {
+}
+
+function SupplyEditor({ task, comment: initialComment, close, saved }: SupplyEditorProps) {
   const [search, setSearch] = useState(''),
     [itemId, setItemId] = useState(''),
     [quantity, setQuantity] = useState(1),
@@ -2162,10 +2155,10 @@ function SupplyEditor({
       shortTarget(task) + ' · ménage du ' + dateLabel(task.day) + (initialComment ? ' · ' + initialComment : ''),
     )
   const query = search.trim()
-  const load = useCallback(() => call((client) => client.stock.list({ query: query ? { q: query } : {} })), [query])
+  const load = useCallback(() => call(client => client.stock.list({ query: query ? { q: query } : {} })), [query])
   const stock = useQuery('cleaning-supply:' + query, load)
   const mutation = useMutation()
-  const chosen = stock.data?.items.find((item) => item.id === itemId)
+  const chosen = stock.data?.items.find(item => item.id === itemId)
   const day = task.day > today() ? today() : task.day
   return (
     <Editor
@@ -2175,18 +2168,16 @@ function SupplyEditor({
       busy={mutation.busy}
       error={mutation.error || stock.error}
       disabled={!itemId || quantity < 1 || (chosen ? quantity > chosen.quantity : false)}
-      submit={() =>
-        void mutation.run(
-          () =>
-            call((client) =>
-              client.stock.move({
-                params: { id: itemId },
-                payload: { kind: 'out', quantity, occurred_on: day, comment, cleaning_task_id: task.id },
-              }),
-            ),
-          saved,
-        )
-      }
+      submit={() => {
+        return void mutation.run(() => {
+          return call(client => {
+            return client.stock.move({
+              params: { id: itemId },
+              payload: { kind: 'out', quantity, occurred_on: day, comment, cleaning_task_id: task.id },
+            })
+          })
+        }, saved)
+      }}
     >
       <TextInput
         label="Rechercher un article"
@@ -2202,16 +2193,18 @@ function SupplyEditor({
         onChange={setItemId}
         placeholder={stock.data?.items.length ? 'Choisir un article' : 'Aucun article trouvé'}
         presentation="adaptive"
-        options={(stock.data?.items ?? []).map((item) => ({
-          value: item.id,
-          label: item.name,
-          description: 'En stock : ' + item.quantity + (item.unit ? ' ' + item.unit : ''),
-        }))}
+        options={(stock.data?.items ?? []).map(item => {
+          return {
+            value: item.id,
+            label: item.name,
+            description: 'En stock : ' + item.quantity + (item.unit ? ' ' + item.unit : ''),
+          }
+        })}
       />
       <NumberInput
         label="Quantité sortie"
         value={quantity}
-        onChange={(value) => setQuantity(value ?? 0)}
+        onChange={value => setQuantity(value ?? 0)}
         min={1}
         max={1000000}
         isIntegerOnly
@@ -2235,13 +2228,11 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
     outbox = useOutbox(me.id)
   const day = detail.data?.task.day ?? '',
     agentId = detail.data?.task.agent_id ?? ''
-  const loadDay = useCallback(
-    () =>
-      manager && day
-        ? call((client) => client.cleaning.tasks({ query: { from: day, to: day, agent: agentId } }))
-        : Promise.resolve([]),
-    [manager, day, agentId],
-  )
+  const loadDay = useCallback(() => {
+    return manager && day
+      ? call(client => client.cleaning.tasks({ query: { from: day, to: day, agent: agentId } }))
+      : Promise.resolve([])
+  }, [manager, day, agentId])
   const sameDay = useQuery(manager && day ? `cleaning:${day}:${day}:${agentId}:all` : '', loadDay)
   const myDay = useCleaningDay(me.id, me.name, manager ? '' : day)
   const [dialog, setDialog] = useState<
@@ -2261,16 +2252,16 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
         <Loading error={detail.error} retry={() => void detail.refresh()} />
       </PageLayout>
     )
-  const items = detail.data.items.map((item) => (overrides[item.id] ? { ...item, state: overrides[item.id]! } : item))
+  const items = detail.data.items.map(item => (overrides[item.id] ? { ...item, state: overrides[item.id]! } : item))
   const editable = task.status === 'planned'
   const reviewable = manager && task.status === 'done' && task.review !== 'approved'
   const commentable = task.status !== 'cancelled'
-  const lastRevision = detail.data.comments.findLast((comment) => comment.kind === 'revision')
-  const handled = items.filter((item) => item.state !== 'todo').length,
-    issues = items.filter((item) => item.state === 'issue').length,
+  const lastRevision = detail.data.comments.findLast(comment => comment.kind === 'revision')
+  const handled = items.filter(item => item.state !== 'todo').length,
+    issues = items.filter(item => item.state === 'issue').length,
     remaining = items.length - handled
-  const next = (manager ? (sameDay.data ?? []) : (myDay.data?.tasks ?? []).map((other) => other.task)).find(
-    (other) => other.status === 'planned' && other.id !== task.id,
+  const next = (manager ? (sameDay.data ?? []) : (myDay.data?.tasks ?? []).map(other => other.task)).find(
+    other => other.status === 'planned' && other.id !== task.id,
   )
   const refreshed = (message: string) => {
     setDialog(null)
@@ -2290,64 +2281,71 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
       }
   const setState = (item: CleaningItem, state: CleaningItemState) => {
     if (queue) return queue({ kind: 'item', taskId: id, itemId: item.id, state, note: '' })
-    setOverrides((current) => ({ ...current, [item.id]: state }))
+    setOverrides(current => ({ ...current, [item.id]: state }))
     setFailure('')
     setSuccess('')
-    call((client) => client.cleaning.item({ params: { id: item.id }, payload: { state, note: '' } }))
+    call(client => client.cleaning.item({ params: { id: item.id }, payload: { state, note: '' } }))
       .then(async () => {
         await detail.refresh()
         void checkForChanges()
       })
       .catch((error: unknown) => setFailure(messageOf(error)))
-      .finally(() =>
-        setOverrides((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== item.id))),
-      )
+      .finally(() => {
+        return setOverrides(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== item.id)))
+      })
   }
-  const status = (target: 'planned' | 'cancelled', message: string) =>
-    run(
-      () => call((client) => client.cleaning.status({ params: { id }, payload: { status: target, report: '' } })),
+  const status = (target: 'planned' | 'cancelled', message: string) => {
+    return run(
+      () => call(client => client.cleaning.status({ params: { id }, payload: { status: target, report: '' } })),
       message,
     )
-  const footer = editable ? (
-    <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
-      <Text weight="semibold">
-        {remaining > 0
-          ? 'Il reste ' + plural(remaining, 'point', 'points') + ' à traiter'
-          : 'Tous les points sont traités'}
-      </Text>
-      <StackItem size={mobile ? 'fill' : undefined}>
-        <Button
-          label="Terminer le ménage"
-          variant="primary"
-          size="lg"
-          width={mobile ? '100%' : undefined}
-          isDisabled={remaining > 0 || mutation.busy}
-          onClick={() => setDialog('finish')}
-        />
-      </StackItem>
-    </HStack>
-  ) : task.status === 'done' ? (
-    <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
-      <Text weight="semibold">Ménage terminé</Text>
-      <StackItem size={mobile ? 'fill' : undefined}>
-        {next ? (
-          <Button
-            label={'Lot suivant : ' + taskLot(next)}
-            variant="primary"
-            size="lg"
-            width={mobile ? '100%' : undefined}
-            href={'#cleaning/' + next.id}
-          />
-        ) : (
-          <Button
-            label={manager ? 'Retour au planning' : 'Retour à ma journée'}
-            width={mobile ? '100%' : undefined}
-            href="#cleaning"
-          />
-        )}
-      </StackItem>
-    </HStack>
-  ) : undefined
+  }
+  const footerContent = () => {
+    if (editable)
+      return (
+        <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+          <Text weight="semibold">
+            {remaining > 0
+              ? 'Il reste ' + plural(remaining, 'point', 'points') + ' à traiter'
+              : 'Tous les points sont traités'}
+          </Text>
+          <StackItem size={mobile ? 'fill' : undefined}>
+            <Button
+              label="Terminer le ménage"
+              variant="primary"
+              size="lg"
+              width={mobile ? '100%' : undefined}
+              isDisabled={remaining > 0 || mutation.busy}
+              onClick={() => setDialog('finish')}
+            />
+          </StackItem>
+        </HStack>
+      )
+    if (task.status !== 'done') return undefined
+    return (
+      <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+        <Text weight="semibold">Ménage terminé</Text>
+        <StackItem size={mobile ? 'fill' : undefined}>
+          {next ? (
+            <Button
+              label={'Lot suivant : ' + taskLot(next)}
+              variant="primary"
+              size="lg"
+              width={mobile ? '100%' : undefined}
+              href={'#cleaning/' + next.id}
+            />
+          ) : (
+            <Button
+              label={manager ? 'Retour au planning' : 'Retour à ma journée'}
+              width={mobile ? '100%' : undefined}
+              href="#cleaning"
+            />
+          )}
+        </StackItem>
+      </HStack>
+    )
+  }
+  const footer = footerContent()
   const actions = [
     ...(reviewable
       ? [
@@ -2510,66 +2508,74 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
       ) : (
         <Text>Aucune checklist pour cette tâche.</Text>
       )}
-      {kinds.map((kind) => (
-        <Checklist
-          key={kind}
-          kind={kind}
-          items={items}
-          editable={editable}
-          setState={setState}
-          report={setIssue}
-          checkAll={(target) =>
-            queue
-              ? queue({ kind: 'checkAll', taskId: id, itemKind: target })
-              : run(() => call((client) => client.cleaning.checkAll({ params: { id }, payload: { kind: target } })), '')
-          }
-          renderAction={
-            manager
-              ? (item) =>
-                  item.issue_id ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      label={item.issue_status === 'open' ? 'Signalement ouvert' : 'Signalement traité'}
-                      href="#technical/signalements"
-                    />
-                  ) : item.state === 'issue' && task.status !== 'cancelled' ? (
-                    <MoreMenu
-                      label={'Suites pour ' + item.label}
-                      alignment="end"
-                      presentation="adaptive"
-                      isDisabled={mutation.busy}
-                      items={[
-                        {
-                          label: 'Créer un signalement technique',
-                          onClick: () =>
-                            run(
-                              () => call((client) => client.cleaning.createIssue({ params: { id: item.id } })),
-                              'Signalement créé : retrouvez-le dans Technique.',
-                            ),
-                        },
-                        {
-                          label: 'Sortie de stock',
-                          onClick: () => setSupply({ comment: item.label + (item.note ? ' : ' + item.note : '') }),
-                        },
-                      ]}
-                    />
-                  ) : null
-              : undefined
-          }
-        />
-      ))}
+      {kinds.map(kind => {
+        return (
+          <Checklist
+            key={kind}
+            kind={kind}
+            items={items}
+            editable={editable}
+            setState={setState}
+            report={setIssue}
+            checkAll={target => {
+              return queue
+                ? queue({ kind: 'checkAll', taskId: id, itemKind: target })
+                : run(() => call(client => client.cleaning.checkAll({ params: { id }, payload: { kind: target } })), '')
+            }}
+            renderAction={
+              manager
+                ? item => {
+                    if (item.issue_id)
+                      return (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          label={item.issue_status === 'open' ? 'Signalement ouvert' : 'Signalement traité'}
+                          href="#technical/signalements"
+                        />
+                      )
+                    return item.state === 'issue' && task.status !== 'cancelled' ? (
+                      <MoreMenu
+                        label={'Suites pour ' + item.label}
+                        alignment="end"
+                        presentation="adaptive"
+                        isDisabled={mutation.busy}
+                        items={[
+                          {
+                            label: 'Créer un signalement technique',
+                            onClick: () => {
+                              return run(
+                                () => call(client => client.cleaning.createIssue({ params: { id: item.id } })),
+                                'Signalement créé : retrouvez-le dans Technique.',
+                              )
+                            },
+                          },
+                          {
+                            label: 'Sortie de stock',
+                            onClick: () => setSupply({ comment: item.label + (item.note ? ' : ' + item.note : '') }),
+                          },
+                        ]}
+                      />
+                    ) : null
+                  }
+                : undefined
+            }
+          />
+        )
+      })}
       {manager && detail.data.supplies.length > 0 && (
         <List hasDividers header={<Heading level={2}>Sorties de stock</Heading>}>
-          {detail.data.supplies.map((entry) => (
-            <ListItem
-              key={entry.id}
-              label={entry.item_name}
-              href={'#stock/' + entry.item_id}
-              description={[dateLabel(entry.occurred_on), entry.actor, entry.comment].filter(Boolean).join(' · ')}
-              endContent={<Badge label={entry.quantity + (entry.unit ? ' ' + entry.unit : '')} />}
-            />
-          ))}
+          {detail.data.supplies.map(entry => {
+            return (
+              <ListItem
+                key={entry.id}
+                label={entry.item_name}
+                href={'#stock/' + entry.item_id}
+                description={[dateLabel(entry.occurred_on), entry.actor, entry.comment].filter(Boolean).join(' · ')}
+                endContent={<Badge label={entry.quantity + (entry.unit ? ' ' + entry.unit : '')} />}
+              />
+            )
+          })}
         </List>
       )}
       <CommentThread comments={detail.data.comments} add={commentable ? () => setDialog('comment') : undefined} />
@@ -2578,7 +2584,7 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
           task={task}
           close={() => setDialog(null)}
           saved={() => refreshed('Commentaire ajouté.')}
-          save={queue && ((body) => queue({ kind: 'comment', taskId: id, body }))}
+          save={queue && (body => queue({ kind: 'comment', taskId: id, body }))}
         />
       )}
       {supply && (
@@ -2598,9 +2604,9 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
           items={detail.data.items}
           decision={dialog}
           close={() => setDialog(null)}
-          saved={() =>
-            refreshed(dialog === 'approved' ? 'Ménage validé.' : 'Reprise demandée à ' + task.agent_name + '.')
-          }
+          saved={() => {
+            return refreshed(dialog === 'approved' ? 'Ménage validé.' : 'Reprise demandée à ' + task.agent_name + '.')
+          }}
         />
       )}
       {dialog === 'edit' && options.data && (
@@ -2623,7 +2629,7 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
         <SaveAsTemplate
           items={detail.data.items}
           close={() => setDialog(null)}
-          saved={(templateId) => {
+          saved={templateId => {
             window.location.hash = '#cleaning/fiches/' + templateId
           }}
         />
@@ -2635,13 +2641,13 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
           issues={issues}
           close={() => setDialog(null)}
           saved={() => refreshed('Ménage terminé.')}
-          save={queue && ((report) => queue({ kind: 'finish', taskId: id, report }))}
+          save={queue && (report => queue({ kind: 'finish', taskId: id, report }))}
         />
       )}
       {dialog === 'cancel' && (
         <AlertDialog
           isOpen
-          onOpenChange={(open) => {
+          onOpenChange={open => {
             if (!open && !mutation.busy) setDialog(null)
           }}
           title={'Annuler le ménage · ' + shortTarget(task) + ' ?'}
@@ -2657,45 +2663,46 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
           item={issue}
           close={() => setIssue(null)}
           saved={() => refreshed('')}
-          save={queue && ((note) => queue({ kind: 'item', taskId: id, itemId: issue.id, state: 'issue', note }))}
+          save={queue && (note => queue({ kind: 'item', taskId: id, itemId: issue.id, state: 'issue', note }))}
         />
       )}
     </PageLayout>
   )
 }
 
-function TemplateEditor({
-  template,
-  source,
-  options,
-  close,
-  saved,
-}: {
+interface TemplateEditorProps {
   template?: CleaningTemplate
   source?: CleaningTemplate
   options: CleaningOptions
   close: () => void
   saved: (id: string) => void
-}) {
+}
+
+function TemplateEditor({ template, source, options, close, saved }: TemplateEditorProps) {
   const initial = template ?? source
   const [name, setName] = useState(template?.name ?? (source ? source.name + ' (copie)' : '')),
-    [isDefault, setIsDefault] = useState(template?.is_default ?? !options.templates.some((item) => item.is_default)),
+    [isDefault, setIsDefault] = useState(template?.is_default ?? !options.templates.some(item => item.is_default)),
     [defaultType, setDefaultType] = useState<CleaningType | ''>(template?.default_type ?? ''),
     [rows, setRows] = useState<Row[]>(() => rowsOf(initial?.items ?? [])),
     [lots, setLots] = useState<string[]>([...(template?.lot_ids ?? [])])
   const mutation = useMutation()
-  const elsewhere = (lotId: string) =>
-    options.templates.find((item) => item.id !== template?.id && item.lot_ids.includes(lotId))
+  const elsewhere = (lotId: string) => {
+    return options.templates.find(item => item.id !== template?.id && item.lot_ids.includes(lotId))
+  }
+  const templateEditorTitle = () => {
+    if (template) return 'Modifier la fiche'
+    return source ? 'Dupliquer la fiche' : 'Nouvelle fiche de ménage'
+  }
   return (
     <Editor
-      title={template ? 'Modifier la fiche' : source ? 'Dupliquer la fiche' : 'Nouvelle fiche de ménage'}
+      title={templateEditorTitle()}
       width={640}
       close={close}
       busy={mutation.busy}
       error={mutation.error}
       disabled={!name.trim()}
-      submit={() =>
-        void mutation.run(async () => {
+      submit={() => {
+        return void mutation.run(async () => {
           const payload = {
             name,
             is_default: isDefault,
@@ -2703,14 +2710,14 @@ function TemplateEditor({
             items: pointsOf(rows).map(({ kind, label }) => ({ kind, label })),
             lot_ids: lots,
           }
-          const result = await call((client) =>
-            template
+          const result = await call(client => {
+            return template
               ? client.cleaning.updateTemplate({ params: { id: template.id }, payload })
-              : client.cleaning.createTemplate({ payload }),
-          )
+              : client.cleaning.createTemplate({ payload })
+          })
           saved(result.id)
         })
-      }
+      }}
     >
       <TextInput
         label="Nom de la fiche"
@@ -2730,13 +2737,11 @@ function TemplateEditor({
         label="Fiche habituelle d’un type de ménage"
         description="Prioritaire sur la fiche du lot quand ce type est planifié. Une seule fiche par type."
         value={defaultType || 'none'}
-        onChange={(value) => setDefaultType(CleaningType.literals.find((item) => item === value) ?? '')}
+        onChange={value => setDefaultType(CleaningType.literals.find(item => item === value) ?? '')}
         options={[
           { value: 'none', label: 'Aucun type' },
-          ...cleaningTypeOptions.map((option) => {
-            const other = options.templates.find(
-              (item) => item.id !== template?.id && item.default_type === option.value,
-            )
+          ...cleaningTypeOptions.map(option => {
+            const other = options.templates.find(item => item.id !== template?.id && item.default_type === option.value)
             return { ...option, description: other ? 'Actuellement : ' + other.name : undefined }
           }),
         ]}
@@ -2747,7 +2752,7 @@ function TemplateEditor({
         label="Lots utilisant cette fiche"
         description="Un lot n’a qu’une fiche spécifique : le choisir ici le retire de son ancienne fiche."
         isOptional
-        options={options.lots.map((lot) => {
+        options={options.lots.map(lot => {
           const other = elsewhere(lot.id)
           return { value: lot.id, label: lotLabel(lot) + (other ? ' (actuellement : ' + other.name + ')' : '') }
         })}
@@ -2767,12 +2772,18 @@ function TemplateEditor({
   )
 }
 
+const templateLots = (isDefault: boolean, numbers: ReadonlyArray<string | undefined>) => {
+  if (isDefault) return 'Tous les lots sans fiche spécifique' + (numbers.length ? ' et ' + numbers.join(', ') : '')
+  return numbers.length ? numbers.join(', ') : 'Aucun lot'
+}
+
 export function CleaningTemplates() {
   const options = useQuery('cleaning-options', loadOptions),
     [creating, setCreating] = useState(false)
   const templates = options.data?.templates ?? []
-  const lotNumbers = (ids: readonly string[]) =>
-    ids.map((id) => options.data?.lots.find((lot) => lot.id === id)?.number).filter(Boolean)
+  const lotNumbers = (ids: readonly string[]) => {
+    return ids.map(id => options.data?.lots.find(lot => lot.id === id)?.number).filter(Boolean)
+  }
   return (
     <PageLayout
       header={
@@ -2790,64 +2801,62 @@ export function CleaningTemplates() {
         </HStack>
       }
     >
-      {!options.data ? (
-        <Loading error={options.error} retry={() => void options.refresh()} />
-      ) : templates.length ? (
-        <Table
-          data={[...templates]}
-          idKey="id"
-          hasHover
-          plugins={{ open: openTemplate }}
-          dividers="rows"
-          columns={[
-            {
-              key: 'name',
-              header: 'Fiche',
-              width: proportional(2),
-              renderCell: (row) => (
-                <HStack gap={2} vAlign="center" wrap="wrap">
-                  <Link href={'#cleaning/fiches/' + row.id}>{row.name}</Link>
-                  {row.is_default && <Token label="Par défaut" color="blue" size="sm" />}
-                </HStack>
-              ),
-            },
-            {
-              key: 'items',
-              header: 'Points',
-              width: proportional(2),
-              renderCell: (row) => <Text>{pointsSummary(row.items)}</Text>,
-            },
-            {
-              key: 'lot_ids',
-              header: 'Lots',
-              width: proportional(2),
-              renderCell: (row) => {
-                const numbers = lotNumbers(row.lot_ids)
-                return (
-                  <Text>
-                    {(row.default_type ? 'Ménages « ' + cleaningTypeLabels[row.default_type] + ' » · ' : '') +
-                      (row.is_default
-                        ? 'Tous les lots sans fiche spécifique' + (numbers.length ? ' et ' + numbers.join(', ') : '')
-                        : numbers.length
-                          ? numbers.join(', ')
-                          : 'Aucun lot')}
-                  </Text>
-                )
+      {!options.data && <Loading error={options.error} retry={() => void options.refresh()} />}
+      {options.data &&
+        (templates.length ? (
+          <Table
+            data={[...templates]}
+            idKey="id"
+            hasHover
+            plugins={{ open: openTemplate }}
+            dividers="rows"
+            columns={[
+              {
+                key: 'name',
+                header: 'Fiche',
+                width: proportional(2),
+                renderCell: row => {
+                  return (
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <Link href={'#cleaning/fiches/' + row.id}>{row.name}</Link>
+                      {row.is_default && <Token label="Par défaut" color="blue" size="sm" />}
+                    </HStack>
+                  )
+                },
               },
-            },
-          ]}
-        />
-      ) : (
-        <Text>
-          Aucune fiche. Créez une fiche par défaut, par exemple « Ménage standard », avec ses tâches à faire et ses
-          points à vérifier : elle sera appliquée automatiquement aux lots planifiés.
-        </Text>
-      )}
+              {
+                key: 'items',
+                header: 'Points',
+                width: proportional(2),
+                renderCell: row => <Text>{pointsSummary(row.items)}</Text>,
+              },
+              {
+                key: 'lot_ids',
+                header: 'Lots',
+                width: proportional(2),
+                renderCell: row => {
+                  const numbers = lotNumbers(row.lot_ids)
+                  return (
+                    <Text>
+                      {(row.default_type ? 'Ménages « ' + cleaningTypeLabels[row.default_type] + ' » · ' : '') +
+                        templateLots(row.is_default, numbers)}
+                    </Text>
+                  )
+                },
+              },
+            ]}
+          />
+        ) : (
+          <Text>
+            Aucune fiche. Créez une fiche par défaut, par exemple « Ménage standard », avec ses tâches à faire et ses
+            points à vérifier : elle sera appliquée automatiquement aux lots planifiés.
+          </Text>
+        ))}
       {creating && options.data && (
         <TemplateEditor
           options={options.data}
           close={() => setCreating(false)}
-          saved={(id) => {
+          saved={id => {
             window.location.hash = '#cleaning/fiches/' + id
           }}
         />
@@ -2856,13 +2865,21 @@ export function CleaningTemplates() {
   )
 }
 
+const removalNotice = (isDefault: boolean, hasDefault: boolean) => {
+  if (isDefault)
+    return 'C’est la fiche par défaut : les lots sans fiche spécifique seront planifiés sans checklist tant qu’aucune autre fiche n’est définie par défaut.'
+  return hasDefault
+    ? 'Les lots rattachés reprendront la fiche par défaut.'
+    : 'Aucune fiche par défaut : les lots rattachés seront planifiés sans checklist.'
+}
+
 export function CleaningTemplateDetail({ id }: { id: string }) {
   const options = useQuery('cleaning-options', loadOptions),
     [editing, setEditing] = useState<'edit' | 'copy' | null>(null),
     [deleting, setDeleting] = useState(false),
     [success, setSuccess] = useState('')
   const mutation = useMutation()
-  const template = options.data?.templates.find((item) => item.id === id)
+  const template = options.data?.templates.find(item => item.id === id)
   useDetailCrumb(template?.name ?? '')
   if (!options.data || !template)
     return (
@@ -2874,7 +2891,7 @@ export function CleaningTemplateDetail({ id }: { id: string }) {
         )}
       </PageLayout>
     )
-  const lots = options.data.lots.filter((lot) => template.lot_ids.includes(lot.id))
+  const lots = options.data.lots.filter(lot => template.lot_ids.includes(lot.id))
   return (
     <PageLayout
       header={
@@ -2898,8 +2915,8 @@ export function CleaningTemplateDetail({ id }: { id: string }) {
       }
     >
       <Feedback success={success} />
-      {kinds.map((kind) => {
-        const items = template.items.filter((item) => item.kind === kind)
+      {kinds.map(kind => {
+        const items = template.items.filter(item => item.kind === kind)
         return (
           <List key={kind} hasDividers listStyle="decimal" header={<Heading level={2}>{kindTitles[kind]}</Heading>}>
             {items.length ? (
@@ -2914,9 +2931,9 @@ export function CleaningTemplateDetail({ id }: { id: string }) {
         {template.is_default && (
           <ListItem label="Tous les lots sans fiche spécifique" description="Fiche appliquée par défaut." />
         )}
-        {lots.map((lot) => (
-          <ListItem key={lot.id} label={lotLabel(lot)} href={'#lots/' + lot.id} />
-        ))}
+        {lots.map(lot => {
+          return <ListItem key={lot.id} label={lotLabel(lot)} href={'#lots/' + lot.id} />
+        })}
         {!template.is_default && !lots.length && (
           <ListItem
             label="Aucun lot"
@@ -2930,7 +2947,7 @@ export function CleaningTemplateDetail({ id }: { id: string }) {
           source={editing === 'copy' ? template : undefined}
           options={options.data}
           close={() => setEditing(null)}
-          saved={(saved) => {
+          saved={saved => {
             setEditing(null)
             if (saved !== template.id) window.location.hash = '#cleaning/fiches/' + saved
             else {
@@ -2943,30 +2960,28 @@ export function CleaningTemplateDetail({ id }: { id: string }) {
       {deleting && (
         <AlertDialog
           isOpen
-          onOpenChange={(open) => {
+          onOpenChange={open => {
             if (!open && !mutation.busy) setDeleting(false)
           }}
           title={'Supprimer la fiche « ' + template.name + ' » ?'}
           description={
             mutation.error ||
-            (template.is_default
-              ? 'C’est la fiche par défaut : les lots sans fiche spécifique seront planifiés sans checklist tant qu’aucune autre fiche n’est définie par défaut.'
-              : options.data.templates.some((item) => item.is_default)
-                ? 'Les lots rattachés reprendront la fiche par défaut.'
-                : 'Aucune fiche par défaut : les lots rattachés seront planifiés sans checklist.') +
-              ' Les tâches déjà planifiées conservent leur checklist.'
+            removalNotice(
+              template.is_default,
+              options.data.templates.some(item => item.is_default),
+            ) + ' Les tâches déjà planifiées conservent leur checklist.'
           }
           actionLabel="Supprimer la fiche"
           cancelLabel="Annuler"
           isActionLoading={mutation.busy}
-          onAction={() =>
-            void mutation.run(
-              () => call((client) => client.cleaning.removeTemplate({ params: { id } })),
+          onAction={() => {
+            return void mutation.run(
+              () => call(client => client.cleaning.removeTemplate({ params: { id } })),
               () => {
                 window.location.hash = '#cleaning/fiches'
               },
             )
-          }
+          }}
         />
       )}
     </PageLayout>

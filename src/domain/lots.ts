@@ -1,7 +1,8 @@
 import { Schema } from 'effect'
-import { OptionalText, PageNumber, RequiredText } from './shared.ts'
+
 import { Event } from './agenda.ts'
 import { Inspection, Notice, Stay } from './stays.ts'
+import { OptionalText, PageNumber, RequiredText } from './shared.ts'
 
 export const BuildingInput = Schema.Struct({ name: RequiredText('Nom du bâtiment', 80) })
 export const Building = Schema.Struct({ id: Schema.String, name: Schema.String })

@@ -1,4 +1,5 @@
 import { Schema } from 'effect'
+
 import { PageNumber, RequiredText } from './shared.ts'
 
 export const FeedbackKind = Schema.Literals(['idea', 'feature', 'bug'])

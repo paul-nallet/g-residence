@@ -1,6 +1,7 @@
-import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
 import { database } from './helpers/database.ts'
 
 test('migration de la préparation des lots : tâches conservées, types déduits et lots sales repérés', () => {
@@ -32,14 +33,14 @@ test('migration de la préparation des lots : tâches conservées, types déduit
       sqlite
         .prepare('SELECT * FROM cleaning_tasks ORDER BY id')
         .all()
-        .map((row) => ({ ...row })),
+        .map(row => ({ ...row })),
       before.map((row, index) => ({ ...row, place_id: null, type: index === 0 ? 'departure' : 'routine' })),
     )
     assert.deepEqual(
       sqlite
         .prepare('SELECT id,cleanliness,cleanliness_at FROM lots ORDER BY number')
         .all()
-        .map((row) => ({ ...row })),
+        .map(row => ({ ...row })),
       [
         { id: 'sale', cleanliness: 'dirty', cleanliness_at: '2026-03-01' },
         { id: 'propre', cleanliness: 'clean', cleanliness_at: null },
@@ -47,24 +48,20 @@ test('migration de la préparation des lots : tâches conservées, types déduit
       ],
     )
     assert.equal(sqlite.prepare('PRAGMA foreign_key_check').all().length, 0)
-    assert.throws(
-      () =>
-        sqlite
-          .prepare(
-            "INSERT INTO cleaning_task_items(id,residence_id,task_id,kind,label,position) VALUES('x','r','t1','task','x',1)",
-          )
-          .run(),
-      /cleaning_locked/,
-    )
-    assert.throws(
-      () =>
-        sqlite
-          .prepare(
-            "INSERT INTO cleaning_tasks(id,residence_id,agent_id,day,created_by,created_at) VALUES('t3','r','u','2026-04-01','u','2026-04-01')",
-          )
-          .run(),
-      /CHECK constraint/,
-    )
+    assert.throws(() => {
+      return sqlite
+        .prepare(
+          "INSERT INTO cleaning_task_items(id,residence_id,task_id,kind,label,position) VALUES('x','r','t1','task','x',1)",
+        )
+        .run()
+    }, /cleaning_locked/)
+    assert.throws(() => {
+      return sqlite
+        .prepare(
+          "INSERT INTO cleaning_tasks(id,residence_id,agent_id,day,created_by,created_at) VALUES('t3','r','u','2026-04-01','u','2026-04-01')",
+        )
+        .run()
+    }, /CHECK constraint/)
   } finally {
     sqlite.close()
   }

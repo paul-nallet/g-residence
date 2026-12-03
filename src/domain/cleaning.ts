@@ -1,11 +1,12 @@
 import { Schema } from 'effect'
+
+import { Role } from './accounts.ts'
+import { addDays } from './rules.ts'
+import { Cleanliness } from './lots.ts'
+import { Priority } from './priority.ts'
+import { IssueStatus } from './technical.ts'
 import type { InvalidInput } from './errors.ts'
 import { CivilDate, ClientId, Instant, IntegerBetween, OptionalText, RequiredText } from './shared.ts'
-import { Priority } from './priority.ts'
-import { Role } from './accounts.ts'
-import { Cleanliness } from './lots.ts'
-import { addDays } from './rules.ts'
-import { IssueStatus } from './technical.ts'
 
 export const CleaningItemKind = Schema.Literals(['task', 'check'])
 export type CleaningItemKind = typeof CleaningItemKind.Type
@@ -44,10 +45,13 @@ export const templateFor = <T extends Pick<CleaningTemplate, 'is_default' | 'def
   templates: readonly T[],
   type: CleaningType,
   lotId: string | null,
-) =>
-  templates.find((template) => template.default_type === type) ??
-  (lotId ? templates.find((template) => template.lot_ids.includes(lotId)) : undefined) ??
-  templates.find((template) => template.is_default)
+) => {
+  return (
+    templates.find(template => template.default_type === type) ??
+    (lotId ? templates.find(template => template.lot_ids.includes(lotId)) : undefined) ??
+    templates.find(template => template.is_default)
+  )
+}
 export const CleaningOptions = Schema.Struct({
   lots: Schema.Array(
     Schema.Struct({
@@ -249,8 +253,9 @@ export const CleaningReadiness = Schema.Struct({
   }),
 })
 export type CleaningReadiness = typeof CleaningReadiness.Type
-export const isReady = (lot: Pick<ReadinessLot, 'cleanliness'>) =>
-  lot.cleanliness === 'clean' || lot.cleanliness === 'inspected'
+export const isReady = (lot: Pick<ReadinessLot, 'cleanliness'>) => {
+  return lot.cleanliness === 'clean' || lot.cleanliness === 'inspected'
+}
 
 export class CleaningTaskNotFound extends Schema.TaggedError<CleaningTaskNotFound>()('CleaningTaskNotFound', {}) {}
 export class CleaningItemNotFound extends Schema.TaggedError<CleaningItemNotFound>()('CleaningItemNotFound', {}) {}

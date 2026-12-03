@@ -1,28 +1,29 @@
-import { useDetailCrumb } from '../app/crumb.ts'
-import { PageLayout } from '../app/PageLayout.tsx'
-import { useCallback, useEffect, useId, useState } from 'react'
-import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
+import { Text } from '@astryxdesign/core/Text'
+import { Token } from '@astryxdesign/core/Token'
+import { Button } from '@astryxdesign/core/Button'
 import { Divider } from '@astryxdesign/core/Divider'
 import { Heading } from '@astryxdesign/core/Heading'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
-import { Text } from '@astryxdesign/core/Text'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
-import { Token } from '@astryxdesign/core/Token'
-import type { Me } from '../../src/domain/accounts.ts'
-import type { Inspection, Notice, Stay } from '../../src/domain/stays.ts'
-import { parisDate, parisTime } from '../../src/domain/rules.ts'
+import { useCallback, useEffect, useId, useState } from 'react'
+
 import { call } from '../lib/api.ts'
-import { useHashParam } from '../lib/hashParams.ts'
-import { useMutation, useQuery } from '../lib/data.ts'
-import { LotCleaning } from './Cleaning.tsx'
-import { CleanlinessSelect, CleanlinessToken, hasCleanliness } from './readiness.tsx'
-import { OccupationsTable } from './OccupationsTable.tsx'
 import { LotEditor } from './Lots.tsx'
-import { InspectionEditor, NoticeEditor, StayActionEditor, StayEditor } from './StayEditors.tsx'
 import { Journal } from './journal.tsx'
-import { dateLabel, Editor, EventList, Feedback, Loading, StateToken } from './shared.tsx'
+import { LotCleaning } from './Cleaning.tsx'
+import { useDetailCrumb } from '../app/crumb.ts'
+import { PageLayout } from '../app/PageLayout.tsx'
+import { useHashParam } from '../lib/hashParams.ts'
+import type { Me } from '../../src/domain/accounts.ts'
+import { useMutation, useQuery } from '../lib/data.ts'
+import { OccupationsTable } from './OccupationsTable.tsx'
+import { parisDate, parisTime } from '../../src/domain/rules.ts'
+import type { Inspection, Notice, Stay } from '../../src/domain/stays.ts'
+import { CleanlinessSelect, CleanlinessToken, hasCleanliness } from './readiness.tsx'
+import { InspectionEditor, NoticeEditor, StayActionEditor, StayEditor } from './StayEditors.tsx'
+import { dateLabel, Editor, EventList, Feedback, Loading, StateToken, stayState } from './shared.tsx'
 
 type Edit =
   | { kind: 'lot' }
@@ -32,8 +33,13 @@ type Edit =
   | { kind: 'inspection'; stayId: string; inspection?: Inspection }
   | { kind: 'archive' }
   | { kind: 'withdraw'; notice: Notice }
+const inspectionStatus = (inspection: Inspection) => {
+  if (inspection.status === 'done') return 'Réalisé le ' + dateLabel(inspection.completed_on ?? '')
+  return inspection.status === 'cancelled' ? 'Annulé' : 'Prévu'
+}
+
 export function LotDetail({ id, me }: { id: string; me: Me }) {
-  const load = useCallback(() => call((client) => client.lots.detail({ params: { id } })), [id]),
+  const load = useCallback(() => call(client => client.lots.detail({ params: { id } })), [id]),
     result = useQuery('lot:' + id, load),
     [edit, setEdit] = useState<Edit | null>(null),
     [tab, setTab] = useHashParam('onglet', 'overview'),
@@ -58,8 +64,8 @@ export function LotDetail({ id, me }: { id: string; me: Me }) {
     void result.refresh()
   }
   const stayDetails = (stay: Stay, divider = true) => {
-    const notice = notices.find((item) => item.stay_id === stay.id && !item.withdrawn),
-      appointments = inspections.filter((item) => item.stay_id === stay.id)
+    const notice = notices.find(item => item.stay_id === stay.id && !item.withdrawn),
+      appointments = inspections.filter(item => item.stay_id === stay.id)
     const closed = !!stay.cancelled || !!stay.actual_end
     return (
       <VStack gap={3} key={stay.id}>
@@ -67,11 +73,7 @@ export function LotDetail({ id, me }: { id: string; me: Me }) {
           <Heading level={3}>
             {stay.first_name} {stay.last_name}
           </Heading>
-          <StateToken
-            state={
-              stay.cancelled ? 'cancelled' : stay.actual_end ? 'Terminé' : stay.actual_start ? 'occupied' : 'planned'
-            }
-          />
+          <StateToken state={stayState(stay)} />
         </HStack>
         <Text>
           Prévu : {dateLabel(stay.planned_start)} → {dateLabel(stay.planned_end ?? '')}
@@ -134,46 +136,45 @@ export function LotDetail({ id, me }: { id: string; me: Me }) {
           </VStack>
         )}
         {notices
-          .filter((n) => n.stay_id === stay.id && n.withdrawn)
-          .map((n) => (
-            <Text key={n.id} type="supporting">
-              Préavis retiré · reçu le {dateLabel(n.received_on)}, départ envisagé le {dateLabel(n.departure_on)}.
-            </Text>
-          ))}
+          .filter(n => n.stay_id === stay.id && n.withdrawn)
+          .map(n => {
+            return (
+              <Text key={n.id} type="supporting">
+                Préavis retiré · reçu le {dateLabel(n.received_on)}, départ envisagé le {dateLabel(n.departure_on)}.
+              </Text>
+            )
+          })}
         {!!appointments.length && (
           <List hasDividers header={<Heading level={3}>États des lieux</Heading>}>
-            {appointments.map((i) => (
-              <ListItem
-                key={i.id}
-                label={
-                  (i.kind === 'entry' ? 'Entrée' : 'Sortie') +
-                  ' · ' +
-                  dateLabel(parisDate(i.starts_at)) +
-                  ' à ' +
-                  parisTime(i.starts_at)
-                }
-                description={
-                  <VStack gap={2}>
-                    <Text>
-                      {i.duration} min ·{' '}
-                      {i.status === 'done'
-                        ? 'Réalisé le ' + dateLabel(i.completed_on ?? '')
-                        : i.status === 'cancelled'
-                          ? 'Annulé'
-                          : 'Prévu'}
-                    </Text>
-                    {i.comment && <Text>{i.comment}</Text>}
-                    {!stay.cancelled && !lot.archived && (
-                      <Button
-                        label="Modifier le rendez-vous"
-                        onClick={() => setEdit({ kind: 'inspection', stayId: stay.id, inspection: i })}
-                      />
-                    )}
-                  </VStack>
-                }
-                endContent={<StateToken state={i.status} />}
-              />
-            ))}
+            {appointments.map(i => {
+              return (
+                <ListItem
+                  key={i.id}
+                  label={
+                    (i.kind === 'entry' ? 'Entrée' : 'Sortie') +
+                    ' · ' +
+                    dateLabel(parisDate(i.starts_at)) +
+                    ' à ' +
+                    parisTime(i.starts_at)
+                  }
+                  description={
+                    <VStack gap={2}>
+                      <Text>
+                        {i.duration} min · {inspectionStatus(i)}
+                      </Text>
+                      {i.comment && <Text>{i.comment}</Text>}
+                      {!stay.cancelled && !lot.archived && (
+                        <Button
+                          label="Modifier le rendez-vous"
+                          onClick={() => setEdit({ kind: 'inspection', stayId: stay.id, inspection: i })}
+                        />
+                      )}
+                    </VStack>
+                  }
+                  endContent={<StateToken state={i.status} />}
+                />
+              )
+            })}
           </List>
         )}
         {divider && <Divider />}
@@ -181,9 +182,9 @@ export function LotDetail({ id, me }: { id: string; me: Me }) {
     )
   }
   const current =
-    stays.find((stay) => !stay.cancelled && stay.actual_start && !stay.actual_end) ??
+    stays.find(stay => !stay.cancelled && stay.actual_start && !stay.actual_end) ??
     stays
-      .filter((stay) => !stay.cancelled && !stay.actual_start)
+      .filter(stay => !stay.cancelled && !stay.actual_start)
       .toSorted((a, b) => a.planned_start.localeCompare(b.planned_start))[0]
   return (
     <PageLayout
@@ -283,7 +284,7 @@ export function LotDetail({ id, me }: { id: string; me: Me }) {
           </HStack>
           {!stays.length && <Text>Aucun séjour enregistré pour ce lot.</Text>}
           {!!stays.length && (
-            <OccupationsTable stays={stays} notices={notices} renderDetails={(stay) => stayDetails(stay)} />
+            <OccupationsTable stays={stays} notices={notices} renderDetails={stay => stayDetails(stay)} />
           )}
         </VStack>
       )}
@@ -309,7 +310,7 @@ export function LotDetail({ id, me }: { id: string; me: Me }) {
           <Journal
             title="Historique des modifications"
             empty="Aucune modification enregistrée."
-            entries={history.map((item) => ({ ...item, body: item.action }))}
+            entries={history.map(item => ({ ...item, body: item.action }))}
           />
         </VStack>
       )}
@@ -330,12 +331,12 @@ export function LotDetail({ id, me }: { id: string; me: Me }) {
           close={() => setEdit(null)}
           busy={mutation.busy}
           error={mutation.error}
-          submit={() =>
-            void mutation.run(
-              () => call((client) => client.lots.archive({ params: { id }, payload: { archived: !lot.archived } })),
+          submit={() => {
+            return void mutation.run(
+              () => call(client => client.lots.archive({ params: { id }, payload: { archived: !lot.archived } })),
               saved,
             )
-          }
+          }}
           label={lot.archived ? 'Restaurer' : 'Archiver'}
         >
           <Text>L’historique sera conservé. Un lot avec un séjour en cours ou prévu ne peut pas être archivé.</Text>
@@ -347,12 +348,12 @@ export function LotDetail({ id, me }: { id: string; me: Me }) {
           close={() => setEdit(null)}
           busy={mutation.busy}
           error={mutation.error}
-          submit={() =>
-            void mutation.run(
-              () => call((client) => client.notices.withdraw({ params: { id: edit.notice.id } })),
+          submit={() => {
+            return void mutation.run(
+              () => call(client => client.notices.withdraw({ params: { id: edit.notice.id } })),
               saved,
             )
-          }
+          }}
           label="Retirer le préavis"
         >
           <Text>

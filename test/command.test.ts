@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+
+import type { CommandContext, CommandForm, CommandItem, CommandPlugin } from '../frontend/command/types.ts'
 import {
   actionsView,
   expand,
@@ -9,32 +11,36 @@ import {
   rootView,
   secondaryView,
 } from '../frontend/command/engine.ts'
-import type { CommandContext, CommandForm, CommandItem, CommandPlugin } from '../frontend/command/types.ts'
 
 const context: CommandContext = {
   me: { id: 'u', name: 'Test', email: 'test@example.test', role: 'admin', residenceId: 'r', residenceName: 'R' },
-  canOpen: (section) => section !== 'team',
+  canOpen: section => section !== 'team',
 }
-const item = (id: string, title: string): CommandItem => ({
-  id,
-  title,
-  icon: 'search',
-  actions: [{ kind: 'open', id: 'open', title: 'Ouvrir', href: '#x/' + id }],
-})
-const plugin = (id: string, titles: readonly string[], extra: Partial<CommandPlugin> = {}): CommandPlugin => ({
-  id,
-  title: id,
-  icon: 'search',
-  isAvailable: () => true,
-  search: (query) => titles.filter((title) => matches(query, title)).map((title) => item(title, title)),
-  ...extra,
-})
+const item = (id: string, title: string): CommandItem => {
+  return {
+    id,
+    title,
+    icon: 'search',
+    actions: [{ kind: 'open', id: 'open', title: 'Ouvrir', href: '#x/' + id }],
+  }
+}
+const plugin = (id: string, titles: readonly string[], extra: Partial<CommandPlugin> = {}): CommandPlugin => {
+  return {
+    id,
+    title: id,
+    icon: 'search',
+    isAvailable: () => true,
+    search: query => titles.filter(title => matches(query, title)).map(title => item(title, title)),
+    ...extra,
+  }
+}
 const stock = plugin('Stocks', ['Café', 'Couette'], {
   scope: { keywords: ['stocks', 'articles'], placeholder: 'Article…' },
 })
 const lots = plugin('Lots', ['Lot 101', 'Lot 205'], { scope: { keywords: ['lots'], placeholder: 'Lot…' } })
-const titles = async (groups: Awaited<ReturnType<ReturnType<typeof rootView>['search']>>) =>
-  groups.map((group) => [group.title, group.items.map((entry) => entry.title)])
+const titles = async (groups: Awaited<ReturnType<ReturnType<typeof rootView>['search']>>) => {
+  return groups.map(group => [group.title, group.items.map(entry => entry.title)])
+}
 
 describe('barre d’actions', () => {
   test('ignore accents et casse', () => {
@@ -51,7 +57,7 @@ describe('barre d’actions', () => {
   })
 
   test('recherche globale groupée par plugin et limitée aux plugins disponibles', async () => {
-    const hidden = plugin('Équipe', ['Café admin'], { isAvailable: (ctx) => ctx.canOpen('team') })
+    const hidden = plugin('Équipe', ['Café admin'], { isAvailable: ctx => ctx.canOpen('team') })
     const view = rootView([stock, lots, hidden], context)
     assert.deepEqual(await titles(await view.search('cafe')), [['Stocks', ['Café']]])
     assert.deepEqual(await titles(await view.search('stock cafe')), [['Stocks', ['Café']]])
@@ -82,11 +88,14 @@ describe('barre d’actions', () => {
         {
           id: 'quantity',
           label: 'Quantité',
-          describe: (input) =>
-            /^\d+$/.test(input) ? { isValid: true, text: '5 → ' + input } : { isValid: false, text: 'Nombre entier.' },
+          describe: input => {
+            return /^\d+$/.test(input)
+              ? { isValid: true, text: '5 → ' + input }
+              : { isValid: false, text: 'Nombre entier.' }
+          },
         },
       ],
-      submit: async (values) => {
+      submit: async values => {
         submitted.push(values)
         return 'Fait.'
       },
@@ -126,7 +135,7 @@ describe('barre d’actions', () => {
         { id: 'unit', label: 'Unité', isOptional: true },
         { id: 'note', label: 'Note' },
       ],
-      submit: async (values) => {
+      submit: async values => {
         submitted.push(values)
         return 'Créé.'
       },

@@ -1,9 +1,10 @@
+import { Text } from '@astryxdesign/core/Text'
 import { lazy, type ComponentType } from 'react'
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
-import { Text } from '@astryxdesign/core/Text'
 
-const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) =>
-  lazy(async () => ({ default: (await load())[name] as ComponentType<any> })) as M[K]
+const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => {
+  return lazy(async () => ({ default: (await load())[name] as ComponentType<any> })) as M[K]
+}
 
 const auth = () => import('../features/Auth.tsx'),
   calendar = () => import('../features/Calendar.tsx'),

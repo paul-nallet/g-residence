@@ -1,15 +1,16 @@
-import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { AiCompletion, AiProviderPort, AiRequest } from '../src/services/AiProvider.ts'
-import { createApiHandler } from '../src/server/Http.ts'
+import assert from 'node:assert/strict'
+
 import { database } from './helpers/database.ts'
+import { createApiHandler } from '../src/server/Http.ts'
+import type { AiCompletion, AiProviderPort, AiRequest } from '../src/services/AiProvider.ts'
 
 const scripted = (...replies: ((request: AiRequest) => AiCompletion)[]) => {
   const requests: AiRequest[] = []
   const port: AiProviderPort = {
     name: 'test',
     model: 'scripted',
-    complete: async (request) => {
+    complete: async request => {
       requests.push(structuredClone(request))
       const next = replies.shift()
       if (!next) throw new Error('Plus de réponse prévue.')
@@ -23,8 +24,8 @@ const environment = async (ai?: AiProviderPort) => {
   const { port, sqlite } = database(),
     web = createApiHandler(port, '', ai)
   let cookie = ''
-  const request = (path: string, method = 'GET', body?: unknown) =>
-    web.handler(
+  const request = (path: string, method = 'GET', body?: unknown) => {
+    return web.handler(
       new Request('http://localhost/api' + path, {
         method,
         headers: {
@@ -35,6 +36,7 @@ const environment = async (ai?: AiProviderPort) => {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     )
+  }
   const setup = await request('/auth/setup', 'POST', {
     name: 'Gestionnaire',
     residenceName: 'Résidence test',
@@ -57,7 +59,7 @@ test('le studio signale l’absence de fournisseur', async () => {
 test('le studio interroge l’état avec des outils et propose une action sans l’appliquer', async () => {
   const ai = scripted(
     () => ({ text: '', calls: [{ id: 'c1', name: 'stocks', input: { alert: true } }] }),
-    (request) => {
+    request => {
       const last = request.turns.at(-1)
       assert.equal(last?.role, 'tool')
       const [result] = last.role === 'tool' ? last.results : []
@@ -100,7 +102,7 @@ test('le studio interroge l’état avec des outils et propose une action sans l
   }
   assert.match(reply.text, /sous le seuil/)
   assert.deepEqual(
-    reply.steps.map((step) => [step.tool, step.ok]),
+    reply.steps.map(step => [step.tool, step.ok]),
     [
       ['stocks', true],
       ['proposer_mouvement_stock', true],

@@ -17,16 +17,18 @@ export type NewCleaningOp = CleaningOp extends infer Op
     : never
   : never
 
-const counts = (items: readonly CleaningItem[]) => ({
-  total: items.length,
-  handled: items.filter((item) => item.state !== 'todo').length,
-  issues: items.filter((item) => item.state === 'issue').length,
-})
+const counts = (items: readonly CleaningItem[]) => {
+  return {
+    total: items.length,
+    handled: items.filter(item => item.state !== 'todo').length,
+    issues: items.filter(item => item.state === 'issue').length,
+  }
+}
 
 const applyOne = (detail: CleaningTaskDetail, op: CleaningOp, author: string): CleaningTaskDetail => {
   if (op.taskId !== detail.task.id) return detail
   if (op.kind === 'comment')
-    return detail.comments.some((comment) => comment.id === op.id)
+    return detail.comments.some(comment => comment.id === op.id)
       ? detail
       : {
           ...detail,
@@ -35,7 +37,7 @@ const applyOne = (detail: CleaningTaskDetail, op: CleaningOp, author: string): C
         }
   if (detail.task.status !== 'planned') return detail
   if (op.kind === 'finish') {
-    if (detail.items.some((item) => item.state === 'todo')) return detail
+    if (detail.items.some(item => item.state === 'todo')) return detail
     return {
       ...detail,
       task: {
@@ -64,13 +66,14 @@ const applyOne = (detail: CleaningTaskDetail, op: CleaningOp, author: string): C
   return { ...detail, items, task: { ...detail.task, ...counts(items) } }
 }
 
-export const applyOps = (detail: CleaningTaskDetail, ops: readonly CleaningOp[], author: string) =>
-  ops.reduce((current, op) => applyOne(current, op, author), detail)
+export const applyOps = (detail: CleaningTaskDetail, ops: readonly CleaningOp[], author: string) => {
+  return ops.reduce((current, op) => applyOne(current, op, author), detail)
+}
 
 export const isSatisfied = (detail: CleaningTaskDetail, op: CleaningOp) => {
-  if (op.kind === 'comment') return detail.comments.some((comment) => comment.id === op.id)
+  if (op.kind === 'comment') return detail.comments.some(comment => comment.id === op.id)
   if (op.kind === 'finish') return detail.task.status === 'done'
-  if (op.kind === 'checkAll') return !detail.items.some((item) => item.kind === op.itemKind && item.state === 'todo')
-  const item = detail.items.find((candidate) => candidate.id === op.itemId)
+  if (op.kind === 'checkAll') return !detail.items.some(item => item.kind === op.itemKind && item.state === 'todo')
+  const item = detail.items.find(candidate => candidate.id === op.itemId)
   return !!item && item.state === op.state && (op.state !== 'issue' || item.note === op.note)
 }

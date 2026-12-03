@@ -1,10 +1,11 @@
-import type { ComponentProps, ReactNode } from 'react'
-import { Heading } from '@astryxdesign/core/Heading'
-import { List, ListItem } from '@astryxdesign/core/List'
-import { HStack } from '@astryxdesign/core/Stack'
 import { Token } from '@astryxdesign/core/Token'
-import { parisDate, parisTime } from '../../src/domain/rules.ts'
+import { HStack } from '@astryxdesign/core/Stack'
+import { Heading } from '@astryxdesign/core/Heading'
+import type { ComponentProps, ReactNode } from 'react'
+import { List, ListItem } from '@astryxdesign/core/List'
+
 import { dateLabel } from './shared.tsx'
+import { parisDate, parisTime } from '../../src/domain/rules.ts'
 
 export type JournalTag = { label: string; color: ComponentProps<typeof Token>['color'] }
 export type JournalEntry = {
@@ -17,17 +18,14 @@ export type JournalEntry = {
 
 const instantLabel = (instant: string) => dateLabel(parisDate(instant)) + ' à ' + parisTime(instant)
 
-export function Journal({
-  entries,
-  title = 'Journal',
-  empty = 'Aucune entrée au journal.',
-  action,
-}: {
+interface JournalProps {
   entries: readonly JournalEntry[]
   title?: string
   empty?: string
   action?: ReactNode
-}) {
+}
+
+export function Journal({ entries, title = 'Journal', empty = 'Aucune entrée au journal.', action }: JournalProps) {
   return (
     <List
       hasDividers
@@ -39,14 +37,16 @@ export function Journal({
       }
     >
       {entries.length ? (
-        entries.map((entry) => (
-          <ListItem
-            key={entry.id}
-            label={entry.body}
-            description={instantLabel(entry.created_at) + ' · ' + entry.actor}
-            endContent={entry.tag && <Token label={entry.tag.label} color={entry.tag.color} size="sm" />}
-          />
-        ))
+        entries.map(entry => {
+          return (
+            <ListItem
+              key={entry.id}
+              label={entry.body}
+              description={instantLabel(entry.created_at) + ' · ' + entry.actor}
+              endContent={entry.tag && <Token label={entry.tag.label} color={entry.tag.color} size="sm" />}
+            />
+          )
+        })
       ) : (
         <ListItem label={empty} />
       )}

@@ -1,9 +1,10 @@
-import assert from 'node:assert/strict'
 import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { database } from './helpers/database.ts'
 import { addDays, today } from '../src/domain/rules.ts'
 import { createApiHandler } from '../src/server/Http.ts'
 import { SEED_ACCOUNTS, SEED_PASSWORD, seedSql } from '../scripts/seed-data.ts'
-import { database } from './helpers/database.ts'
 
 test('le jeu de démonstration respecte contraintes et triggers et reste lisible par l’API', async () => {
   const { port, sqlite } = database()
@@ -13,13 +14,14 @@ test('le jeu de démonstration respecte contraintes et triggers et reste lisible
     assert.ok((sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n > 0, table)
 
   const web = createApiHandler(port)
-  const request = (path: string, init: RequestInit = {}) =>
-    web.handler(
+  const request = (path: string, init: RequestInit = {}) => {
+    return web.handler(
       new Request('http://localhost/api' + path, {
         ...init,
-        headers: { origin: 'http://localhost', 'content-type': 'application/json', ...init.headers },
+        headers: { 'origin': 'http://localhost', 'content-type': 'application/json', ...init.headers },
       }),
     )
+  }
   for (const account of SEED_ACCOUNTS) {
     const login = await request('/auth/login', {
       method: 'POST',
@@ -52,14 +54,14 @@ test('le jeu de démonstration respecte contraintes et triggers et reste lisible
       to_prepare: { number: string; task: unknown }[]
     }
     assert.deepEqual(
-      readiness.arrivals.map((lot) => [lot.number, lot.cleanliness, lot.task?.status]),
+      readiness.arrivals.map(lot => [lot.number, lot.cleanliness, lot.task?.status]),
       [
         ['A107', 'dirty', 'planned'],
         ['B05', 'inspected', 'done'],
       ],
     )
     assert.deepEqual(
-      readiness.to_prepare.map((lot) => [lot.number, lot.task]),
+      readiness.to_prepare.map(lot => [lot.number, lot.task]),
       [
         ['A107', readiness.to_prepare[0]!.task],
         ['A305', null],
@@ -68,6 +70,6 @@ test('le jeu de démonstration respecte contraintes et triggers et reste lisible
     const commons = (await (
       await request(`/cleaning/tasks?from=${addDays(day, -7)}&to=${addDays(day, 14)}`, { headers: { cookie } })
     ).json()) as { type: string; place_name: string }[]
-    assert.ok(commons.some((task) => task.type === 'commons' && task.place_name === 'Laverie'))
+    assert.ok(commons.some(task => task.type === 'commons' && task.place_name === 'Laverie'))
   }
 })

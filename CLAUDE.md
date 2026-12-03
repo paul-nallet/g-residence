@@ -15,6 +15,7 @@ La V1 livre comptes, lots, séjours, préavis, états des lieux, calendrier, bil
 - `rtk npm run dev` : migrations D1 locales, build du front, puis `wrangler dev` sur http://127.0.0.1:8790. Données dans `.wrangler/state`.
 - `rtk npm run frontend` : Vite avec rechargement sur http://127.0.0.1:5174, proxy `/api` vers 8790 (garder `dev` actif).
 - `rtk npm run check` : build, typecheck, oxlint, oxfmt `--check`, tests, `wrangler deploy --dry-run`.
+- `rtk npm run lint:fix` : correctifs oxlint puis oxfmt.
 - `rtk npm test` ; un seul fichier : `rtk node --test test/api.test.ts` ; un seul test : ajouter `--test-name-pattern "<nom>"`.
 - `rtk npm run format` pour corriger le format ; `rtk npm run types` régénère `worker-configuration.d.ts` après un changement de `wrangler.jsonc`.
 - Validation manuelle sur base séparée, sans toucher la base principale : `rtk proxy npx wrangler dev --port 8791 --persist-to .wrangler/v1-validation`. Dans le navigateur intégré, réutiliser l'unique entrée `validation` de `.claude/launch.json` ; ne jamais y ajouter d'entrée ni créer d'autre dossier `.wrangler/*-validation`.
