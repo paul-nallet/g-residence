@@ -4,16 +4,16 @@ Gestionnaire d’une résidence étudiante : comptes, lots, séjours, préavis, 
 
 ## Démarrer
 
-Node >= 22.18 et npm.
+Node >= 24.11.1 et pnpm.
 
 ```bash
-rtk npm install
-rtk npm run dev
+rtk pnpm install
+rtk pnpm dev
 ```
 
 Ouvrir http://127.0.0.1:8790 et créer la résidence et son premier administrateur. Le démarrage applique les migrations locales puis compile le front. Les données sont conservées dans `.wrangler/state`. Aucun compte Cloudflare nécessaire.
 
-Pour le rechargement du front, garder le backend actif et lancer `rtk npm run frontend`, puis ouvrir http://127.0.0.1:5174.
+Pour le rechargement du front, garder le backend actif et lancer `rtk pnpm frontend`, puis ouvrir http://127.0.0.1:5174.
 
 ## Parcours V1
 
@@ -35,13 +35,13 @@ Le ménage consulte les lots et les mouvements sans noms, commentaires ni rappor
 
 ## Stockage et installation
 
-`rtk npm run db:local` applique uniquement les migrations locales. La base principale est vierge pour la première installation. La validation manuelle utilise une base séparée `.wrangler/v1-validation`, sans remplir la base principale. Pour reprendre uniquement cette validation après compilation :
+`rtk pnpm db:local` applique uniquement les migrations locales. La base principale est vierge pour la première installation. La validation manuelle utilise une base séparée `.wrangler/v1-validation`, sans remplir la base principale. Pour reprendre uniquement cette validation après compilation :
 
 ```bash
 rtk proxy npx wrangler dev --port 8791 --persist-to .wrangler/v1-validation
 ```
 
-`wrangler.jsonc` pointe vers la base D1 `gresidence-production` ; en local, Wrangler travaille sur sa copie dans `.wrangler/state`. Sur un hôte public, la première installation est limitée à `ADMIN_EMAIL`. Mise en production depuis le poste de Paul : `rtk npm run deploy`, procédure dans `docs/decisions/0009-deploiement.md`. Sessions par cookie HttpOnly, mots de passe hachés, limitation des tentatives et protection des mutations intersites.
+`wrangler.jsonc` pointe vers la base D1 `gresidence-production` ; en local, Wrangler travaille sur sa copie dans `.wrangler/state`. Sur un hôte public, la première installation est limitée à `ADMIN_EMAIL`. Mise en production par GitHub Actions et Alchemy (`alchemy.run.ts`) : chaque push sur `main` déploie la production, chaque PR un aperçu sur base neuve. `rtk pnpm run plan` montre ce que la production recevrait. Procédure dans `docs/decisions/0012-alchemy.md`, vérifications dans `docs/decisions/0009-deploiement.md`. Sessions par cookie HttpOnly, mots de passe hachés, limitation des tentatives et protection des mutations intersites.
 
 ## AI Studio
 
@@ -60,10 +60,10 @@ AI_MODEL=claude-opus-5-5
 ## Vérifier
 
 ```bash
-rtk npm run check
+rtk pnpm check
 ```
 
-Build, types, lint, format, tests et bundle Worker sans déploiement. Les tests utilisent SQLite en mémoire avec toutes les migrations. `rtk npm run types` régénère les bindings Wrangler.
+Build, types, lint, format, tests et bundle Worker sans déploiement. Les tests utilisent SQLite en mémoire avec toutes les migrations. `rtk pnpm types` régénère les bindings Wrangler.
 
 ## Suite
 
