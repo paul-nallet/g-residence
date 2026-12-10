@@ -14,7 +14,7 @@ import type { Inspection, Notice, Stay } from '../../src/domain/stays.ts'
 
 interface StayEditorProps {
   lotId: string
-  stay?: Stay
+  stay?: Stay | undefined
   close: () => void
   saved: () => void
 }
@@ -95,7 +95,7 @@ export function StayActionEditor({ stay, action, close, saved }: StayActionEdito
 }
 interface NoticeEditorProps {
   stayId: string
-  notice?: Notice
+  notice?: Notice | undefined
   close: () => void
   saved: () => void
 }
@@ -132,7 +132,7 @@ export function NoticeEditor({ stayId, notice, close, saved }: NoticeEditorProps
 }
 interface InspectionEditorProps {
   stayId: string
-  inspection?: Inspection
+  inspection?: Inspection | undefined
   close: () => void
   saved: () => void
 }

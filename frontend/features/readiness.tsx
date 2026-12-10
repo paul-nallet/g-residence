@@ -70,7 +70,7 @@ export const taskTarget = (task: Pick<CleaningTask, 'lot_id' | 'lot_number' | 'p
 const plural = (count: number, one: string, many: string) => count + ' ' + (count > 1 ? many : one)
 const lotName = (lot: ReadinessLot) => 'Lot ' + lot.number + (lot.building_name ? ' · ' + lot.building_name : '')
 
-function ReadinessItem({ lot, plan }: { lot: ReadinessLot; plan?: (lotIds: readonly string[]) => void }) {
+function ReadinessItem({ lot, plan }: { lot: ReadinessLot; plan?: ((lotIds: readonly string[]) => void) | undefined }) {
   const task = lot.task
   const planned = task?.status === 'planned'
   return (
@@ -110,7 +110,7 @@ export const readinessCount = (readiness: CleaningReadiness) => {
 
 interface ReadinessPanelProps {
   readiness: CleaningReadiness
-  plan?: (lotIds: readonly string[]) => void
+  plan?: ((lotIds: readonly string[]) => void) | undefined
 }
 
 export function ReadinessPanel({ readiness, plan }: ReadinessPanelProps) {

@@ -79,9 +79,9 @@ interface DateFieldProps {
   label: string
   value: string
   onChange: (value: string) => void
-  optional?: boolean
-  past?: boolean
-  labelHidden?: boolean
+  optional?: boolean | undefined
+  past?: boolean | undefined
+  labelHidden?: boolean | undefined
 }
 
 export function DateField({
@@ -101,7 +101,7 @@ export function DateField({
       isOptional={optional}
       isRequired={!optional && !labelHidden}
       hasClear={optional}
-      max={past ? (today() as ISODateString) : undefined}
+      {...(past ? { max: today() as ISODateString } : {})}
       weekStartsOn="mon"
       format="date"
       presentation="native"
@@ -125,9 +125,9 @@ interface EditorProps {
   close: () => void
   busy: boolean
   error: string
-  label?: string
-  disabled?: boolean
-  width?: number
+  label?: string | undefined
+  disabled?: boolean | undefined
+  width?: number | undefined
 }
 
 export function Editor({
@@ -171,12 +171,12 @@ export function Editor({
         </StackItem>
         <HStack gap={2} wrap="wrap" hAlign="end">
           <Button label="Annuler" onClick={close} isDisabled={busy} />
-          <StackItem size={mobile ? 'fill' : undefined}>
+          <StackItem {...(mobile ? { size: 'fill' } : {})}>
             <Button
               label={label}
               variant="primary"
               type="submit"
-              width={mobile ? '100%' : undefined}
+              {...(mobile ? { width: '100%' } : {})}
               isLoading={busy}
               isDisabled={busy || disabled}
             />
@@ -186,7 +186,7 @@ export function Editor({
     </Dialog>
   )
 }
-export function EventList({ events, title = 'Événements' }: { events: readonly Event[]; title?: string }) {
+export function EventList({ events, title = 'Événements' }: { events: readonly Event[]; title?: string | undefined }) {
   return (
     <List hasDividers header={<Heading level={2}>{title}</Heading>}>
       {events.length ? (

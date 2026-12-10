@@ -487,8 +487,8 @@ function ScheduleEditor({ schedule, close }: { schedule: VisitTemplateSummary; c
 }
 
 interface PlanEditorProps {
-  model?: VisitTemplateSummary
-  visit?: VisitSummary
+  model?: VisitTemplateSummary | undefined
+  visit?: VisitSummary | undefined
   close: () => void
 }
 

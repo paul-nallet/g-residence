@@ -44,8 +44,8 @@ type Row = Record<string, unknown>
 type TooltipRow = { key: string; color: string | undefined; label: ReactNode; value: ReactNode }
 
 interface ChartTooltipProps {
-  active?: boolean
-  payload?: ReadonlyArray<TooltipPayloadEntry>
+  active?: boolean | undefined
+  payload?: ReadonlyArray<TooltipPayloadEntry> | undefined
 }
 
 export function chartTooltip<T extends Row>(
@@ -94,7 +94,7 @@ export function chartTooltip<T extends Row>(
   }
 }
 
-export function ChartLegend({ payload }: { payload?: ReadonlyArray<LegendPayload> }) {
+export function ChartLegend({ payload }: { payload?: ReadonlyArray<LegendPayload> | undefined }) {
   return (
     <HStack gap={4} hAlign="center" wrap="wrap">
       {payload?.map(entry => {

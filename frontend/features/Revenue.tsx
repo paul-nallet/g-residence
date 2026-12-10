@@ -84,7 +84,13 @@ const monthOptions = Array.from({ length: 12 }, (_, index) => {
   }
 })
 
-function SourceEditor({ source, close, saved }: { source?: RevenueSource; close: () => void; saved: () => void }) {
+interface SourceEditorProps {
+  source?: RevenueSource | undefined
+  close: () => void
+  saved: () => void
+}
+
+function SourceEditor({ source, close, saved }: SourceEditorProps) {
   const [name, setName] = useState(source?.name ?? ''),
     [description, setDescription] = useState(source?.description ?? ''),
     [mode, setMode] = useState<VatMode>(source?.vat_mode ?? 'ttc'),
@@ -139,7 +145,7 @@ function SourceEditor({ source, close, saved }: { source?: RevenueSource; close:
 
 interface EntryEditorProps {
   source: RevenueSource
-  entry?: RevenueEntry
+  entry?: RevenueEntry | undefined
   period: string
   close: () => void
   saved: () => void

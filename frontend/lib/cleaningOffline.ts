@@ -68,7 +68,7 @@ const send = (op: CleaningOp) => {
   })
 }
 
-const settle = (op: CleaningOp, failure?: string) => {
+const settle = (op: CleaningOp, failure?: string | undefined) => {
   stored = {
     ...stored,
     ops: stored.ops.filter(candidate => candidate.id !== op.id),

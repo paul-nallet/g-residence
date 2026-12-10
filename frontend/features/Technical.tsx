@@ -87,7 +87,7 @@ function WorkToken({ status }: { status: WorkStatus }) {
 
 interface TechnicalPageProps {
   current: keyof typeof pages
-  actions?: React.ReactNode
+  actions?: React.ReactNode | undefined
   children: React.ReactNode
 }
 
@@ -153,8 +153,8 @@ const placeOption = (place: CreatedPlace) => {
 
 interface WorkEditorProps {
   options: TechnicalOptions
-  work?: Work
-  issue?: Issue
+  work?: Work | undefined
+  issue?: Issue | undefined
   close: () => void
   saved: (id: string) => void
 }
@@ -380,7 +380,7 @@ function NoteEditor({ work, close, saved }: { work: Work; close: () => void; sav
 
 interface InterventionEditorProps {
   work: Work
-  intervention?: Intervention
+  intervention?: Intervention | undefined
   close: () => void
   saved: () => void
 }
@@ -474,7 +474,7 @@ export function TechnicalWork({ id }: { id: string }) {
       | { kind: 'edit' }
       | { kind: 'action'; action: WorkActionKind }
       | { kind: 'note' }
-      | { kind: 'intervention'; intervention?: Intervention }
+      | { kind: 'intervention'; intervention?: Intervention | undefined }
       | null
     >(null),
     [success, setSuccess] = useState('')
@@ -578,7 +578,7 @@ export function TechnicalWork({ id }: { id: string }) {
                 label={supplier.name}
                 href={'#technical/fournisseurs/' + supplier.id}
                 description={[supplier.trades, supplier.phone, supplier.email].filter(Boolean).join(' · ')}
-                endContent={supplier.archived ? <Token label="Archivé" color="gray" size="sm" /> : undefined}
+                {...(supplier.archived ? { endContent: <Token label="Archivé" color="gray" size="sm" /> } : {})}
               />
             )
           })
@@ -694,7 +694,7 @@ export function TechnicalWork({ id }: { id: string }) {
 
 interface WorksTableProps {
   query: { q?: string; status?: WorkFilter; location?: string; supplier?: string; priority?: Priority }
-  version?: number
+  version?: number | undefined
 }
 
 function WorksTable({ query, version = 0 }: WorksTableProps) {
@@ -890,7 +890,12 @@ interface WorksColumnProps {
   onDrag: (work: WorkSummary | null) => void
   onDropAction: (id: string, target: WorkStatus) => void
   busy: boolean
-  query: { q?: string; location?: string; supplier?: string; priority?: Priority }
+  query: {
+    q?: string | undefined
+    location?: string | undefined
+    supplier?: string | undefined
+    priority?: Priority | undefined
+  }
   status: WorkStatus
   version: number
 }
@@ -1179,7 +1184,7 @@ export function TechnicalWorks() {
 
 interface IssueEditorProps {
   options: TechnicalOptions
-  issue?: Issue
+  issue?: Issue | undefined
   close: () => void
   saved: () => void
 }
@@ -1266,7 +1271,9 @@ export function TechnicalIssues() {
     [status, setStatus] = useHashParam<'all' | IssueStatus>('statut', 'open'),
     [priority, setPriority] = useHashParam<PriorityFilterValue>('priorite', 'all'),
     [page, setPage] = useHashPage(),
-    [dialog, setDialog] = useState<{ kind: 'issue'; issue?: Issue } | { kind: 'work'; issue: Issue } | null>(null),
+    [dialog, setDialog] = useState<
+      { kind: 'issue'; issue?: Issue | undefined } | { kind: 'work'; issue: Issue } | null
+    >(null),
     [success, setSuccess] = useState('')
   const options = useQuery('technical-options', loadOptions)
   const load = useCallback(() => {
@@ -1473,7 +1480,7 @@ export function TechnicalIssues() {
 }
 
 interface SupplierEditorProps {
-  supplier?: Supplier
+  supplier?: Supplier | undefined
   close: () => void
   saved: (supplier: CreatedSupplier) => void
 }
@@ -1699,12 +1706,12 @@ export function TechnicalSupplier({ id }: { id: string }) {
         <ListItem
           label="Téléphone"
           description={supplier.phone || 'Non renseigné'}
-          href={supplier.phone ? 'tel:' + supplier.phone.replace(/\s/g, '') : undefined}
+          {...(supplier.phone ? { href: 'tel:' + supplier.phone.replace(/\s/g, '') } : {})}
         />
         <ListItem
           label="Email"
           description={supplier.email || 'Non renseigné'}
-          href={supplier.email ? 'mailto:' + supplier.email : undefined}
+          {...(supplier.email ? { href: 'mailto:' + supplier.email } : {})}
         />
         {supplier.notes && <ListItem label="Notes" description={supplier.notes} />}
       </List>
@@ -1726,7 +1733,7 @@ export function TechnicalSupplier({ id }: { id: string }) {
 }
 
 interface PlaceEditorProps {
-  place?: Place
+  place?: Place | undefined
   close: () => void
   saved: (place: CreatedPlace) => void
 }

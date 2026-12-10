@@ -27,10 +27,10 @@ import { dateLabel, Editor, EventList, Feedback, Loading, StateToken, stayState 
 
 type Edit =
   | { kind: 'lot' }
-  | { kind: 'stay'; stay?: Stay }
+  | { kind: 'stay'; stay?: Stay | undefined }
   | { kind: 'action'; stay: Stay; action: 'entry' | 'exit' | 'cancel' }
-  | { kind: 'notice'; stayId: string; notice?: Notice }
-  | { kind: 'inspection'; stayId: string; inspection?: Inspection }
+  | { kind: 'notice'; stayId: string; notice?: Notice | undefined }
+  | { kind: 'inspection'; stayId: string; inspection?: Inspection | undefined }
   | { kind: 'archive' }
   | { kind: 'withdraw'; notice: Notice }
 const inspectionStatus = (inspection: Inspection) => {

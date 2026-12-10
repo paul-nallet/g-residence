@@ -26,14 +26,14 @@ import {
 
 const loadBuildings = () => call(c => c.buildings.list())
 const loadLocations = () => call(c => c.technical.options())
-export function VisitTemplateEditor({ id }: { id?: string }) {
+export function VisitTemplateEditor({ id }: { id?: string | undefined }) {
   const load = useCallback(() => (id ? call(c => c.visits.template({ params: { id } })) : Promise.resolve(null)), [id])
   const result = useQuery('visit-template-edit:' + (id ?? 'new'), load)
   useDetailCrumb(id ? (result.data?.name ?? '') : 'Nouveau modèle')
   if (id && !result.data) return <Loading error={result.error} retry={() => void result.refresh()} />
   return <TemplateForm key={id ?? 'new'} model={result.data ?? undefined} />
 }
-function TemplateForm({ model }: { model?: VisitTemplate }) {
+function TemplateForm({ model }: { model?: VisitTemplate | undefined }) {
   const [name, setName] = useState(model?.name ?? ''),
     [building, setBuilding] = useState(model?.building_id ?? ''),
     [frequency, setFrequency] = useState<VisitFrequency>(model?.frequency ?? 'monthly'),

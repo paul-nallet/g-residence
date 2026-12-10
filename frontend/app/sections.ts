@@ -21,7 +21,9 @@ export const navGroups = [
   { id: 'admin', title: 'Administration', isHeaderHidden: false },
 ] as const
 
-export const sectionPages: Partial<Record<string, readonly { id: string; label: string; managerOnly?: boolean }[]>> = {
+export const sectionPages: Partial<
+  Record<string, readonly { id: string; label: string; managerOnly?: boolean | undefined }[]>
+> = {
   cleaning: [
     { id: '', label: 'Planning' },
     { id: 'fiches', label: 'Fiches', managerOnly: true },

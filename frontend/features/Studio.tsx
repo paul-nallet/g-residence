@@ -216,7 +216,7 @@ export function Studio({ route, onClose }: { route: string; onClose: () => void 
             placeholder="Posez une question ou décrivez une action…"
             isDisabled={!available || busy}
             onSubmit={value => void send(value)}
-            status={error ? { type: 'error', message: error } : undefined}
+            {...(error ? { status: { type: 'error' as const, message: error } } : {})}
           />
         </LayoutFooter>
       }

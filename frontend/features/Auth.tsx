@@ -100,7 +100,7 @@ export function Auth({ setup, allowed, invite, onConnected }: AuthProps) {
                     onChange={setPassword}
                     type="password"
                     autoComplete={setup || invite ? 'new-password' : 'current-password'}
-                    description={setup || invite ? '12 caractères minimum.' : undefined}
+                    {...(setup || invite ? { description: '12 caractères minimum.' } : {})}
                     isRequired
                   />
                   <Feedback error={mutation.error} />

@@ -10,7 +10,7 @@ interface OccupationsTableProps {
   stays: readonly Stay[]
   notices: readonly Notice[]
   renderDetails: (stay: Stay) => ReactNode
-  expanded?: string
+  expanded?: string | undefined
 }
 
 export function OccupationsTable({ stays, notices, renderDetails, expanded }: OccupationsTableProps) {

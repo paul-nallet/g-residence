@@ -111,7 +111,13 @@ const make = Effect.gen(function* () {
         alert: Schema.optionalKey(Schema.Boolean),
         page: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
       }),
-      ({ q, alert, page }) => stock.list({ q, level: alert ? 'alert' : 'all', page }),
+      ({ q, alert, page }) => {
+        return stock.list({
+          ...(q === undefined ? {} : { q }),
+          level: alert ? 'alert' : 'all',
+          ...(page === undefined ? {} : { page }),
+        })
+      },
     ),
     tool(
       'compteurs',

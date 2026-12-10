@@ -4,7 +4,7 @@ import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 
 export const roleLabels = { admin: 'Administrateur', manager: 'Gestionnaire', cleaner: 'Ménage' }
-export function Feedback({ error, success }: { error?: string; success?: string }) {
+export function Feedback({ error, success }: { error?: string | undefined; success?: string | undefined }) {
   return (
     <>
       {error && <Banner status="error" role="alert" title={error} />}

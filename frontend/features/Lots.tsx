@@ -59,7 +59,7 @@ function BuildingEditor({ close, saved }: { close: () => void; saved: () => void
   )
 }
 
-export function LotEditor({ lot, close, saved }: { lot?: Lot; close: () => void; saved: () => void }) {
+export function LotEditor({ lot, close, saved }: { lot?: Lot | undefined; close: () => void; saved: () => void }) {
   const [number, setNumber] = useState(lot?.number ?? ''),
     [floor, setFloor] = useState(lot?.floor ?? ''),
     [type, setType] = useState(lot?.type ?? ''),

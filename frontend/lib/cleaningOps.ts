@@ -13,7 +13,7 @@ export type CleaningOp =
   | (Base & { kind: 'comment'; body: string })
 export type NewCleaningOp = CleaningOp extends infer Op
   ? Op extends CleaningOp
-    ? Omit<Op, 'id' | 'at'> & { id?: string }
+    ? Omit<Op, 'id' | 'at'> & { id?: string | undefined }
     : never
   : never
 

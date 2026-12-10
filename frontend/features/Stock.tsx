@@ -121,9 +121,9 @@ function CategoryField({ value, onChange, categories }: CategoryFieldProps) {
 }
 
 interface ItemEditorProps {
-  item?: StockItem
+  item?: StockItem | undefined
   categories: readonly string[]
-  initialCategories?: readonly string[]
+  initialCategories?: readonly string[] | undefined
   close: () => void
   saved: (values: { name: string; categories: string[]; unit: string; threshold: number }) => void
 }
@@ -342,7 +342,7 @@ function DeleteDialog({ item, close, removed }: { item: StockItem; close: () => 
 }
 
 interface ViewEditorProps {
-  view?: StockView
+  view?: StockView | undefined
   categories: readonly StockCategory[]
   close: () => void
   saved: (id: string | null) => void

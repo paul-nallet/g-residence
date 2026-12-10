@@ -91,7 +91,7 @@ const movementAction = (item: StockItem, kind: MovementKind): CommandAction => {
   }
 }
 
-const createForm = (values?: CommandValues): CommandForm => {
+const createForm = (values?: CommandValues | undefined): CommandForm => {
   return {
     ...(values ? { values } : {}),
     fields: [
@@ -163,7 +163,7 @@ const createForm = (values?: CommandValues): CommandForm => {
   }
 }
 
-const createCommand = (name?: string): CommandItem => {
+const createCommand = (name?: string | undefined): CommandItem => {
   return {
     id: name === undefined ? 'create' : 'create:' + name,
     title: name === undefined ? 'Créer un article' : 'Créer l’article « ' + name + ' »',

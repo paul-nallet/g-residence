@@ -13,16 +13,16 @@ export type JournalEntry = {
   body: string
   actor: string
   created_at: string
-  tag?: JournalTag
+  tag?: JournalTag | undefined
 }
 
 const instantLabel = (instant: string) => dateLabel(parisDate(instant)) + ' à ' + parisTime(instant)
 
 interface JournalProps {
   entries: readonly JournalEntry[]
-  title?: string
-  empty?: string
-  action?: ReactNode
+  title?: string | undefined
+  empty?: string | undefined
+  action?: ReactNode | undefined
 }
 
 export function Journal({ entries, title = 'Journal', empty = 'Aucune entrée au journal.', action }: JournalProps) {
@@ -43,7 +43,11 @@ export function Journal({ entries, title = 'Journal', empty = 'Aucune entrée au
               key={entry.id}
               label={entry.body}
               description={instantLabel(entry.created_at) + ' · ' + entry.actor}
-              endContent={entry.tag && <Token label={entry.tag.label} color={entry.tag.color} size="sm" />}
+              endContent={
+                entry.tag && (
+                  <Token label={entry.tag.label} {...(entry.tag.color ? { color: entry.tag.color } : {})} size="sm" />
+                )
+              }
             />
           )
         })

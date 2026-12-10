@@ -43,7 +43,7 @@ export function useMutation() {
     [error, setError] = useState(''),
     [success, setSuccess] = useState('')
   const lock = useRef(false)
-  const run = async (action: () => Promise<unknown>, done?: () => void) => {
+  const run = async (action: () => Promise<unknown>, done?: (() => void) | undefined) => {
     if (lock.current) return false
     lock.current = true
     setBusy(true)

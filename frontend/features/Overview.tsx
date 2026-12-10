@@ -55,7 +55,7 @@ type Action = {
   label: string
   description: string
   done: string
-  href?: string
+  href?: string | undefined
   count: number
 }
 
@@ -339,7 +339,7 @@ export function Overview({ me }: { me: Me }) {
                       startContent={<Icon icon={action.tone === 'error' ? AlertTriangle : action.icon} />}
                       label={action.label}
                       description={action.description}
-                      href={action.href}
+                      {...(action.href ? { href: action.href } : {})}
                       endContent={<Badge variant={action.tone} label={action.count} />}
                     />
                   ) : (
@@ -348,7 +348,7 @@ export function Overview({ me }: { me: Me }) {
                       startContent={<Icon icon={CheckCircle2} color="success" />}
                       label={action.label}
                       description={action.done}
-                      href={action.href}
+                      {...(action.href ? { href: action.href } : {})}
                       endContent={<Token label="Fait" color="green" size="sm" />}
                     />
                   )
@@ -378,7 +378,12 @@ export function Overview({ me }: { me: Me }) {
                 >
                   {overdue.map(event => {
                     return (
-                      <EventItem key={event.id} event={event} withDate confirm={manager ? setConfirming : undefined} />
+                      <EventItem
+                        key={event.id}
+                        event={event}
+                        withDate
+                        {...(manager ? { confirm: setConfirming } : {})}
+                      />
                     )
                   })}
                 </List>
@@ -459,7 +464,7 @@ export function Overview({ me }: { me: Me }) {
               <Grid columns={{ minWidth: 320, max: 2 }} gap={5}>
                 <List hasDividers header={<Heading level={2}>Aujourd’hui</Heading>}>
                   {todayEvents.map(event => {
-                    return <EventItem key={event.id} event={event} confirm={manager ? setConfirming : undefined} />
+                    return <EventItem key={event.id} event={event} {...(manager ? { confirm: setConfirming } : {})} />
                   })}
                   {data.cleaning.map(task => {
                     return (
@@ -499,7 +504,12 @@ export function Overview({ me }: { me: Me }) {
                 >
                   {upcoming.slice(0, 8).map(event => {
                     return (
-                      <EventItem key={event.id} event={event} withDate confirm={manager ? setConfirming : undefined} />
+                      <EventItem
+                        key={event.id}
+                        event={event}
+                        withDate
+                        {...(manager ? { confirm: setConfirming } : {})}
+                      />
                     )
                   })}
                   {upcoming.length === 0 && <ListItem label="Aucun événement prévu cette semaine." />}
@@ -555,8 +565,8 @@ function ConfirmMovement({ event, close, saved }: { event: Event; close: () => v
 
 interface EventItemProps {
   event: Event
-  withDate?: boolean
-  confirm?: (event: Event) => void
+  withDate?: boolean | undefined
+  confirm?: ((event: Event) => void) | undefined
 }
 
 function EventItem({ event, withDate = false, confirm }: EventItemProps) {

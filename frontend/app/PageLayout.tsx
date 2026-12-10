@@ -4,8 +4,8 @@ import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from '@astryxdesign
 
 interface PageLayoutProps {
   header: ReactNode
-  navigation?: ReactNode
-  footer?: ReactNode
+  navigation?: ReactNode | undefined
+  footer?: ReactNode | undefined
   children: ReactNode
 }
 
@@ -15,7 +15,7 @@ export function PageLayout({ header, navigation, footer, children }: PageLayoutP
       height="fill"
       padding={4}
       header={
-        <LayoutHeader hasDivider paddingBlockEnd={navigation ? 0 : undefined}>
+        <LayoutHeader hasDivider {...(navigation ? { paddingBlockEnd: 0 } : {})}>
           <VStack gap={3}>
             {header}
             {navigation}

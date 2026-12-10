@@ -92,7 +92,9 @@ import {
 } from '../../src/domain/cleaning.ts'
 
 const kinds = ['task', 'check'] as const
-const wrapped = (text: string | undefined, color?: 'secondary') => text && <Text color={color}>{text}</Text>
+const wrapped = (text: string | undefined, color?: 'secondary') => {
+  return text && <Text {...(color ? { color } : {})}>{text}</Text>
+}
 
 function FoldButton({ label, open, toggle }: { label: string; open: boolean; toggle: () => void }) {
   const mobile = useMobile()
@@ -108,7 +110,7 @@ function FoldButton({ label, open, toggle }: { label: string; open: boolean; tog
   )
 }
 
-function TextItem({ label, description }: { label: string; description?: string }) {
+function TextItem({ label, description }: { label: string; description?: string | undefined }) {
   return <ListItem label={wrapped(label)} description={wrapped(description, 'secondary')} />
 }
 
@@ -213,9 +215,9 @@ function AgentField({ agents, value, onChange }: AgentFieldProps) {
   )
 }
 
-type Row = { key: string; id?: string; kind: CleaningItemKind; label: string }
+type Row = { key: string; id?: string | undefined; kind: CleaningItemKind; label: string }
 const newRow = (kind: CleaningItemKind, label = ''): Row => ({ key: crypto.randomUUID(), kind, label })
-const rowsOf = (items: readonly { id?: string; kind: CleaningItemKind; label: string }[]): Row[] => {
+const rowsOf = (items: readonly { id?: string | undefined; kind: CleaningItemKind; label: string }[]): Row[] => {
   return items.map(item => ({ ...item, key: crypto.randomUUID() }))
 }
 const pointsOf = (rows: readonly Row[]) => {
@@ -229,7 +231,7 @@ const pointsOf = (rows: readonly Row[]) => {
 interface ChecklistEditorProps {
   rows: readonly Row[]
   setRows: (update: (current: Row[]) => Row[]) => void
-  description?: string
+  description?: string | undefined
 }
 
 function ChecklistEditor({ rows, setRows, description }: ChecklistEditorProps) {
@@ -243,7 +245,7 @@ function ChecklistEditor({ rows, setRows, description }: ChecklistEditorProps) {
       return next
     })
   }
-  const insert = (kind: CleaningItemKind, after?: string, labels = ['']) => {
+  const insert = (kind: CleaningItemKind, after?: string | undefined, labels = ['']) => {
     const created = labels.map(label => newRow(kind, label))
     setRows(current => {
       const index = after ? current.findIndex(row => row.key === after) + 1 : current.length
@@ -400,9 +402,9 @@ const weekdays = [
 interface PlanEditorProps {
   options: CleaningOptions
   day: string
-  agentId?: string
-  lotIds?: readonly string[]
-  type?: CleaningType
+  agentId?: string | undefined
+  lotIds?: readonly string[] | undefined
+  type?: CleaningType | undefined
   close: () => void
   saved: (created: number, skipped: readonly string[]) => void
 }
@@ -1257,7 +1259,7 @@ function MyDay({ me }: { me: Me }) {
                       key={task.id}
                       label={taskLot(task)}
                       href={'#cleaning/' + task.id}
-                      description={task.completed_at ? 'Terminé ' + timeLabel(task.completed_at) : undefined}
+                      {...(task.completed_at ? { description: 'Terminé ' + timeLabel(task.completed_at) } : {})}
                       endContent={
                         <HStack gap={1} vAlign="center">
                           {task.issues > 0 && (
@@ -1288,7 +1290,7 @@ function Planning() {
     [priority, setPriority] = useState<PriorityFilterValue>('all'),
     [review, setReview] = useHashParam<CleaningReviewFilter | 'all'>('verification', 'all'),
     [view, setView] = useHashParam('vue', mobile ? 'day' : 'week'),
-    [planning, setPlanning] = useState<{ lotIds: readonly string[]; type?: CleaningType } | null>(null),
+    [planning, setPlanning] = useState<{ lotIds: readonly string[]; type?: CleaningType | undefined } | null>(null),
     [selected, setSelected] = useState<ReadonlySet<string>>(new Set()),
     [bulk, setBulk] = useState<BulkMode | null>(null),
     [cancelling, setCancelling] = useState(false),
@@ -1790,7 +1792,7 @@ interface IssueEditorProps {
   item: CleaningItem
   close: () => void
   saved: () => void
-  save?: (note: string) => void
+  save?: ((note: string) => void) | undefined
 }
 
 function IssueEditor({ item, close, saved, save }: IssueEditorProps) {
@@ -1832,7 +1834,7 @@ interface FinishEditorProps {
   issues: number
   close: () => void
   saved: () => void
-  save?: (report: string) => void
+  save?: ((report: string) => void) | undefined
 }
 
 function FinishEditor({ task, handled, issues, close, saved, save }: FinishEditorProps) {
@@ -1874,7 +1876,7 @@ interface CommentEditorProps {
   task: CleaningTask
   close: () => void
   saved: () => void
-  save?: (body: string) => void
+  save?: ((body: string) => void) | undefined
 }
 
 function CommentEditor({ task, close, saved, save }: CommentEditorProps) {
@@ -1955,7 +1957,7 @@ function ReviewEditor({ task, items, decision, close, saved }: ReviewEditorProps
         isRequired={revision}
         isOptional={!revision}
         hasAutoFocus
-        placeholder={revision ? 'Traces sur le miroir, poussière sous le lit…' : undefined}
+        {...(revision ? { placeholder: 'Traces sur le miroir, poussière sous le lit…' } : {})}
       />
       {revision && <DateField label="Jour de la reprise" value={day} onChange={setDay} />}
       {revision && items.length > 0 && (
@@ -1983,7 +1985,7 @@ const commentTitles: Record<CleaningCommentKind, string> = {
   revision: 'Reprise demandée',
 }
 
-function CommentThread({ comments, add }: { comments: readonly CleaningComment[]; add?: () => void }) {
+function CommentThread({ comments, add }: { comments: readonly CleaningComment[]; add?: (() => void) | undefined }) {
   return (
     <List
       hasDividers
@@ -2022,7 +2024,7 @@ interface ChecklistProps {
   setState: (item: CleaningItem, state: CleaningItemState) => void
   report: (item: CleaningItem) => void
   checkAll: (kind: CleaningItemKind) => void
-  renderAction?: (item: CleaningItem) => ReactNode
+  renderAction?: ((item: CleaningItem) => ReactNode) | undefined
 }
 
 function Checklist({ kind, items, editable, setState, report, checkAll, renderAction }: ChecklistProps) {
@@ -2100,7 +2102,7 @@ function Checklist({ kind, items, editable, setState, report, checkAll, renderAc
                         aria-label={stateLabels[kind].done + ' : ' + item.label}
                         aria-pressed={item.state === 'done'}
                         variant={item.state === 'done' ? 'primary' : 'secondary'}
-                        size={mobile ? 'lg' : undefined}
+                        {...(mobile ? { size: 'lg' } : {})}
                         width="100%"
                         icon={<Icon icon={Check} color={item.state === 'done' ? 'inherit' : 'success'} />}
                         onClick={() => setState(item, item.state === 'done' ? 'todo' : 'done')}
@@ -2112,7 +2114,7 @@ function Checklist({ kind, items, editable, setState, report, checkAll, renderAc
                         aria-label={stateLabels[kind].issue + ' : ' + item.label}
                         aria-pressed={item.state === 'issue'}
                         variant={item.state === 'issue' ? 'destructive' : 'secondary'}
-                        size={mobile ? 'lg' : undefined}
+                        {...(mobile ? { size: 'lg' } : {})}
                         width="100%"
                         icon={<Icon icon={X} color={item.state === 'issue' ? 'inherit' : 'warning'} />}
                         onClick={() => (item.state === 'issue' ? setState(item, 'todo') : report(item))}
@@ -2309,12 +2311,12 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
               ? 'Il reste ' + plural(remaining, 'point', 'points') + ' à traiter'
               : 'Tous les points sont traités'}
           </Text>
-          <StackItem size={mobile ? 'fill' : undefined}>
+          <StackItem {...(mobile ? { size: 'fill' } : {})}>
             <Button
               label="Terminer le ménage"
               variant="primary"
               size="lg"
-              width={mobile ? '100%' : undefined}
+              {...(mobile ? { width: '100%' } : {})}
               isDisabled={remaining > 0 || mutation.busy}
               onClick={() => setDialog('finish')}
             />
@@ -2325,19 +2327,19 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
     return (
       <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
         <Text weight="semibold">Ménage terminé</Text>
-        <StackItem size={mobile ? 'fill' : undefined}>
+        <StackItem {...(mobile ? { size: 'fill' } : {})}>
           {next ? (
             <Button
               label={'Lot suivant : ' + taskLot(next)}
               variant="primary"
               size="lg"
-              width={mobile ? '100%' : undefined}
+              {...(mobile ? { width: '100%' } : {})}
               href={'#cleaning/' + next.id}
             />
           ) : (
             <Button
               label={manager ? 'Retour au planning' : 'Retour à ma journée'}
-              width={mobile ? '100%' : undefined}
+              {...(mobile ? { width: '100%' } : {})}
               href="#cleaning"
             />
           )}
@@ -2578,7 +2580,7 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
           })}
         </List>
       )}
-      <CommentThread comments={detail.data.comments} add={commentable ? () => setDialog('comment') : undefined} />
+      <CommentThread comments={detail.data.comments} {...(commentable ? { add: () => setDialog('comment') } : {})} />
       {dialog === 'comment' && (
         <CommentEditor
           task={task}
@@ -2671,8 +2673,8 @@ export function CleaningTaskDetail({ id, me }: { id: string; me: Me }) {
 }
 
 interface TemplateEditorProps {
-  template?: CleaningTemplate
-  source?: CleaningTemplate
+  template?: CleaningTemplate | undefined
+  source?: CleaningTemplate | undefined
   options: CleaningOptions
   close: () => void
   saved: (id: string) => void
@@ -2943,8 +2945,8 @@ export function CleaningTemplateDetail({ id }: { id: string }) {
       </List>
       {editing && (
         <TemplateEditor
-          template={editing === 'edit' ? template : undefined}
-          source={editing === 'copy' ? template : undefined}
+          {...(editing === 'edit' ? { template: template } : {})}
+          {...(editing === 'copy' ? { source: template } : {})}
           options={options.data}
           close={() => setEditing(null)}
           saved={saved => {

@@ -33,7 +33,7 @@ export function PriorityField({ value, onChange }: { value: Priority; onChange: 
 interface PriorityFilterProps {
   value: PriorityFilterValue
   onChange: (value: PriorityFilterValue) => void
-  isLabelHidden?: boolean
+  isLabelHidden?: boolean | undefined
 }
 
 export function PriorityFilter({ value, onChange, isLabelHidden = false }: PriorityFilterProps) {

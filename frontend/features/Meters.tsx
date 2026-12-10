@@ -37,7 +37,7 @@ const indexLabel = (value: number, unit: string) => {
   return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 20 })} ${unitLabel(unit)}`
 }
 
-function MeterEditor({ meter, close, saved }: { meter?: Meter; close: () => void; saved: () => void }) {
+function MeterEditor({ meter, close, saved }: { meter?: Meter | undefined; close: () => void; saved: () => void }) {
   const [name, setName] = useState(meter?.name ?? ''),
     [location, setLocation] = useState(meter?.location ?? ''),
     [reference, setReference] = useState(meter?.reference ?? ''),
@@ -112,7 +112,7 @@ function MeterEditor({ meter, close, saved }: { meter?: Meter; close: () => void
   )
 }
 
-const defaultDay = (month?: string) => {
+const defaultDay = (month?: string | undefined) => {
   const day = today()
   if (!month || month >= day.slice(0, 7)) return day
   const [year = 0, index = 0] = month.split('-').map(Number)
@@ -121,8 +121,8 @@ const defaultDay = (month?: string) => {
 
 interface ReadingEditorProps {
   meter: Meter
-  reading?: Reading
-  month?: string
+  reading?: Reading | undefined
+  month?: string | undefined
   close: () => void
   saved: () => void
 }
