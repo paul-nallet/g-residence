@@ -88,7 +88,6 @@ export default defineConfig({
         'frontend/command/types.ts',
         'frontend/command/useCommandBar.ts',
         'frontend/features/Auth.tsx',
-        'frontend/features/Calendar.tsx',
         'frontend/features/Cleaning.tsx',
         'frontend/features/Lots.tsx',
         'frontend/features/Overview.tsx',

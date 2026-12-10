@@ -98,7 +98,7 @@ function technicalContent({ id, sub }: Route) {
 
 const routes: Record<string, (route: Route) => ReactNode> = {
   lots: ({ id, me }) => (id ? <LotDetail key={id} id={id} me={me} /> : <Lots me={me} />),
-  calendar: () => <Calendar />,
+  calendar: ({ query }) => <Calendar query={query} today={today()} />,
   cleaning: cleaningContent,
   meters: ({ id, query }) => {
     return id ? <MeterDetail id={id} today={today()} /> : <Meters query={query} today={today()} />

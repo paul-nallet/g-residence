@@ -9,7 +9,6 @@ const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => {
 }
 
 const auth = () => import('../features/Auth.tsx'),
-  calendar = () => import('../features/Calendar.tsx'),
   cleaning = () => import('../features/Cleaning.tsx'),
   lotDetail = () => import('../features/LotDetail.tsx'),
   lots = () => import('../features/Lots.tsx'),
@@ -22,7 +21,7 @@ const auth = () => import('../features/Auth.tsx'),
   technical = () => import('../features/Technical.tsx')
 
 export const Auth = page(auth, 'Auth')
-export const Calendar = page(calendar, 'Calendar')
+export const Calendar = effectPage(() => import('../features/calendar/Calendar.ts').then(module => module.Calendar))
 export const Cleaning = page(cleaning, 'Cleaning')
 export const CleaningTaskDetail = page(cleaning, 'CleaningTaskDetail')
 export const CleaningTemplateDetail = page(cleaning, 'CleaningTemplateDetail')

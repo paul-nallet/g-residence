@@ -1,3 +1,5 @@
+import { DateTime } from 'effect'
+
 const shortMonths = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const longMonths = [
   'janvier',
@@ -64,3 +66,17 @@ export const parseDecimal = (text: string) => {
 }
 
 export const decimalText = (value: number) => String(value).replace('.', ',')
+
+const weekdays = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
+
+export const weekdayLabel = (date: string, format: 'short' | 'long' = 'long') => {
+  const [year = 1970, month = 1, day = 1] = civil(date)
+  const index = (DateTime.getPartUtc(DateTime.makeUnsafe({ year, month, day }), 'weekDay') + 6) % 7
+  const label = weekdays[index] ?? ''
+  return format === 'short' ? label.slice(0, 3) + '.' : label
+}
+
+export const dayLabel = (date: string) => String(Number(date.slice(8, 10)))
+export const dayMonthLabel = (date: string, format: 'short' | 'long' = 'short') => {
+  return `${dayLabel(date)} ${monthLabel(date.slice(0, 7), format)}`
+}
