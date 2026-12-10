@@ -13,7 +13,6 @@ const auth = () => import('../features/Auth.tsx'),
   cleaning = () => import('../features/Cleaning.tsx'),
   lotDetail = () => import('../features/LotDetail.tsx'),
   lots = () => import('../features/Lots.tsx'),
-  meters = () => import('../features/Meters.tsx'),
   overview = () => import('../features/Overview.tsx'),
   revenue = () => import('../features/Revenue.tsx'),
   stock = () => import('../features/Stock.tsx'),
@@ -31,8 +30,10 @@ export const CleaningTemplates = page(cleaning, 'CleaningTemplates')
 export const Ideas = effectPage(() => import('../features/ideas/Ideas.ts').then(module => module.Ideas))
 export const LotDetail = page(lotDetail, 'LotDetail')
 export const Lots = page(lots, 'Lots')
-export const MeterDetail = page(meters, 'MeterDetail')
-export const Meters = page(meters, 'Meters')
+export const MeterDetail = effectPage(() => {
+  return import('../features/meters/MeterDetail.ts').then(module => module.MeterDetail)
+})
+export const Meters = effectPage(() => import('../features/meters/Meters.ts').then(module => module.Meters))
 export const Overview = page(overview, 'Overview')
 export const Reports = effectPage(() => import('../features/reports/Reports.ts').then(module => module.Reports))
 export const Revenue = page(revenue, 'Revenue')

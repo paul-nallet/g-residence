@@ -6,7 +6,7 @@ import { Locator, Story } from 'effect/ui/testing'
 
 import { me, scenario } from '../../testing/run.ts'
 import { TeamMessage, TeamNoDeps } from './Team.ts'
-import { InviteMember } from './api.ts'
+import { TeamInvite as InviteMember } from '../../api/team.ts'
 
 const team = {
   members: [{ id: 'u1', name: 'Julien Morel', email: 'gestion@gresidence.test', role: 'manager', disabled: 0 }],

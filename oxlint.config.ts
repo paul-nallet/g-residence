@@ -91,7 +91,6 @@ export default defineConfig({
         'frontend/features/Calendar.tsx',
         'frontend/features/Cleaning.tsx',
         'frontend/features/Lots.tsx',
-        'frontend/features/Meters.tsx',
         'frontend/features/Overview.tsx',
         'frontend/features/Revenue.tsx',
         'frontend/features/Stock.tsx',

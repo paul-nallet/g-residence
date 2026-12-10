@@ -18,8 +18,13 @@ import { Feedback, Loading } from '../../components/Feedback.ts'
 import { stack } from '../../../styled-system/patterns/index.js'
 import { errorMessage, resultError } from '../../effect/errors.ts'
 import { Me, Member, Role } from '../../../src/domain/accounts.ts'
-import { InviteMember, ListTeam, RevokeInvitation, UpdateMember } from './api.ts'
 import { SelectField, TextAreaField, TextField } from '../../components/Fields.ts'
+import {
+  TeamInvite as InviteMember,
+  TeamList as ListTeam,
+  TeamMember as UpdateMember,
+  TeamRevoke as RevokeInvitation,
+} from '../../api/team.ts'
 
 const Dialog = Schema.Union([
   Schema.TaggedStruct('Invite', { email: Schema.String, role: Role }),
@@ -174,8 +179,9 @@ export const TeamNoDeps = Html.component({
               label: 'Rôle',
               value: dialog.role,
               options: roleOptions,
-              onUpdate: role =>
-                role ? TeamMessage.UpdatedRole({ role }) : TeamMessage.UpdatedRole({ role: 'manager' }),
+              onUpdate: role => {
+                return role ? TeamMessage.UpdatedRole({ role }) : TeamMessage.UpdatedRole({ role: 'manager' })
+              },
             }),
             Text(h).children(
               'Le lien est valable 7 jours et utilisable une seule fois. Aucun email n’est envoyé automatiquement.',
@@ -199,8 +205,9 @@ export const TeamNoDeps = Html.component({
               label: 'Rôle',
               value: dialog.role,
               options: roleOptions,
-              onUpdate: role =>
-                role ? TeamMessage.UpdatedRole({ role }) : TeamMessage.UpdatedRole({ role: 'manager' }),
+              onUpdate: role => {
+                return role ? TeamMessage.UpdatedRole({ role }) : TeamMessage.UpdatedRole({ role: 'manager' })
+              },
             }),
             ActionButton(h, {
               label: dialog.disabled ? 'Réactiver le compte' : 'Désactiver le compte',

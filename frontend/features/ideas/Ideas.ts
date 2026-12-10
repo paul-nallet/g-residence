@@ -8,7 +8,6 @@ import { Text } from '../../components/Text.ts'
 import { dateLabel } from '../../lib/format.ts'
 import { refetch } from '../../effect/queries.ts'
 import { Me } from '../../../src/domain/accounts.ts'
-import { CreateFeedback, ListFeedback } from './api.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { Segmented } from '../../components/Segmented.ts'
 import { EditorDialog } from '../../components/Dialog.ts'
@@ -18,6 +17,7 @@ import { Feedback, Loading } from '../../components/Feedback.ts'
 import { DataTable, Pagination } from '../../components/Table.ts'
 import { errorMessage, resultError } from '../../effect/errors.ts'
 import { FeedbackKind, PAGE_SIZE, type FeedbackEntry } from '../../../src/domain/feedback.ts'
+import { FeedbackCreate as CreateFeedback, FeedbackList as ListFeedback } from '../../api/feedback.ts'
 
 const kinds: Record<FeedbackKind, { readonly label: string; readonly plural: string; readonly tone: Tone }> = {
   idea: { label: 'Idée', plural: 'Idées', tone: 'blue' },

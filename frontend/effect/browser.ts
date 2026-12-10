@@ -1,6 +1,8 @@
 import { Command } from 'effect/ui'
 import { Effect, Schema } from 'effect'
 
+import { publishCrumb } from '../app/crumb.ts'
+
 const currentHash = () => {
   const [path = '', query = ''] = window.location.hash.slice(1).split('?')
   return { path, params: new URLSearchParams(query) }
@@ -38,3 +40,9 @@ export const Navigate = Command.make('gresidence/Navigate', { args: { href: Sche
 })
 
 export const navigate = (href: string) => Navigate.make({ href }).pipe(Command.asNoop)
+
+export const SetCrumb = Command.make('gresidence/SetCrumb', { args: { label: Schema.String } }, ({ label }) => {
+  return Effect.sync(() => publishCrumb(label))
+})
+
+export const setCrumb = (label: string) => SetCrumb.make({ label }).pipe(Command.asNoop)

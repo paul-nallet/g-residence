@@ -797,7 +797,7 @@ export const slotRecipes = {
     slots: ['root', 'svg', 'bar', 'line', 'point', 'axis', 'grid', 'label', 'legend', 'swatch'],
     base: {
       root: { display: 'flex', flexDirection: 'column', gap: '2', width: '100%', minWidth: '0' },
-      svg: { width: '100%', height: 'auto', overflow: 'visible', fontFamily: 'body' },
+      svg: { width: '100%', height: 'auto', maxHeight: '80', overflow: 'visible', fontFamily: 'body' },
       bar: {
         'fill': 'accent',
         '&[data-series="1"]': { fill: 'info' },

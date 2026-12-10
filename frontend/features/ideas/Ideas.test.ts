@@ -5,7 +5,7 @@ import { Effect, type Scope } from 'effect'
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
 import { Locator, Story } from 'effect/ui/testing'
 
-import { CreateFeedback } from './api.ts'
+import { FeedbackCreate as CreateFeedback } from '../../api/feedback.ts'
 import { IdeasMessage, IdeasNoDeps } from './Ideas.ts'
 
 const me = {

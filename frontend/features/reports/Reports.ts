@@ -3,7 +3,6 @@ import { Html } from 'effect/ui/html'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiSchema } from 'effect/ui'
 
-import { WeeklyReport } from './api.ts'
 import { Page } from '../../components/Page.ts'
 import { dateLabel } from '../../lib/format.ts'
 import { refetch } from '../../effect/queries.ts'
@@ -16,6 +15,7 @@ import { Feedback, Loading } from '../../components/Feedback.ts'
 import { REPORT_PAGE_SIZE } from '../../../src/domain/agenda.ts'
 import { DataTable, Pagination } from '../../components/Table.ts'
 import { CopyText, setHashParams } from '../../effect/browser.ts'
+import { ReportsWeekly as WeeklyReport } from '../../api/reports.ts'
 import { TextAreaField, TextField } from '../../components/Fields.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
 import { addDays, isCivilDate, monday } from '../../../src/domain/rules.ts'
@@ -105,8 +105,9 @@ export const ReportsNoDeps = Html.component({
         ),
         AsyncResult.match(h.queries.report, {
           onInitial: () => Loading(h, { error: '', retry: ReportsMessage.RequestedRefresh() }),
-          onFailure: () =>
-            Loading(h, { error: resultError(h.queries.report), retry: ReportsMessage.RequestedRefresh() }),
+          onFailure: () => {
+            return Loading(h, { error: resultError(h.queries.report), retry: ReportsMessage.RequestedRefresh() })
+          },
           onSuccess: ({ value }) => {
             return h.div.class(stack({ gap: '4' })).children(
               Heading(h, 2).children(`Du ${dateLabel(value.from)} au ${dateLabel(value.to)}`),
@@ -119,8 +120,9 @@ export const ReportsNoDeps = Html.component({
                     DataTable(h, {
                       label: 'Bilan de la semaine',
                       rows: value.rows,
-                      rowKey: row =>
-                        [row.date, row.module, row.kind, row.subject, row.lot, row.actor, row.comment].join('|'),
+                      rowKey: row => {
+                        return [row.date, row.module, row.kind, row.subject, row.lot, row.actor, row.comment].join('|')
+                      },
                       columns: [
                         { key: 'date', header: 'Date', nowrap: true, cell: row => dateLabel(row.date) },
                         { key: 'module', header: 'Module', cell: row => row.module },

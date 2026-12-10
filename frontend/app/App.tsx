@@ -100,7 +100,9 @@ const routes: Record<string, (route: Route) => ReactNode> = {
   lots: ({ id, me }) => (id ? <LotDetail key={id} id={id} me={me} /> : <Lots me={me} />),
   calendar: () => <Calendar />,
   cleaning: cleaningContent,
-  meters: ({ id }) => (id ? <MeterDetail key={id} id={id} /> : <Meters />),
+  meters: ({ id, query }) => {
+    return id ? <MeterDetail id={id} today={today()} /> : <Meters query={query} today={today()} />
+  },
   stock: ({ id, query }) => {
     return id ? <StockDetail key={id} id={id} /> : <Stock view={new URLSearchParams(query).get('vue') ?? ''} />
   },

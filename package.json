@@ -20,7 +20,8 @@
     "lint:fix": "oxlint --fix && oxfmt",
     "plan": "alchemy plan --stage production",
     "ci:secrets": "alchemy deploy --config stacks/github.ts --profile admin --stage production",
-    "prepare": "panda codegen --silent"
+    "prepare": "panda codegen --silent",
+    "gen:api": "node scripts/generate-ui-api.ts && oxfmt frontend/api"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

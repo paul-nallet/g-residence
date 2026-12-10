@@ -2,6 +2,7 @@ import { Reactivity } from 'effect/reactivity'
 import { FetchHttpClient, HttpClient } from 'effect/http'
 import { Effect, Fiber, Layer, ManagedRuntime } from 'effect'
 
+import { publishCrumb } from '../app/crumb.ts'
 import { SESSION_EXPIRED } from '../lib/api.ts'
 import { ApiClient, residenceKeys } from './ApiClient.ts'
 import { checkForChanges, subscribeToChanges } from '../lib/sync.ts'
@@ -31,6 +32,7 @@ export const mountPage = (page: Layer.Layer<never, never, PageServices>) => {
   })
   return () => {
     unsubscribe()
+    publishCrumb('')
     runtime.runFork(Fiber.interrupt(fiber))
   }
 }
