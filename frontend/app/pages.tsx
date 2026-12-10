@@ -10,7 +10,6 @@ const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => {
 
 const auth = () => import('../features/Auth.tsx'),
   cleaning = () => import('../features/Cleaning.tsx'),
-  overview = () => import('../features/Overview.tsx'),
   studio = () => import('../features/Studio.tsx')
 
 export const Auth = page(auth, 'Auth')
@@ -26,7 +25,7 @@ export const MeterDetail = effectPage(() => {
   return import('../features/meters/MeterDetail.ts').then(module => module.MeterDetail)
 })
 export const Meters = effectPage(() => import('../features/meters/Meters.ts').then(module => module.Meters))
-export const Overview = page(overview, 'Overview')
+export const Overview = effectPage(() => import('../features/overview/Overview.ts').then(module => module.Overview))
 export const Reports = effectPage(() => import('../features/reports/Reports.ts').then(module => module.Reports))
 export const Revenue = effectPage(() => import('../features/revenue/Revenue.ts').then(module => module.Revenue))
 export const RevenueSourceDetail = effectPage(() => {

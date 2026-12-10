@@ -6,8 +6,8 @@ import { Span } from '../../components/Text.ts'
 import { StateToken } from '../agenda/events.ts'
 import { type Tone, Token } from '../../components/Token.ts'
 import { hstack } from '../../../styled-system/patterns/index.js'
-import type { CleaningTask } from '../../../src/domain/cleaning.ts'
 import { type Priority, priorityLabels } from '../../../src/domain/priority.ts'
+import { type CleaningReadiness, type CleaningTask, isReady } from '../../../src/domain/cleaning.ts'
 
 const priorityTones: Record<Priority, Tone> = { low: 'neutral', normal: 'neutral', high: 'orange', urgent: 'red' }
 
@@ -54,4 +54,18 @@ export const TaskProgress = <M>(h: Html.H<M>, task: CleaningTask) => {
       task.issues > 0 ? Token(h, plural(task.issues, 'anomalie', 'anomalies'), 'orange') : null,
       CommentIcon(h, taskComments(task)),
     )
+}
+
+export const taskTarget = (task: Pick<CleaningTask, 'lot_id' | 'lot_number' | 'place_name' | 'building_name'>) => {
+  return (
+    (task.lot_id ? 'Lot ' + task.lot_number : task.place_name) + (task.building_name ? ' · ' + task.building_name : '')
+  )
+}
+
+export const readinessCount = (readiness: CleaningReadiness) => {
+  return new Set(
+    [...readiness.arrivals.filter(lot => !isReady(lot)), ...readiness.to_prepare]
+      .filter(lot => lot.task?.status !== 'planned')
+      .map(lot => lot.lot_id),
+  ).size
 }

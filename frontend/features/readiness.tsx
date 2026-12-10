@@ -61,12 +61,6 @@ export function ArrivalToken({ task }: { task: Pick<CleaningTask, 'arrival' | 's
   return task.arrival && task.status === 'planned' ? <Token label="Arrivée ce jour" color="red" size="sm" /> : null
 }
 
-export const taskTarget = (task: Pick<CleaningTask, 'lot_id' | 'lot_number' | 'place_name' | 'building_name'>) => {
-  return (
-    (task.lot_id ? 'Lot ' + task.lot_number : task.place_name) + (task.building_name ? ' · ' + task.building_name : '')
-  )
-}
-
 const plural = (count: number, one: string, many: string) => count + ' ' + (count > 1 ? many : one)
 const lotName = (lot: ReadinessLot) => 'Lot ' + lot.number + (lot.building_name ? ' · ' + lot.building_name : '')
 
@@ -98,14 +92,6 @@ function ReadinessItem({ lot, plan }: { lot: ReadinessLot; plan?: ((lotIds: read
       }
     />
   )
-}
-
-export const readinessCount = (readiness: CleaningReadiness) => {
-  return new Set(
-    [...readiness.arrivals.filter(lot => !isReady(lot)), ...readiness.to_prepare]
-      .filter(lot => lot.task?.status !== 'planned')
-      .map(lot => lot.lot_id),
-  ).size
 }
 
 interface ReadinessPanelProps {

@@ -58,6 +58,7 @@ import { PageLayout } from '../app/PageLayout.tsx'
 import { useHashParam } from '../lib/hashParams.ts'
 import type { Me } from '../../src/domain/accounts.ts'
 import { useMutation, useQuery } from '../lib/data.ts'
+import { readinessCount, taskTarget } from './cleaning/status.ts'
 import { addDays, monday, today } from '../../src/domain/rules.ts'
 import { type Priority, priorityLabels } from '../../src/domain/priority.ts'
 import { enqueue, useCleaningDay, useCleaningTask, useOutbox } from '../lib/cleaningOffline.ts'
@@ -72,8 +73,6 @@ import {
   CleanlinessToken,
   OfflineStatus,
   ReadinessPanel,
-  readinessCount,
-  taskTarget,
 } from './readiness.tsx'
 import {
   type CleaningComment,

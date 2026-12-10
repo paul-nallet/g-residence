@@ -123,7 +123,7 @@ const routes: Record<string, (route: Route) => ReactNode> = {
 }
 
 function routeContent(route: Route) {
-  return routes[route.section]?.(route) ?? <Overview me={route.me} />
+  return routes[route.section]?.(route) ?? <Overview me={route.me} today={today()} query={route.query} />
 }
 
 interface AppProps {
