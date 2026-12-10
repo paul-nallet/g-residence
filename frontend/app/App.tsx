@@ -90,12 +90,12 @@ function visitsContent({ id, sub, query }: Route) {
   return id ? <TechnicalVisit key={id} id={id} today={today()} /> : <TechnicalVisits query={query} today={today()} />
 }
 
-function technicalContent({ id, sub }: Route) {
-  if (id === 'travaux' && sub) return <TechnicalWork key={sub} id={sub} />
-  if (id === 'signalements') return <TechnicalIssues />
+function technicalContent({ id, sub, query }: Route) {
+  if (id === 'travaux' && sub) return <TechnicalWork key={sub} id={sub} today={today()} />
+  if (id === 'signalements') return <TechnicalIssues key={query} query={query} today={today()} />
   if (id === 'fournisseurs') return sub ? <TechnicalSupplier key={sub} id={sub} /> : <TechnicalSuppliers />
   if (id === 'lieux') return <TechnicalPlaces />
-  return <TechnicalWorks />
+  return <TechnicalWorks query={query} today={today()} />
 }
 
 const routes: Record<string, (route: Route) => ReactNode> = {

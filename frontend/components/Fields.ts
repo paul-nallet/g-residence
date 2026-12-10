@@ -226,11 +226,30 @@ export interface CheckboxListOptions<M> {
   readonly options: ReadonlyArray<SelectItemOptions>
   readonly value: ReadonlyArray<string>
   readonly onToggle: (value: string, checked: boolean) => M
+  readonly search?:
+    | { readonly label: string; readonly value: string; readonly onUpdate: (value: string) => M }
+    | undefined
+}
+
+const normalized = (text: string) => {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+}
+
+const visibleChoices = <M>(options: CheckboxListOptions<M>) => {
+  const query = normalized(options.search?.value.trim() ?? '')
+  if (!query) return options.options
+  return options.options.filter(option => {
+    return options.value.includes(option.value) || normalized(option.label + ' ' + (option.group ?? '')).includes(query)
+  })
 }
 
 export const CheckboxList = <M>(h: Html.H<M>, options: CheckboxListOptions<M>) => {
   const parts = field({ hiddenLabel: false })
-  const groups = [...new Set(options.options.map(option => option.group ?? ''))]
+  const choices = visibleChoices(options)
+  const groups = [...new Set(choices.map(option => option.group ?? ''))]
   return h.fieldset
     .key(options.key)
     .class(parts.group)
@@ -239,8 +258,19 @@ export const CheckboxList = <M>(h: Html.H<M>, options: CheckboxListOptions<M>) =
         .class(parts.label)
         .children(options.label, options.optional ? h.span.class(parts.optional).children(' (facultatif)') : null),
       options.description ? h.p.class(parts.description).children(options.description) : null,
+      options.search
+        ? TextField(h, {
+            key: options.key + ':search',
+            label: options.search.label,
+            hiddenLabel: true,
+            type: 'search',
+            placeholder: options.search.label,
+            value: options.search.value,
+            onUpdate: options.search.onUpdate,
+          })
+        : null,
       h.div.class(parts.choices).children(
-        options.options.length
+        choices.length
           ? groups.flatMap(group => {
               return [
                 group
@@ -249,7 +279,7 @@ export const CheckboxList = <M>(h: Html.H<M>, options: CheckboxListOptions<M>) =
                       .class(parts.groupLabel)
                       .children(group)
                   : null,
-                ...options.options
+                ...choices
                   .filter(option => (option.group ?? '') === group)
                   .map(option => {
                     return h.div.key(option.value).children(

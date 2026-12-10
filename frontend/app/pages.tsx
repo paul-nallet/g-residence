@@ -11,8 +11,7 @@ const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => {
 const auth = () => import('../features/Auth.tsx'),
   cleaning = () => import('../features/Cleaning.tsx'),
   overview = () => import('../features/Overview.tsx'),
-  studio = () => import('../features/Studio.tsx'),
-  technical = () => import('../features/Technical.tsx')
+  studio = () => import('../features/Studio.tsx')
 
 export const Auth = page(auth, 'Auth')
 export const Calendar = effectPage(() => import('../features/calendar/Calendar.ts').then(module => module.Calendar))
@@ -57,12 +56,18 @@ export const TechnicalVisits = effectPage(() => {
 export const TechnicalVisit = effectPage(() => {
   return import('../features/visits/VisitDetail.ts').then(module => module.TechnicalVisit)
 })
-export const TechnicalIssues = page(technical, 'TechnicalIssues')
-export const TechnicalPlaces = page(technical, 'TechnicalPlaces')
-export const TechnicalSupplier = page(technical, 'TechnicalSupplier')
-export const TechnicalSuppliers = page(technical, 'TechnicalSuppliers')
-export const TechnicalWork = page(technical, 'TechnicalWork')
-export const TechnicalWorks = page(technical, 'TechnicalWorks')
+export const TechnicalIssues = effectPage(() => import('../features/technical/Issues.ts').then(module => module.Issues))
+export const TechnicalPlaces = effectPage(() => import('../features/technical/Places.ts').then(module => module.Places))
+export const TechnicalSupplier = effectPage(() => {
+  return import('../features/technical/Suppliers.ts').then(module => module.SupplierDetail)
+})
+export const TechnicalSuppliers = effectPage(() => {
+  return import('../features/technical/Suppliers.ts').then(module => module.Suppliers)
+})
+export const TechnicalWork = effectPage(() => {
+  return import('../features/technical/WorkDetail.ts').then(module => module.WorkDetail)
+})
+export const TechnicalWorks = effectPage(() => import('../features/technical/Works.ts').then(module => module.Works))
 
 export function PageLoading() {
   return (
