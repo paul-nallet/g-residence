@@ -13,5 +13,14 @@
     "types": ["node"],
     "checkJs": false
   },
-  "include": ["src", "frontend", "scripts", "test", "vite.config.ts", "worker-configuration.d.ts"]
+  "include": [
+    "src",
+    "frontend",
+    "scripts",
+    "test",
+    "vite.config.ts",
+    "alchemy.run.ts",
+    "stacks",
+    "worker-configuration.d.ts"
+  ]
 }

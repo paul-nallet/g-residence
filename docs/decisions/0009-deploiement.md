@@ -1,6 +1,6 @@
 # 0009 — Mise en production
 
-Statut : proposé, 23 octobre 2026.
+Statut : proposé, 23 octobre 2026. Outil, connexion, procédure et refus de la CI remplacés par la décision 0012 (Alchemy depuis GitHub Actions) ; le reste s’applique.
 
 ## Choix
 
