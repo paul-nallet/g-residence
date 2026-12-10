@@ -58,3 +58,10 @@ export const CloseStudio = Command.make('gresidence/CloseStudio', {}, () => {
     window.dispatchEvent(new Event(STUDIO_CLOSE))
   })
 })
+
+export const SIGNED_IN = 'gresidence:signed-in'
+export const SignedIn = Command.make('gresidence/SignedIn', {}, () => {
+  return Effect.sync(() => {
+    window.dispatchEvent(new Event(SIGNED_IN))
+  })
+})

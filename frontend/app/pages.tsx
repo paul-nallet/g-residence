@@ -8,10 +8,9 @@ const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => {
   return lazy(async () => ({ default: (await load())[name] as ComponentType<any> })) as M[K]
 }
 
-const auth = () => import('../features/Auth.tsx'),
-  cleaning = () => import('../features/Cleaning.tsx')
+const cleaning = () => import('../features/Cleaning.tsx')
 
-export const Auth = page(auth, 'Auth')
+export const Auth = effectPage(() => import('../features/auth/Auth.ts').then(module => module.Auth))
 export const Calendar = effectPage(() => import('../features/calendar/Calendar.ts').then(module => module.Calendar))
 export const Cleaning = page(cleaning, 'Cleaning')
 export const CleaningTaskDetail = page(cleaning, 'CleaningTaskDetail')

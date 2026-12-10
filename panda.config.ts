@@ -76,6 +76,7 @@ export default defineConfig({
           'control.touch': { value: '44px' },
           'dialog': { value: '560px' },
           'dialog.wide': { value: '760px' },
+          'auth': { value: '400px' },
         },
       },
       semanticTokens: {

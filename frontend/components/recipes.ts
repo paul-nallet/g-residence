@@ -1054,4 +1054,29 @@ export const slotRecipes = {
       composer: { display: 'flex', flexDirection: 'column', gap: '2' },
     },
   }),
+  auth: defineSlotRecipe({
+    className: 'auth',
+    slots: ['root', 'inner', 'tagline', 'card', 'form'],
+    base: {
+      root: {
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '100dvh',
+        padding: '6',
+        bg: 'bg.body',
+      },
+      inner: {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '4',
+        width: '100%',
+        maxWidth: 'auth',
+      },
+      tagline: { margin: '0', color: 'fg.muted' },
+      card: { width: '100%' },
+      form: { display: 'flex', flexDirection: 'column', gap: '4' },
+    },
+  }),
 }

@@ -15,12 +15,12 @@ import { useCrumb } from './crumb.ts'
 import { PageLayout } from './PageLayout.tsx'
 import { useMobile } from '../lib/useMobile.ts'
 import { today } from '../../src/domain/rules.ts'
-import { STUDIO_CLOSE } from '../effect/browser.ts'
 import { call, SESSION_EXPIRED } from '../lib/api.ts'
 import { useMutation, useQuery } from '../lib/data.ts'
 import { CommandBar } from '../command/CommandBar.tsx'
 import type { Me } from '../../src/domain/accounts.ts'
 import { install, useInstallPrompt } from '../lib/install.ts'
+import { SIGNED_IN, STUDIO_CLOSE } from '../effect/browser.ts'
 import { forgetSession, loadSession } from '../lib/session.ts'
 import { navGroups, sectionPages, sections } from './sections.ts'
 import { ThemeSelector, type ThemeMode } from './ThemeSelector.tsx'
@@ -149,6 +149,16 @@ export function App({ themeMode, onThemeChange }: AppProps) {
     return () => window.removeEventListener(SESSION_EXPIRED, expired)
   }, [refreshAuth])
   useEffect(() => {
+    const signedIn = () => {
+      if (new URL(window.location.href).searchParams.has('invite')) {
+        window.history.replaceState(null, '', window.location.pathname + '#overview')
+      }
+      void refreshAuth()
+    }
+    window.addEventListener(SIGNED_IN, signedIn)
+    return () => window.removeEventListener(SIGNED_IN, signedIn)
+  }, [refreshAuth])
+  useEffect(() => {
     const close = () => setIsStudioOpen(false)
     window.addEventListener(STUDIO_CLOSE, close)
     return () => window.removeEventListener(STUDIO_CLOSE, close)
@@ -164,19 +174,10 @@ export function App({ themeMode, onThemeChange }: AppProps) {
       />
     )
   const invite = new URL(window.location.href).searchParams.get('invite') ?? ''
-  const connected = () => {
-    if (invite) window.history.replaceState(null, '', window.location.pathname + '#overview')
-    void auth.refresh()
-  }
   if (!auth.data.me || invite)
     return (
       <Suspense fallback={<PageLoading />}>
-        <Auth
-          setup={auth.data.setupRequired}
-          allowed={auth.data.setupAllowed}
-          invite={invite}
-          onConnected={connected}
-        />
+        <Auth setup={auth.data.setupRequired} allowed={auth.data.setupAllowed} invite={invite} />
       </Suspense>
     )
   const me = auth.data.me,
