@@ -252,6 +252,9 @@ importers:
       oxlint:
         specifier: ^1.96.0
         version: 1.97.0
+      oxlint-plugin-effect:
+        specifier: 0.32.4
+        version: 0.32.4(effect@4.2.1)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -2939,6 +2942,11 @@ packages:
         optional: true
       vite-plus:
         optional: true
+
+  oxlint-plugin-effect@0.32.4:
+    resolution: {integrity: sha512-6ftacfODqlRSu+JH5YZoaVN1IwsZu9hHJvf47U9xcyKmqtZAXzw0YXuZ02REh1ZnF91WlVwkNPuAbJjZ/+G2VA==}
+    peerDependencies:
+      effect: '>=4.1.0 <5'
 
   oxlint@1.97.0:
     resolution: {integrity: sha512-0BSyNQtxjPxmp1e+suEfyKdNtT6b8oaMyeQy1kf1dO4slkJq2JOgdKsLGXBTZRtTtjXKhC6rEkkd731+6u4law==}
@@ -5761,6 +5769,11 @@ snapshots:
       '@oxfmt/binding-win32-arm64-msvc': 0.81.0
       '@oxfmt/binding-win32-ia32-msvc': 0.81.0
       '@oxfmt/binding-win32-x64-msvc': 0.81.0
+
+  oxlint-plugin-effect@0.32.4(effect@4.2.1):
+    dependencies:
+      '@oxlint/plugins': 1.97.0
+      effect: 4.2.1
 
   oxlint@1.97.0:
     optionalDependencies:
