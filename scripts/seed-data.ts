@@ -1,3 +1,7 @@
+import { Hex } from 'effect/encoding'
+import { Effect, Schema } from 'effect'
+import { Digest, Kdf } from 'effect/crypto'
+
 import { addDays, appointmentInstant, shiftMonth } from '../src/domain/rules.ts'
 
 export const SEED_PASSWORD = 'Demo-GResidence-2026'
@@ -11,14 +15,18 @@ export const SEED_ACCOUNTS = [
 type Value = string | number | null
 
 const encoder = new TextEncoder()
-const passwordHash = async (password: string, salt: string) => {
-  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits'])
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode(salt), iterations: 100000 },
-    key,
-    256,
+const passwordHashes = (password: string, salts: ReadonlyArray<string>) => {
+  const algorithm = Kdf.pbkdf2({ hash: Digest.sha256, iterations: 100000 })
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const kdf = yield* Kdf.Kdf
+      return yield* Effect.forEach(salts, salt => {
+        return kdf
+          .derive(algorithm, encoder.encode(password), { salt: encoder.encode(salt), length: 32 })
+          .pipe(Effect.map(Hex.encode))
+      })
+    }).pipe(Effect.provide(Kdf.layerWebCrypto)),
   )
-  return Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 const R = 'seed-residence'
@@ -99,23 +107,37 @@ const LAST_NAMES = [
   'Bonnet',
 ]
 
-const person = (index: number) => {
-  return {
-    first_name: FIRST_NAMES[index % FIRST_NAMES.length]!,
-    last_name: LAST_NAMES[(index * 7) % LAST_NAMES.length]!,
-  }
+const nth = <A>(values: ReadonlyArray<A>, index: number): A => {
+  const value = values[index % values.length]
+  if (value === undefined) throw new Error('Liste de démonstration vide.')
+  return value
 }
 
-interface WorkSeed {
-  title: string
-  description: string
-  state: string
-  priority: string
-  planned: [string, string] | null
-  actual: [string, string | null] | null
-  locations: string[]
-  suppliers: string[]
+const person = (index: number) => {
+  return { first_name: nth(FIRST_NAMES, index), last_name: nth(LAST_NAMES, index * 7) }
 }
+
+const WorkSeed = Schema.Struct({
+  title: Schema.String,
+  description: Schema.String,
+  state: Schema.String,
+  priority: Schema.String,
+  planned: Schema.NullOr(Schema.Tuple([Schema.String, Schema.String])),
+  actual: Schema.NullOr(Schema.Tuple([Schema.String, Schema.NullOr(Schema.String)])),
+  locations: Schema.Array(Schema.String),
+  suppliers: Schema.Array(Schema.String),
+})
+type WorkSeed = typeof WorkSeed.Type
+
+const Stay = Schema.Struct({
+  id: Schema.String,
+  lot: Schema.String,
+  start: Schema.String,
+  end: Schema.NullOr(Schema.String),
+  started: Schema.Boolean,
+  ended: Schema.Boolean,
+})
+type Stay = typeof Stay.Type
 
 export const seedSql = async (today: string) => {
   const out: string[] = []
@@ -137,7 +159,11 @@ export const seedSql = async (today: string) => {
   }
 
   add('residences', { id: R, name: 'Résidence Les Tilleuls' })
-  for (const account of SEED_ACCOUNTS) {
+  const hashes = await passwordHashes(
+    SEED_PASSWORD,
+    SEED_ACCOUNTS.map(account => `${account.id}-salt`),
+  )
+  for (const [index, account] of SEED_ACCOUNTS.entries()) {
     const salt = `${account.id}-salt`
     add('users', {
       id: account.id,
@@ -145,7 +171,7 @@ export const seedSql = async (today: string) => {
       email: account.email,
       name: account.name,
       role: account.role,
-      password_hash: await passwordHash(SEED_PASSWORD, salt),
+      password_hash: nth(hashes, index),
       salt,
       created_at: created,
     })
@@ -164,7 +190,7 @@ export const seedSql = async (today: string) => {
         return {
           number: `A${floor}0${index + 1}`,
           floor: String(floor),
-          type: types[index]!,
+          type: nth(types, index),
           building: 'seed-building-a',
         }
       })
@@ -199,7 +225,6 @@ export const seedSql = async (today: string) => {
   })
   out.push(`UPDATE lots SET archived=1 WHERE id='seed-lot-b07';`)
 
-  type Stay = { id: string; lot: string; start: string; end: string | null; started: boolean; ended: boolean }
   const stays: Stay[] = []
   const addStay = (lot: string, index: number, start: string, end: string | null, started: boolean, ended: boolean) => {
     const stay = { id: id('stay'), lot, start, end, started, ended }
@@ -244,9 +269,10 @@ export const seedSql = async (today: string) => {
   lots.forEach((lot, index) => {
     const yearStart = addDays(today, -60 - (index % 5) * 20)
     if (withPast.has(lot.id)) {
-      const past = addStay(lot.id, index + 40, addDays(yearStart, -320), addDays(yearStart, -5), true, true)
+      const pastEnd = addDays(yearStart, -5)
+      const past = addStay(lot.id, index + 40, addDays(yearStart, -320), pastEnd, true, true)
       inspection(past, 'entry', past.start, 'done')
-      inspection(past, 'exit', past.end!, 'done', '15:00')
+      inspection(past, 'exit', pastEnd, 'done', '15:00')
     }
     if (vacant.has(lot.id)) return
     if (arriving.has(lot.id)) {
@@ -367,7 +393,7 @@ export const seedSql = async (today: string) => {
       threshold: item.threshold,
       quantity,
     })
-    add('stock_item_categories', { residence_id: R, item_id: itemId, category_id: categories[item.category]!.id })
+    add('stock_item_categories', { residence_id: R, item_id: itemId, category_id: nth(categories, item.category).id })
     const movement = (kind: string, delta: number, after: number, day: string, comment: string, actor: string) => {
       const movementId = id('movement')
       add('stock_movements', {
@@ -395,7 +421,7 @@ export const seedSql = async (today: string) => {
     add('stock_view_categories', {
       residence_id: R,
       view_id: 'seed-view-menage',
-      category_id: categories[category]!.id,
+      category_id: nth(categories, category).id,
     })
 
   const templates = [
@@ -469,11 +495,11 @@ export const seedSql = async (today: string) => {
     const day = addDays(today, offset)
     const weekday = new Date(day).getUTCDay()
     if (weekday === 0 || weekday === 6) continue
-    const daily = Array.from({ length: 4 }, (_, slot) => cleaningLots[((offset + 7) * 4 + slot) % cleaningLots.length]!)
+    const daily = Array.from({ length: 4 }, (_, slot) => nth(cleaningLots, (offset + 7) * 4 + slot))
     daily.forEach((lot, slot) => {
       const template = withNotice.has(lot.id) ? templates[1] : templates[0]
       const taskId = id('cleaning')
-      const agent = CLEANERS[slot % 2]!
+      const agent = nth(CLEANERS, slot)
       const done = offset < 0 || (offset === 0 && slot === 0)
       const issue = done && slot === 1 && offset % 2 === 0
       add('cleaning_tasks', {
@@ -484,7 +510,7 @@ export const seedSql = async (today: string) => {
         day,
         template_name: template.name,
         note: slot === 2 ? 'Clé à récupérer à l’accueil' : '',
-        priority: priorities[(slot + offset + 7) % priorities.length]!,
+        priority: nth(priorities, slot + offset + 7),
         position: offset >= 0 ? Math.floor(slot / 2) : null,
         created_by: MANAGER,
         created_at: at(addDays(day, -3), '08:00'),
@@ -726,8 +752,8 @@ export const seedSql = async (today: string) => {
         id: id('work-location'),
         residence_id: R,
         work_id: workId,
-        lot_id: kind === 'lot' ? ref! : null,
-        place_id: kind === 'place' ? ref! : null,
+        lot_id: kind === 'lot' ? (ref ?? null) : null,
+        place_id: kind === 'place' ? (ref ?? null) : null,
       })
     }
     for (const supplier of row.suppliers)

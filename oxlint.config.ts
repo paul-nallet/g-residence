@@ -111,7 +111,6 @@ export default defineConfig({
         'frontend/lib/sync.ts',
         'frontend/main.tsx',
         'frontend/public/sw.js',
-        'scripts/seed-data.ts',
       ],
       rules: {
         'effect/noGlobals': 'warn',
