@@ -17,6 +17,7 @@ export default defineConfig({
   },
   ignorePatterns: [
     'public/**',
+    'styled-system/**',
     '.wrangler/**',
     'worker-configuration.d.ts',
     '**/*.test.ts',
@@ -132,6 +133,8 @@ export default defineConfig({
         'src/index.ts',
         'src/server/ReadCache.ts',
         'frontend/main.tsx',
+        'frontend/effect/runtime.ts',
+        'frontend/effect/EffectPage.tsx',
         'frontend/public/sw.js',
         'scripts/**',
         'test/helpers/**',

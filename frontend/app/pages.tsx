@@ -2,6 +2,8 @@ import { Text } from '@astryxdesign/core/Text'
 import { lazy, type ComponentType } from 'react'
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
 
+import { effectPage } from '../effect/EffectPage.tsx'
+
 const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => {
   return lazy(async () => ({ default: (await load())[name] as ComponentType<any> })) as M[K]
 }
@@ -9,7 +11,6 @@ const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => {
 const auth = () => import('../features/Auth.tsx'),
   calendar = () => import('../features/Calendar.tsx'),
   cleaning = () => import('../features/Cleaning.tsx'),
-  ideas = () => import('../features/Ideas.tsx'),
   lotDetail = () => import('../features/LotDetail.tsx'),
   lots = () => import('../features/Lots.tsx'),
   meters = () => import('../features/Meters.tsx'),
@@ -29,7 +30,7 @@ export const Cleaning = page(cleaning, 'Cleaning')
 export const CleaningTaskDetail = page(cleaning, 'CleaningTaskDetail')
 export const CleaningTemplateDetail = page(cleaning, 'CleaningTemplateDetail')
 export const CleaningTemplates = page(cleaning, 'CleaningTemplates')
-export const Ideas = page(ideas, 'Ideas')
+export const Ideas = effectPage(() => import('../features/ideas/Ideas.ts').then(module => module.Ideas))
 export const LotDetail = page(lotDetail, 'LotDetail')
 export const Lots = page(lots, 'Lots')
 export const MeterDetail = page(meters, 'MeterDetail')

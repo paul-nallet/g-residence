@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite'
+import pandacss from '@pandacss/dev/postcss'
 export default defineConfig({
   root: 'frontend',
+  css: { postcss: { plugins: [pandacss()] } },
   build: {
     outDir: '../public',
     emptyOutDir: true,

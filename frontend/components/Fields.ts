@@ -1,0 +1,215 @@
+import { Check } from 'lucide'
+import type { View } from 'effect/ui'
+import type { Html } from 'effect/ui/html'
+import { Checkbox, Field, Input, Switch } from 'effect/ui/kit'
+
+import { Icon } from './Icon.ts'
+import { check, field, input } from '../../styled-system/recipes/index.js'
+
+interface FieldBaseOptions {
+  readonly key: string
+  readonly label: string
+  readonly description?: string | undefined
+  readonly error?: string | undefined
+  readonly optional?: boolean | undefined
+  readonly required?: boolean | undefined
+  readonly disabled?: boolean | undefined
+  readonly hiddenLabel?: boolean | undefined
+}
+
+const fieldProps = (options: FieldBaseOptions) => {
+  return {
+    invalid: Boolean(options.error),
+    described: Boolean(options.description),
+    disabled: options.disabled === true,
+  }
+}
+
+type FieldParts = Parameters<Parameters<typeof Field>[1]['view']>[0]
+
+const fieldFrame = <M, C extends View.Content<M>>(
+  h: Html.H<M>,
+  options: FieldBaseOptions,
+  control: (field: FieldParts) => C,
+) => {
+  const parts = field({ hiddenLabel: options.hiddenLabel === true })
+  return Field(h, {
+    key: options.key,
+    props: fieldProps(options),
+    view: f => {
+      return f
+        .root(h.div.class(parts.root))
+        .children(
+          f
+            .label(h.label.class(parts.label))
+            .children(options.label, options.optional ? h.span.class(parts.optional).children(' (facultatif)') : null),
+          options.description ? f.description(h.p.class(parts.description)).children(options.description) : null,
+          control(f),
+          f.error(h.p.class(parts.error))?.children(options.error ?? ''),
+        )
+    },
+  })
+}
+
+export interface TextFieldOptions<M> extends FieldBaseOptions {
+  readonly value: string
+  readonly onUpdate: (value: string) => M
+  readonly type?:
+    | 'text'
+    | 'email'
+    | 'password'
+    | 'tel'
+    | 'search'
+    | 'url'
+    | 'date'
+    | 'datetime-local'
+    | 'time'
+    | 'month'
+  readonly placeholder?: string | undefined
+  readonly autoComplete?: string | undefined
+  readonly autoFocus?: boolean | undefined
+  readonly inputMode?: 'text' | 'decimal' | 'numeric' | 'email' | 'tel' | undefined
+  readonly min?: string | undefined
+  readonly max?: string | undefined
+  readonly maxLength?: number | undefined
+}
+
+const inputAttrs = <M>(options: TextFieldOptions<M>) => {
+  return {
+    type: options.type ?? 'text',
+    ...(options.placeholder ? { placeholder: options.placeholder } : {}),
+    ...(options.autoComplete ? { autocomplete: options.autoComplete } : {}),
+    ...(options.autoFocus ? { autofocus: '' } : {}),
+    ...(options.inputMode ? { inputmode: options.inputMode } : {}),
+    ...(options.min ? { min: options.min } : {}),
+    ...(options.max ? { max: options.max } : {}),
+    ...(options.maxLength ? { maxlength: String(options.maxLength) } : {}),
+    ...(options.required ? { required: '' } : {}),
+  }
+}
+
+export const TextField = <M>(h: Html.H<M>, options: TextFieldOptions<M>) => {
+  return fieldFrame(h, options, f => {
+    return Input(h, {
+      element: f.control(h.input.class(input({ kind: 'text' })).attrs(inputAttrs(options))),
+      props: { value: options.value },
+      onUpdate: ({ value }) => options.onUpdate(value),
+    })
+  })
+}
+
+export const TextAreaField = <M>(
+  h: Html.H<M>,
+  options: FieldBaseOptions & {
+    readonly value: string
+    readonly onUpdate: (value: string) => M
+    readonly rows?: number | undefined
+    readonly maxLength?: number | undefined
+    readonly placeholder?: string | undefined
+    readonly autoFocus?: boolean | undefined
+  },
+) => {
+  return fieldFrame(h, options, f => {
+    return f.control(
+      h.textarea
+        .class(input({ kind: 'area' }))
+        .attrs({
+          rows: String(options.rows ?? 4),
+          ...(options.maxLength ? { maxlength: String(options.maxLength) } : {}),
+          ...(options.placeholder ? { placeholder: options.placeholder } : {}),
+          ...(options.autoFocus ? { autofocus: '' } : {}),
+          ...(options.required ? { required: '' } : {}),
+        })
+        .value(options.value)
+        .on('input', ({ value }) => options.onUpdate(value)),
+    )
+  })
+}
+
+export interface SelectItemOptions {
+  readonly value: string
+  readonly label: string
+  readonly group?: string | undefined
+}
+
+export const SelectField = <M>(
+  h: Html.H<M>,
+  options: FieldBaseOptions & {
+    readonly value: string
+    readonly options: ReadonlyArray<SelectItemOptions>
+    readonly onUpdate: (value: string) => M
+    readonly placeholder?: string | undefined
+  },
+) => {
+  const groups = [...new Set(options.options.map(option => option.group ?? ''))]
+  const optionNode = (option: SelectItemOptions) => {
+    return h.option
+      .attr('value', option.value)
+      .prop('selected', option.value === options.value)
+      .children(option.label)
+  }
+  return fieldFrame(h, options, f => {
+    return f.control(
+      h.select
+        .class(input({ kind: 'select' }))
+        .attrs(options.required ? { required: '' } : {})
+        .value(options.value)
+        .on('change', ({ value }) => options.onUpdate(value))
+        .children(
+          options.placeholder === undefined ? null : h.option.attr('value', '').children(options.placeholder),
+          groups.length > 1
+            ? groups.map(group => {
+                return h.optgroup
+                  .key(group)
+                  .attr('label', group)
+                  .children(options.options.filter(option => (option.group ?? '') === group).map(optionNode))
+              })
+            : options.options.map(optionNode),
+        ),
+    )
+  })
+}
+
+export interface CheckboxFieldOptions<M> {
+  readonly key: string
+  readonly label: string
+  readonly checked: boolean
+  readonly disabled?: boolean | undefined
+  readonly onToggle: (checked: boolean) => M
+}
+
+export const CheckboxField = <M>(h: Html.H<M>, options: CheckboxFieldOptions<M>) => {
+  const parts = check()
+  return h.label.class(parts.root).children(
+    Checkbox(h, {
+      key: options.key,
+      props: { checked: options.checked, disabled: options.disabled === true },
+      onEmit: ({ checked }) => options.onToggle(checked === true),
+      view: box => {
+        return box
+          .root(h.button.class(parts.box))
+          .children(box.indicator(h.span.class(parts.indicator))?.children(Icon(h, Check)) ?? null)
+      },
+    }),
+    h.span.class(parts.label).children(options.label),
+  )
+}
+
+export interface SwitchFieldOptions<M> {
+  readonly label: string
+  readonly checked: boolean
+  readonly disabled?: boolean | undefined
+  readonly onToggle: (checked: boolean) => M
+}
+
+export const SwitchField = <M>(h: Html.H<M>, options: SwitchFieldOptions<M>) => {
+  const parts = check()
+  return h.label.class(parts.root).children(
+    Switch(h, {
+      props: { checked: options.checked, disabled: options.disabled === true },
+      onToggle: ({ checked }) => options.onToggle(checked),
+      view: track => track.root(h.button.class(parts.track)).children(track.thumb(h.span.class(parts.thumb))),
+    }),
+    h.span.class(parts.label).children(options.label),
+  )
+}
