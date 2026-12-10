@@ -14,6 +14,7 @@ import { SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSec
 import { useCrumb } from './crumb.ts'
 import { PageLayout } from './PageLayout.tsx'
 import { useMobile } from '../lib/useMobile.ts'
+import { today } from '../../src/domain/rules.ts'
 import { call, SESSION_EXPIRED } from '../lib/api.ts'
 import { useMutation, useQuery } from '../lib/data.ts'
 import { CommandBar } from '../command/CommandBar.tsx'
@@ -106,8 +107,8 @@ const routes: Record<string, (route: Route) => ReactNode> = {
   services: revenueContent,
   visits: visitsContent,
   technical: technicalContent,
-  reports: () => <Reports />,
-  team: ({ me }) => <Team me={me} />,
+  reports: ({ query }) => <Reports query={query} today={today()} />,
+  team: ({ me }) => <Team me={me} origin={window.location.origin} />,
   ideas: ({ me }) => <Ideas me={me} />,
 }
 

@@ -107,6 +107,7 @@ export const TextAreaField = <M>(
     readonly maxLength?: number | undefined
     readonly placeholder?: string | undefined
     readonly autoFocus?: boolean | undefined
+    readonly readOnly?: boolean | undefined
   },
 ) => {
   return fieldFrame(h, options, f => {
@@ -119,6 +120,7 @@ export const TextAreaField = <M>(
           ...(options.placeholder ? { placeholder: options.placeholder } : {}),
           ...(options.autoFocus ? { autofocus: '' } : {}),
           ...(options.required ? { required: '' } : {}),
+          ...(options.readOnly ? { readonly: '' } : {}),
         })
         .value(options.value)
         .on('input', ({ value }) => options.onUpdate(value)),
@@ -126,23 +128,23 @@ export const TextAreaField = <M>(
   })
 }
 
-export interface SelectItemOptions {
-  readonly value: string
+export interface SelectItemOptions<V extends string = string> {
+  readonly value: V
   readonly label: string
   readonly group?: string | undefined
 }
 
-export const SelectField = <M>(
-  h: Html.H<M>,
-  options: FieldBaseOptions & {
-    readonly value: string
-    readonly options: ReadonlyArray<SelectItemOptions>
-    readonly onUpdate: (value: string) => M
-    readonly placeholder?: string | undefined
-  },
-) => {
+export interface SelectFieldOptions<M, V extends string> extends FieldBaseOptions {
+  readonly value: V | ''
+  readonly options: ReadonlyArray<SelectItemOptions<V>>
+  readonly onUpdate: (value: V | '') => M
+  readonly placeholder?: string | undefined
+}
+
+export const SelectField = <M, V extends string>(h: Html.H<M>, options: SelectFieldOptions<M, V>) => {
   const groups = [...new Set(options.options.map(option => option.group ?? ''))]
-  const optionNode = (option: SelectItemOptions) => {
+  const pick = (value: string) => options.options.find(option => option.value === value)?.value ?? ''
+  const optionNode = (option: SelectItemOptions<V>) => {
     return h.option
       .attr('value', option.value)
       .prop('selected', option.value === options.value)
@@ -154,7 +156,7 @@ export const SelectField = <M>(
         .class(input({ kind: 'select' }))
         .attrs(options.required ? { required: '' } : {})
         .value(options.value)
-        .on('change', ({ value }) => options.onUpdate(value))
+        .on('change', ({ value }) => options.onUpdate(pick(value)))
         .children(
           options.placeholder === undefined ? null : h.option.attr('value', '').children(options.placeholder),
           groups.length > 1

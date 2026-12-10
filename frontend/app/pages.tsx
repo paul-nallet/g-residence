@@ -15,11 +15,9 @@ const auth = () => import('../features/Auth.tsx'),
   lots = () => import('../features/Lots.tsx'),
   meters = () => import('../features/Meters.tsx'),
   overview = () => import('../features/Overview.tsx'),
-  reports = () => import('../features/Reports.tsx'),
   revenue = () => import('../features/Revenue.tsx'),
   stock = () => import('../features/Stock.tsx'),
   studio = () => import('../features/Studio.tsx'),
-  team = () => import('../features/Team.tsx'),
   visitTemplates = () => import('../features/VisitTemplateEditor.tsx'),
   visits = () => import('../features/TechnicalVisits.tsx'),
   technical = () => import('../features/Technical.tsx')
@@ -36,14 +34,14 @@ export const Lots = page(lots, 'Lots')
 export const MeterDetail = page(meters, 'MeterDetail')
 export const Meters = page(meters, 'Meters')
 export const Overview = page(overview, 'Overview')
-export const Reports = page(reports, 'Reports')
+export const Reports = effectPage(() => import('../features/reports/Reports.ts').then(module => module.Reports))
 export const Revenue = page(revenue, 'Revenue')
 export const RevenueSourceDetail = page(revenue, 'RevenueSourceDetail')
 export const RevenueYear = page(revenue, 'RevenueYear')
 export const Stock = page(stock, 'Stock')
 export const StockDetail = page(stock, 'StockDetail')
 export const Studio = page(studio, 'Studio')
-export const Team = page(team, 'Team')
+export const Team = effectPage(() => import('../features/team/Team.ts').then(module => module.Team))
 export const VisitTemplateEditor = page(visitTemplates, 'VisitTemplateEditor')
 export const VisitTemplates = page(visits, 'VisitTemplates')
 export const TechnicalVisits = page(visits, 'TechnicalVisits')
