@@ -80,3 +80,19 @@ export const dayLabel = (date: string) => String(Number(date.slice(8, 10)))
 export const dayMonthLabel = (date: string, format: 'short' | 'long' = 'short') => {
   return `${dayLabel(date)} ${monthLabel(date.slice(0, 7), format)}`
 }
+
+const compactEuroFormat = new Intl.NumberFormat('fr-FR', {
+  style: 'currency',
+  currency: 'EUR',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
+export const compactEuroLabel = (cents: number) => compactEuroFormat.format(cents / 100)
+
+export const parseCents = (value: string) => {
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(value.replace(/[\s  €]/g, ''))
+  if (!match) return null
+  const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'))
+  return Number.isSafeInteger(cents) && cents <= 100000000000 ? cents : null
+}
+export const centsText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')

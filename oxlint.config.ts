@@ -90,7 +90,6 @@ export default defineConfig({
         'frontend/features/Auth.tsx',
         'frontend/features/Cleaning.tsx',
         'frontend/features/Overview.tsx',
-        'frontend/features/Revenue.tsx',
         'frontend/features/Stock.tsx',
         'frontend/features/Studio.tsx',
         'frontend/features/Technical.tsx',

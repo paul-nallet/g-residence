@@ -77,9 +77,9 @@ function cleaningContent({ id, sub, me }: Route) {
   return id ? <CleaningTaskDetail key={id} id={id} me={me} /> : <Cleaning me={me} />
 }
 
-function revenueContent({ id }: Route) {
-  if (id === 'annee') return <RevenueYear />
-  return id ? <RevenueSourceDetail key={id} id={id} /> : <Revenue />
+function revenueContent({ id, query }: Route) {
+  if (id === 'annee') return <RevenueYear today={today()} />
+  return id ? <RevenueSourceDetail id={id} today={today()} /> : <Revenue query={query} today={today()} />
 }
 
 function visitsContent({ id, sub }: Route) {
