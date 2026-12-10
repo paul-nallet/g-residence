@@ -51,7 +51,8 @@ export type Report = typeof Report.Type
 export const MAX_CALENDAR_DAYS = 62
 export const OVERDUE_LIMIT = 50
 
-type Resident = { first_name: string; last_name: string }
+const Resident = Schema.Struct({ first_name: Schema.String, last_name: Schema.String })
+type Resident = typeof Resident.Type
 type StayEvents = Resident & {
   id: string
   lot_id: string

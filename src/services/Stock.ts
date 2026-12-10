@@ -1,9 +1,11 @@
-import { Context, Effect, Layer } from 'effect'
+import { Context, Effect, Layer, Schema } from 'effect'
 
+import { Ids } from './Ids.ts'
+import { Dates } from './Dates.ts'
 import type { Me } from '../domain/accounts.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
-import { currentDay, now } from '../domain/clock.ts'
+import { parseStringList, toJson } from '../domain/json.ts'
 import { folded, onViolation, searchPattern, sql, Sql } from './Database.ts'
 import {
   MAX_ITEM_CATEGORIES,
@@ -22,6 +24,7 @@ import {
   type StockItemInput,
   StockItemNameTaken,
   StockItemNotFound,
+  StockListQuery,
   type StockViewInput,
   StockViewNameTaken,
   StockViewNotFound,
@@ -35,7 +38,7 @@ const categoryNames = `(SELECT json_group_array(name) FROM (SELECT c.name FROM s
 const parseCategories = <A extends { categories: string }>(row: A) => {
   return {
     ...row,
-    categories: JSON.parse(row.categories) as string[],
+    categories: parseStringList(row.categories),
   }
 }
 
@@ -45,17 +48,12 @@ const cleanItem = Effect.fn('Stock.cleanItem')(function* (input: typeof StockIte
     return yield* new InvalidInput({ message: 'Vingt catégories au maximum par article.' })
   return { name: input.name, categories, unit: input.unit, threshold: input.threshold }
 })
-const linkCategories = (me: Me, itemId: string, categories: readonly string[]) => {
+const linkCategories = (uuid: () => string, me: Me, itemId: string, categories: readonly string[]) => {
   return [
     sql('DELETE FROM stock_item_categories WHERE item_id=? AND residence_id=?', itemId, me.residenceId),
     ...categories.flatMap(name => {
       return [
-        sql(
-          'INSERT OR IGNORE INTO stock_categories(id,residence_id,name) VALUES(?,?,?)',
-          crypto.randomUUID(),
-          me.residenceId,
-          name,
-        ),
+        sql('INSERT OR IGNORE INTO stock_categories(id,residence_id,name) VALUES(?,?,?)', uuid(), me.residenceId, name),
         sql(
           'INSERT INTO stock_item_categories(residence_id,item_id,category_id) SELECT residence_id,?,id FROM stock_categories WHERE residence_id=? AND name=?',
           itemId,
@@ -66,25 +64,31 @@ const linkCategories = (me: Me, itemId: string, categories: readonly string[]) =
     }),
   ]
 }
-const itemChange = (me: Me, at: string, itemId: string, before: unknown, after: unknown) => {
+const itemChange = (uuid: () => string, me: Me, at: string, itemId: string, before: unknown, after: unknown) => {
   return sql(
     'INSERT INTO stock_item_changes(id,residence_id,item_id,actor_id,before_json,after_json,created_at) VALUES(?,?,?,?,?,?,?)',
-    crypto.randomUUID(),
+    uuid(),
     me.residenceId,
     itemId,
     me.id,
-    before === null ? null : JSON.stringify(before),
-    JSON.stringify(after),
+    before === null ? null : toJson(before),
+    toJson(after),
     at,
   )
 }
-const movementStatements = (me: Me, at: string, itemId: string, input: typeof MovementInput.Type) => {
+const movementStatements = (
+  uuid: () => string,
+  me: Me,
+  at: string,
+  itemId: string,
+  input: typeof MovementInput.Type,
+) => {
   const delta = movementDelta(input.kind, input.quantity)
   return [
     sql(
       `INSERT INTO stock_movements(id,residence_id,item_id,kind,delta,quantity_after,occurred_on,comment,actor_id,created_at,cleaning_task_id)
       SELECT ?,residence_id,id,?,COALESCE(?,?-quantity),COALESCE(quantity+?,?),?,?,?,?,? FROM stock_items WHERE id=? AND residence_id=?`,
-      crypto.randomUUID(),
+      uuid(),
       input.kind,
       delta,
       input.quantity,
@@ -109,15 +113,11 @@ const movementStatements = (me: Me, at: string, itemId: string, input: typeof Mo
 }
 const itemNameTaken = onViolation('UNIQUE constraint failed: stock_items.', () => new StockItemNameTaken())
 
-interface ListQuery {
-  readonly q?: string
-  readonly category?: string
-  readonly view?: string
-  readonly level?: 'all' | 'alert'
-  readonly page?: number
-}
+type ListQuery = Schema.Struct<typeof StockListQuery>['Type']
 
 const make = Effect.gen(function* () {
+  const ids = yield* Ids
+  const dates = yield* Dates
   const db = yield* Sql
 
   const find = Effect.fn('Stock.find')(function* (id: string) {
@@ -214,7 +214,7 @@ const make = Effect.gen(function* () {
       ),
     )
     if (known.length !== categories.length) return yield* new StockCategoryNotFound()
-    const id = viewId ?? crypto.randomUUID()
+    const id = viewId ?? ids.uuid()
     yield* db
       .batch([
         viewId
@@ -260,8 +260,8 @@ const make = Effect.gen(function* () {
   const create = Effect.fn('Stock.create')(function* (input: typeof StockItemCreate.Type) {
     const me = yield* manager
     const cleaned = yield* cleanItem(input),
-      id = crypto.randomUUID(),
-      at = yield* now
+      id = ids.uuid(),
+      at = yield* dates.now
     yield* db
       .batch([
         sql(
@@ -272,13 +272,13 @@ const make = Effect.gen(function* () {
           cleaned.unit,
           cleaned.threshold,
         ),
-        ...linkCategories(me, id, cleaned.categories),
-        itemChange(me, at, id, null, cleaned),
+        ...linkCategories(ids.uuid, me, id, cleaned.categories),
+        itemChange(ids.uuid, me, at, id, null, cleaned),
         ...(input.initial > 0
-          ? movementStatements(me, at, id, {
+          ? movementStatements(ids.uuid, me, at, id, {
               kind: 'count',
               quantity: input.initial,
-              occurred_on: yield* currentDay,
+              occurred_on: yield* dates.today,
               comment: 'Stock initial',
             })
           : []),
@@ -290,7 +290,7 @@ const make = Effect.gen(function* () {
   const update = Effect.fn('Stock.update')(function* (id: string, input: typeof StockItemInput.Type) {
     const { me, before } = yield* find(id)
     const cleaned = yield* cleanItem(input)
-    const at = yield* now
+    const at = yield* dates.now
     yield* db
       .batch([
         sql(
@@ -301,8 +301,8 @@ const make = Effect.gen(function* () {
           id,
           me.residenceId,
         ),
-        ...linkCategories(me, id, cleaned.categories),
-        itemChange(me, at, id, before, cleaned),
+        ...linkCategories(ids.uuid, me, id, cleaned.categories),
+        itemChange(ids.uuid, me, at, id, before, cleaned),
       ])
       .pipe(itemNameTaken)
     return { ok: true }
@@ -312,7 +312,7 @@ const make = Effect.gen(function* () {
     const { me, before } = yield* find(id)
     yield* db.batch([
       sql('UPDATE stock_items SET threshold=? WHERE id=? AND residence_id=?', threshold, id, me.residenceId),
-      itemChange(me, yield* now, id, before, { ...before, threshold }),
+      itemChange(ids.uuid, me, yield* dates.now, id, before, { ...before, threshold }),
     ])
     return { ok: true }
   })
@@ -371,12 +371,12 @@ const make = Effect.gen(function* () {
         ),
       ),
     ])
-    return movementYear(year, opening?.total ?? 0, totals, yield* currentDay)
+    return movementYear(year, opening?.total ?? 0, totals, yield* dates.today)
   })
 
   const move = Effect.fn('Stock.move')(function* (id: string, input: typeof MovementInput.Type) {
     const { me } = yield* find(id)
-    if (input.occurred_on > (yield* currentDay))
+    if (input.occurred_on > (yield* dates.today))
       return yield* new InvalidInput({ message: 'La date du mouvement ne peut pas être dans le futur.' })
     if (input.kind !== 'count' && input.quantity < 1)
       return yield* new InvalidInput({ message: 'Saisissez une quantité d’au moins 1.' })
@@ -404,12 +404,12 @@ const make = Effect.gen(function* () {
         return yield* new InvalidInput({
           message:
             'Un inventaire ne peut pas précéder le dernier mouvement, daté du ' +
-            latest.day.split('-').reverse().join('/') +
+            latest.day.split('-').toReversed().join('/') +
             '.',
         })
     }
     yield* db
-      .batch(movementStatements(me, yield* now, id, input))
+      .batch(movementStatements(ids.uuid, me, yield* dates.now, id, input))
       .pipe(onViolation('stock_not_negative', () => new StockInsufficient()))
     return { ok: true }
   })

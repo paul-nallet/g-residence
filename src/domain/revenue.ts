@@ -1,8 +1,8 @@
-import { Schema } from 'effect'
+import { DateTime, Schema } from 'effect'
 
 import { toTSV } from './rules.ts'
 import type { InvalidInput } from './errors.ts'
-import { OptionalText, RequiredText } from './shared.ts'
+import { OptionalText, PageNumber, RequiredText } from './shared.ts'
 
 const periodMessage = 'Mois invalide (AAAA-MM).'
 export const Period = Schema.String.check(Schema.isPattern(/^2\d{3}-(0[1-9]|1[0-2])$/, { message: periodMessage }))
@@ -135,18 +135,19 @@ export const vatLabel = (mode: VatMode, rate: number | null) => {
 const euros = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
 const periodHeader = (period: string) => {
   return new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(period + '-01'),
+    DateTime.toDateUtc(DateTime.makeUnsafe(period + '-01')),
   )
 }
 
-type YearEntry = {
-  source_id: string
-  period: string
-  amount_cents: number
-  vat_mode: VatMode
-  net_cents: number
-  vat_cents: number | null
-}
+const YearEntry = Schema.Struct({
+  source_id: Schema.String,
+  period: Schema.String,
+  amount_cents: Schema.Number,
+  vat_mode: VatMode,
+  net_cents: Schema.Number,
+  vat_cents: Schema.NullOr(Schema.Number),
+})
+type YearEntry = typeof YearEntry.Type
 const sum = (values: ReadonlyArray<number | null>) => values.reduce<number>((total, value) => total + (value ?? 0), 0)
 const totals = (months: number[]) => ({ months, total: sum(months) })
 
@@ -197,4 +198,9 @@ export const revenueYear = (
     ['TVA', 'sources TTC', ...vat.months.map(euros), '', '', euros(vat.total)],
   ])
   return { year, rows, net, gross, vat, tsv }
+}
+export const RevenueListQuery = {
+  month: Period,
+  pending: Schema.optionalKey(Schema.Literals(['true'])),
+  page: Schema.optionalKey(PageNumber(1000000)),
 }

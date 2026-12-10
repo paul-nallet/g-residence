@@ -1,12 +1,14 @@
-import { Context, Effect, Layer } from 'effect'
+import { Context, Effect, Layer, Schema } from 'effect'
 
+import { Ids } from './Ids.ts'
+import { Dates } from './Dates.ts'
 import { addDays } from '../domain/rules.ts'
 import { InvalidInput } from '../domain/errors.ts'
+import { parseStringList } from '../domain/json.ts'
 import type { Cleanliness } from '../domain/lots.ts'
 import type { Priority } from '../domain/priority.ts'
 import type { Me, Role } from '../domain/accounts.ts'
 import type { IssueStatus } from '../domain/technical.ts'
-import { currentDay, now, stamp } from '../domain/clock.ts'
 import { CurrentUser, manager } from '../domain/CurrentUser.ts'
 import { onViolation, sql, Sql, type SqlError, type Statement } from './Database.ts'
 import {
@@ -26,6 +28,7 @@ import {
   type CleaningItemState,
   CleaningLocked,
   CleaningNotDone,
+  CleaningOrder,
   type CleaningPoint,
   type CleaningReviewFilter,
   type CleaningReviewInput,
@@ -34,18 +37,20 @@ import {
   type CleaningTask,
   type CleaningTaskCreate,
   type CleaningTaskDetail,
-  type CleaningType,
   CleaningTaskNotFound,
+  CleaningTasksQuery,
   type CleaningTemplate,
   type CleaningTemplateInput,
   CleaningTemplateNameTaken,
   CleaningTemplateNotFound,
+  type CleaningType,
   MAX_CREATED,
   MAX_PERIOD_DAYS,
   MAX_REPEAT_DAYS,
   PAGE_SIZE,
   READINESS_LIMIT,
   type ReadinessLot,
+  ReadinessTask,
   repeatDays,
   REVIEW_LIMIT,
   templateFor,
@@ -74,7 +79,7 @@ const taskOf = (row: TaskRow): CleaningTask => {
   return {
     ...row,
     arrival: row.arrival === 1,
-    remarks: JSON.parse(row.remarks) as string[],
+    remarks: parseStringList(row.remarks),
   }
 }
 const itemColumns = `i.id,i.task_id,i.kind,i.label,i.state,i.note,u.name AS updated_by,i.updated_at,
@@ -97,11 +102,11 @@ const reviewClauses: Record<CleaningReviewFilter, string> = {
 }
 
 const placeholders = (values: readonly unknown[]) => values.map(() => '?').join(',')
-const insertItems = (me: Me, taskId: string, items: readonly CleaningPoint[], start = 0) => {
+const insertItems = (uuid: () => string, me: Me, taskId: string, items: readonly CleaningPoint[], start = 0) => {
   return items.map((item, index) => {
     return sql(
       'INSERT INTO cleaning_task_items(id,residence_id,task_id,kind,label,position) VALUES(?,?,?,?,?,?)',
-      crypto.randomUUID(),
+      uuid(),
       me.residenceId,
       taskId,
       item.kind,
@@ -112,12 +117,13 @@ const insertItems = (me: Me, taskId: string, items: readonly CleaningPoint[], st
 }
 
 const insertComment = (
+  uuid: () => string,
   me: Me,
   taskId: string,
   kind: CleaningComment['kind'],
   body: string,
   at: string,
-  id: string = crypto.randomUUID(),
+  id: string = uuid(),
 ) => {
   return sql(
     'INSERT INTO cleaning_task_comments(id,residence_id,task_id,kind,body,author_id,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
@@ -157,20 +163,15 @@ const violations = <A, E, R>(self: Effect.Effect<A, E | SqlError, R>) => {
   )
 }
 
-interface TasksQuery {
-  from: string
-  to: string
-  agent?: string
-  priority?: Priority
-  review?: CleaningReviewFilter
-}
+type TasksQuery = Schema.Struct<typeof CleaningTasksQuery>['Type']
 
-interface OrderInput {
-  readonly task_ids: readonly string[]
-  readonly day: string
-}
+type OrderInput = typeof CleaningOrder.Type
+
+const decodeReadinessTask = Schema.decodeSync(Schema.fromJsonString(ReadinessTask))
 
 const make = Effect.gen(function* () {
+  const ids = yield* Ids
+  const dates = yield* Dates
   const db = yield* Sql
   const write = (statements: Statement[]) => violations(db.batch(statements))
 
@@ -266,7 +267,7 @@ const make = Effect.gen(function* () {
       ...input.items.map((item, index) => {
         return sql(
           'INSERT INTO cleaning_template_items(id,residence_id,template_id,kind,label,position) VALUES(?,?,?,?,?,?)',
-          crypto.randomUUID(),
+          ids.uuid(),
           me.residenceId,
           id,
           item.kind,
@@ -329,7 +330,7 @@ const make = Effect.gen(function* () {
   })
 
   const createTemplate = Effect.fn('Cleaning.createTemplate')(function* (input: typeof CleaningTemplateInput.Type) {
-    return yield* writeTemplate(yield* manager, crypto.randomUUID(), input, true)
+    return yield* writeTemplate(yield* manager, ids.uuid(), input, true)
   })
 
   const updateTemplate = Effect.fn('Cleaning.updateTemplate')(function* (
@@ -420,20 +421,20 @@ const make = Effect.gen(function* () {
 
   const details = Effect.fn('Cleaning.details')(function* (me: Me, found: readonly CleaningTask[]) {
     if (!found.length) return []
-    const ids = found.map(row => row.id)
+    const taskIds = found.map(row => row.id)
     const [items, comments, supplies] = yield* Effect.all([
       db.all<CleaningItem & { task_id: string }>(
         sql(
-          `SELECT ${itemColumns} WHERE i.residence_id=? AND i.task_id IN (${placeholders(ids)}) ORDER BY i.position,i.rowid`,
+          `SELECT ${itemColumns} WHERE i.residence_id=? AND i.task_id IN (${placeholders(taskIds)}) ORDER BY i.position,i.rowid`,
           me.residenceId,
-          ...ids,
+          ...taskIds,
         ),
       ),
       db.all<CleaningComment & { task_id: string }>(
         sql(
-          `SELECT ${commentColumns} WHERE m.residence_id=? AND m.task_id IN (${placeholders(ids)}) ORDER BY m.created_at,m.rowid`,
+          `SELECT ${commentColumns} WHERE m.residence_id=? AND m.task_id IN (${placeholders(taskIds)}) ORDER BY m.created_at,m.rowid`,
           me.residenceId,
-          ...ids,
+          ...taskIds,
         ),
       ),
       me.role === 'cleaner'
@@ -442,9 +443,9 @@ const make = Effect.gen(function* () {
             sql(
               `SELECT m.id,m.cleaning_task_id AS task_id,m.item_id,s.name AS item_name,s.unit,-m.delta AS quantity,m.occurred_on,
               m.comment,u.name AS actor FROM stock_movements m JOIN stock_items s ON s.id=m.item_id JOIN users u ON u.id=m.actor_id
-              WHERE m.residence_id=? AND m.cleaning_task_id IN (${placeholders(ids)}) ORDER BY m.created_at,m.rowid`,
+              WHERE m.residence_id=? AND m.cleaning_task_id IN (${placeholders(taskIds)}) ORDER BY m.created_at,m.rowid`,
               me.residenceId,
-              ...ids,
+              ...taskIds,
             ),
           ),
     ])
@@ -466,7 +467,8 @@ const make = Effect.gen(function* () {
   const task = Effect.fn('Cleaning.task')(function* (id: string) {
     const me = yield* CurrentUser
     const [detail] = yield* details(me, [yield* findTask(id)])
-    return detail!
+    if (!detail) return yield* new CleaningTaskNotFound()
+    return detail
   })
 
   const agentDay = Effect.fn('Cleaning.agentDay')(function* (date: string) {
@@ -495,7 +497,10 @@ const make = Effect.gen(function* () {
         message: 'La répétition se termine après le premier jour et dans les trois mois.',
       })
     const days = repeatDays(input.day, input.repeat)
-    if (!days.length) return yield* new InvalidInput({ message: 'Aucun jour ne correspond à la répétition choisie.' })
+    const firstDay = days[0],
+      lastDay = days.at(-1)
+    if (!firstDay || !lastDay)
+      return yield* new InvalidInput({ message: 'Aucun jour ne correspond à la répétition choisie.' })
     if ((lots.length + places.length) * days.length > MAX_CREATED)
       return yield* new InvalidInput({ message: `Trop de ménages en une fois : ${MAX_CREATED} au maximum.` })
     const all = yield* loadTemplates(me)
@@ -507,8 +512,8 @@ const make = Effect.gen(function* () {
         sql(
           `SELECT lot_id,place_id,day FROM cleaning_tasks WHERE residence_id=? AND status<>'cancelled' AND day BETWEEN ? AND ?`,
           me.residenceId,
-          days[0]!,
-          days[days.length - 1]!,
+          firstDay,
+          lastDay,
         ),
       ),
       db.all<{ id: string; label: string }>(
@@ -535,7 +540,7 @@ const make = Effect.gen(function* () {
       })
       .sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }))
     if (!free.length) return yield* new CleaningDayTaken()
-    const createdAt = yield* now
+    const createdAt = yield* dates.now
     const templateOf = (type: CleaningType, lot: string | null) => {
       if (input.template_id === 'none') return undefined
       if (explicit) return all.find(item => item.id === input.template_id)
@@ -545,7 +550,7 @@ const make = Effect.gen(function* () {
       free.flatMap(target => {
         const type = input.type ?? (target.place ? 'commons' : 'routine')
         const template = templateOf(type, target.lot)
-        const id = crypto.randomUUID()
+        const id = ids.uuid()
         return [
           sql(
             `INSERT INTO cleaning_tasks(id,residence_id,lot_id,place_id,type,agent_id,day,template_name,note,priority,created_by,created_at)
@@ -563,7 +568,7 @@ const make = Effect.gen(function* () {
             me.id,
             createdAt,
           ),
-          ...insertItems(me, id, [...(template?.items ?? []), ...(input.items ?? [])]),
+          ...insertItems(ids.uuid, me, id, [...(template?.items ?? []), ...(input.items ?? [])]),
         ]
       }),
     )
@@ -614,12 +619,12 @@ const make = Effect.gen(function* () {
 
   const bulk = Effect.fn('Cleaning.bulk')(function* (input: typeof CleaningBulk.Type) {
     const me = yield* manager
-    const ids = [...new Set(input.task_ids)]
+    const taskIds = [...new Set(input.task_ids)]
     const items = input.items ?? []
     const changes = input.agent_id !== undefined || input.day !== undefined || input.priority !== undefined
     if (!input.cancel && !changes && !items.length)
       return yield* new InvalidInput({ message: 'Choisissez une modification à appliquer.' })
-    const found = yield* Effect.forEach(ids, findTask)
+    const found = yield* Effect.forEach(taskIds, findTask)
     const targets = found.filter(row => row.status === 'planned').map(row => row.id)
     if (!targets.length) return yield* new CleaningLocked()
     const next = items.length
@@ -660,17 +665,17 @@ const make = Effect.gen(function* () {
                     ),
                   ]
                 : []),
-              ...insertItems(me, id, items, next.find(row => row.task_id === id)?.next ?? 0),
+              ...insertItems(ids.uuid, me, id, items, next.find(row => row.task_id === id)?.next ?? 0),
             ]
       }),
     )
-    return { updated: targets.length, skipped: ids.length - targets.length }
+    return { updated: targets.length, skipped: taskIds.length - targets.length }
   })
 
   const order = Effect.fn('Cleaning.order')(function* (input: OrderInput) {
     const me = yield* manager
-    const ids = [...new Set(input.task_ids)]
-    for (const id of ids) {
+    const taskIds = [...new Set(input.task_ids)]
+    for (const id of taskIds) {
       const found = yield* findTask(id)
       yield* planned(found)
       if (found.day !== input.day)
@@ -679,7 +684,7 @@ const make = Effect.gen(function* () {
         })
     }
     yield* write(
-      ids.map((id, index) => {
+      taskIds.map((id, index) => {
         return sql('UPDATE cleaning_tasks SET position=? WHERE id=? AND residence_id=?', index, id, me.residenceId)
       }),
     )
@@ -696,7 +701,7 @@ const make = Effect.gen(function* () {
           `UPDATE cleaning_tasks SET status='done',report=?,completed_at=?,completed_by=?,review=NULL,reviewed_at=NULL,reviewed_by=NULL
           WHERE id=? AND residence_id=? AND status='planned'`,
           input.report,
-          yield* stamp(input.at),
+          yield* dates.stamp(input.at),
           me.id,
           id,
           me.residenceId,
@@ -723,7 +728,7 @@ const make = Effect.gen(function* () {
     const me = yield* CurrentUser
     const found = yield* findTask(taskId)
     if (found.status === 'cancelled') return yield* new CleaningCancelled()
-    yield* write([insertComment(me, taskId, 'note', input.body, yield* stamp(input.at), input.id)])
+    yield* write([insertComment(ids.uuid, me, taskId, 'note', input.body, yield* dates.stamp(input.at), input.id)])
     return { ok: true }
   })
 
@@ -732,7 +737,7 @@ const make = Effect.gen(function* () {
     const found = yield* findTask(taskId)
     if (found.status !== 'done') return yield* new CleaningNotDone()
     if (found.review === 'approved') return yield* new CleaningAlreadyApproved()
-    const at = yield* now
+    const at = yield* dates.now
     if (input.decision === 'approved') {
       yield* write([
         sql(
@@ -742,7 +747,7 @@ const make = Effect.gen(function* () {
           taskId,
           me.residenceId,
         ),
-        insertComment(me, taskId, 'approved', input.comment, at),
+        insertComment(ids.uuid, me, taskId, 'approved', input.comment, at),
       ])
       return { ok: true }
     }
@@ -791,7 +796,7 @@ const make = Effect.gen(function* () {
             ),
           ]
         : []),
-      insertComment(me, taskId, 'revision', input.comment, at),
+      insertComment(ids.uuid, me, taskId, 'revision', input.comment, at),
     ])
     return { ok: true }
   })
@@ -808,7 +813,7 @@ const make = Effect.gen(function* () {
         input.state,
         input.state === 'issue' ? input.note : '',
         me.id,
-        yield* stamp(input.at),
+        yield* dates.stamp(input.at),
         itemId,
         me.residenceId,
       ),
@@ -824,7 +829,7 @@ const make = Effect.gen(function* () {
         `UPDATE cleaning_task_items SET state='done',note='',updated_by=?,updated_at=?
         WHERE task_id=? AND residence_id=? AND kind=? AND state='todo'`,
         me.id,
-        yield* stamp(at),
+        yield* dates.stamp(at),
         taskId,
         me.residenceId,
         kind,
@@ -865,7 +870,7 @@ const make = Effect.gen(function* () {
                 me.residenceId,
               ),
             ]
-          : insertItems(me, taskId, [item], index)
+          : insertItems(ids.uuid, me, taskId, [item], index)
       }),
     ])
     return { ok: true }
@@ -882,7 +887,7 @@ const make = Effect.gen(function* () {
     const of = (row: Row): ReadinessLot => {
       return {
         ...row,
-        task: row.task ? (JSON.parse(row.task) as ReadinessLot['task']) : null,
+        task: row.task ? decodeReadinessTask(row.task) : null,
       }
     }
     const [arrivals, prepare, counts] = yield* Effect.all([
@@ -941,7 +946,7 @@ const make = Effect.gen(function* () {
       sql(
         'UPDATE lots SET cleanliness=?,cleanliness_at=? WHERE id=? AND residence_id=?',
         cleanliness,
-        yield* now,
+        yield* dates.now,
         lotId,
         me.residenceId,
       ),
@@ -965,9 +970,9 @@ const make = Effect.gen(function* () {
     if (item.issue_id) return { id: item.issue_id }
     if (item.state !== 'issue')
       return yield* new InvalidInput({ message: 'Seul un point signalé peut devenir un signalement technique.' })
-    const issueId = crypto.randomUUID(),
-      at = yield* now
-    const reported = (yield* currentDay) < found.day ? yield* currentDay : found.day
+    const issueId = ids.uuid(),
+      at = yield* dates.now
+    const reported = (yield* dates.today) < found.day ? yield* dates.today : found.day
     const description = [item.note, `Ménage du ${shortDate(found.day)} · ${found.agent_name}`]
       .filter(Boolean)
       .join('\n')

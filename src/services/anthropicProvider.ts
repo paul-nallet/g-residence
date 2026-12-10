@@ -4,7 +4,7 @@ import type { AiProviderPort, AiTurn } from './AiProvider.ts'
 
 type Message = Anthropic.Beta.BetaMessageParam
 
-const toMessages = (turns: AiTurn[]): Message[] => {
+const toMessages = (turns: ReadonlyArray<AiTurn>): Message[] => {
   return turns.map((turn): Message => {
     if (turn.role === 'user') return { role: 'user', content: turn.text }
     if (turn.role === 'tool')

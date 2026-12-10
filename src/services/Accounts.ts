@@ -1,6 +1,9 @@
-import { Context, Effect, Layer } from 'effect'
+import { Hex } from 'effect/encoding'
+import { Digest, Kdf } from 'effect/crypto'
+import { Context, Effect, Layer, Schema } from 'effect'
 
-import { later, now } from '../domain/clock.ts'
+import { Ids } from './Ids.ts'
+import { Dates } from './Dates.ts'
 import { admin } from '../domain/CurrentUser.ts'
 import { onViolation, sql, Sql } from './Database.ts'
 import {
@@ -14,7 +17,7 @@ import {
   MAX_IP_ATTEMPTS,
   type Me,
   MemberNotFound,
-  type Role,
+  Role,
   SelfDemotion,
   SESSION_DAYS,
   SetupLocked,
@@ -23,53 +26,54 @@ import {
 
 const DAY = 86400000
 const encoder = new TextEncoder()
-const hex = (bytes: ArrayBuffer) => {
-  return Array.from(new Uint8Array(bytes), value => value.toString(16).padStart(2, '0')).join('')
-}
-export const tokenDigest = async (token: string) => hex(await crypto.subtle.digest('SHA-256', encoder.encode(token)))
-const hashToken = (token: string) => Effect.promise(() => tokenDigest(token))
-const passwordHash = (password: string, salt: string) => {
-  return Effect.promise(async () => {
-    const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits'])
-    return hex(
-      await crypto.subtle.deriveBits(
-        { name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode(salt), iterations: 100000 },
-        key,
-        256,
-      ),
-    )
-  })
-}
+const PASSWORD_KDF = Kdf.pbkdf2({ hash: Digest.sha256, iterations: 100000 })
 const equalHash = (a: string, b: string) => {
   let diff = a.length ^ b.length
   for (let index = 0; index < Math.max(a.length, b.length); index++)
     diff |= (a.charCodeAt(index) || 0) ^ (b.charCodeAt(index) || 0)
   return diff === 0
 }
-const newToken = () => crypto.randomUUID() + crypto.randomUUID()
-type UserRow = {
-  id: string
-  residence_id: string
-  email: string
-  name: string
-  role: Role
-  password_hash: string
-  salt: string
-}
-type InviteRow = { id: string; residence_id: string; email: string; role: Role; expires_at: string }
-
-const sessionStatement = Effect.fn('Accounts.sessionStatement')(function* (userId: string, token: string) {
-  return sql(
-    'INSERT INTO sessions(hash,user_id,expires_at) VALUES(?,?,?)',
-    yield* hashToken(token),
-    userId,
-    yield* later(SESSION_DAYS * DAY),
-  )
+const UserRow = Schema.Struct({
+  id: Schema.String,
+  residence_id: Schema.String,
+  email: Schema.String,
+  name: Schema.String,
+  role: Role,
+  password_hash: Schema.String,
+  salt: Schema.String,
 })
+type UserRow = typeof UserRow.Type
+const InviteRow = Schema.Struct({
+  id: Schema.String,
+  residence_id: Schema.String,
+  email: Schema.String,
+  role: Role,
+  expires_at: Schema.String,
+})
+type InviteRow = typeof InviteRow.Type
 
 const make = (adminEmail: string) => {
   return Effect.gen(function* () {
     const db = yield* Sql
+    const ids = yield* Ids
+    const dates = yield* Dates
+    const digest = yield* Digest.Digest
+    const kdf = yield* Kdf.Kdf
+
+    const hashToken = (token: string) => digest.digestHex(Digest.sha256, encoder.encode(token))
+    const passwordHash = (password: string, salt: string) => {
+      return kdf
+        .derive(PASSWORD_KDF, encoder.encode(password), { salt: encoder.encode(salt), length: 32 })
+        .pipe(Effect.map(Hex.encode), Effect.orDie)
+    }
+    const sessionStatement = Effect.fn('Accounts.sessionStatement')(function* (userId: string, token: string) {
+      return sql(
+        'INSERT INTO sessions(hash,user_id,expires_at) VALUES(?,?,?)',
+        yield* hashToken(token),
+        userId,
+        yield* dates.later(SESSION_DAYS * DAY),
+      )
+    })
 
     const getMe = (id: string) => {
       return db.first<Me>(
@@ -80,14 +84,16 @@ const make = (adminEmail: string) => {
       )
     }
     const signedIn = Effect.fn('Accounts.signedIn')(function* (userId: string, token: string) {
-      return { token, me: (yield* getMe(userId))! }
+      const me = yield* getMe(userId)
+      if (!me) return yield* Effect.die(new Error('Compte introuvable après connexion.'))
+      return { token, me }
     })
     const invitation = Effect.fn('Accounts.invitation')(function* (token: string) {
       const row = yield* db.first<InviteRow & { residenceName: string }>(
         sql(
           'SELECT i.id,i.residence_id,i.email,i.role,i.expires_at,r.name AS residenceName FROM invitations i JOIN residences r ON r.id=i.residence_id WHERE i.hash=? AND i.used_at IS NULL AND i.expires_at>?',
           yield* hashToken(token),
-          yield* now,
+          yield* dates.now,
         ),
       )
       if (!row) return yield* new InvitationUnavailable()
@@ -97,7 +103,7 @@ const make = (adminEmail: string) => {
     const session = Effect.fn('Accounts.session')(function* (token: string) {
       if (!token) return null
       const row = yield* db.first<{ user_id: string }>(
-        sql('SELECT user_id FROM sessions WHERE hash=? AND expires_at>?', yield* hashToken(token), yield* now),
+        sql('SELECT user_id FROM sessions WHERE hash=? AND expires_at>?', yield* hashToken(token), yield* dates.now),
       )
       return row ? yield* getMe(row.user_id) : null
     })
@@ -113,10 +119,10 @@ const make = (adminEmail: string) => {
     ) {
       const email = input.email.toLowerCase()
       if (!local && (!adminEmail || email !== adminEmail.trim().toLowerCase())) return yield* new SetupLocked()
-      const uid = crypto.randomUUID(),
-        rid = crypto.randomUUID(),
-        salt = crypto.randomUUID(),
-        token = newToken()
+      const uid = ids.uuid(),
+        rid = ids.uuid(),
+        salt = ids.uuid(),
+        token = ids.token()
       yield* db.batch([
         sql('INSERT INTO residences(id,name) VALUES(?,?)', rid, input.residenceName),
         sql(
@@ -128,7 +134,7 @@ const make = (adminEmail: string) => {
           'admin',
           yield* passwordHash(input.password, salt),
           salt,
-          yield* now,
+          yield* dates.now,
         ),
         yield* sessionStatement(uid, token),
       ])
@@ -137,8 +143,8 @@ const make = (adminEmail: string) => {
 
     const login = Effect.fn('Accounts.login')(function* (emailValue: string, password: string, ip: string) {
       const email = emailValue.toLowerCase(),
-        current = yield* now,
-        until = yield* later(LOGIN_WINDOW)
+        current = yield* dates.now,
+        until = yield* dates.later(LOGIN_WINDOW)
       const keys = [yield* hashToken('email:' + email), yield* hashToken('ip:' + ip)] as const
       yield* db.batch(
         keys.map(key => {
@@ -157,9 +163,9 @@ const make = (adminEmail: string) => {
       if ((byEmail?.attempts ?? 0) > MAX_EMAIL_ATTEMPTS || (byIp?.attempts ?? 0) > MAX_IP_ATTEMPTS)
         return yield* new TooManyAttempts()
       const user = yield* db.first<UserRow>(sql('SELECT * FROM users WHERE email=? AND disabled=0', email))
-      const digest = yield* passwordHash(password.length > 200 ? 'invalid' : password, user?.salt ?? 'absent')
-      if (!user || !equalHash(digest, user.password_hash)) return yield* new InvalidCredentials()
-      const token = newToken()
+      const submitted = yield* passwordHash(password.length > 200 ? 'invalid' : password, user?.salt ?? 'absent')
+      if (!user || !equalHash(submitted, user.password_hash)) return yield* new InvalidCredentials()
+      const token = ids.token()
       yield* db.batch([
         sql('DELETE FROM login_attempts WHERE key=?', keys[0]),
         yield* sessionStatement(user.id, token),
@@ -183,7 +189,7 @@ const make = (adminEmail: string) => {
           sql(
             'SELECT id,email,role,expires_at FROM invitations WHERE residence_id=? AND used_at IS NULL AND expires_at>? ORDER BY email',
             me.residenceId,
-            yield* now,
+            yield* dates.now,
           ),
         ),
       ])
@@ -194,8 +200,8 @@ const make = (adminEmail: string) => {
       const me = yield* admin
       const email = input.email.toLowerCase()
       if (yield* db.first(sql('SELECT id FROM users WHERE email=?', email))) return yield* new EmailTaken()
-      const token = newToken(),
-        current = yield* now
+      const token = ids.token(),
+        current = yield* dates.now
       yield* db.batch([
         sql(
           'UPDATE invitations SET used_at=? WHERE email=? AND residence_id=? AND used_at IS NULL',
@@ -205,12 +211,12 @@ const make = (adminEmail: string) => {
         ),
         sql(
           'INSERT INTO invitations(id,residence_id,email,role,hash,expires_at) VALUES(?,?,?,?,?,?)',
-          crypto.randomUUID(),
+          ids.uuid(),
           me.residenceId,
           email,
           input.role,
           yield* hashToken(token),
-          yield* later(INVITATION_DAYS * DAY),
+          yield* dates.later(INVITATION_DAYS * DAY),
         ),
       ])
       return { token }
@@ -223,10 +229,10 @@ const make = (adminEmail: string) => {
 
     const accept = Effect.fn('Accounts.accept')(function* (token: string, input: { name: string; password: string }) {
       const row = yield* invitation(token),
-        uid = crypto.randomUUID(),
-        salt = crypto.randomUUID(),
-        sessionToken = newToken(),
-        current = yield* now
+        uid = ids.uuid(),
+        salt = ids.uuid(),
+        sessionToken = ids.token(),
+        current = yield* dates.now
       yield* db.batch([
         sql(
           'INSERT INTO users(id,residence_id,email,name,role,password_hash,salt,created_at) SELECT ?,residence_id,email,?,role,?,?,? FROM invitations WHERE id=? AND used_at IS NULL AND expires_at>?',
@@ -247,7 +253,7 @@ const make = (adminEmail: string) => {
     const revoke = Effect.fn('Accounts.revoke')(function* (id: string) {
       const me = yield* admin
       yield* db.batch([
-        sql('UPDATE invitations SET used_at=? WHERE id=? AND residence_id=?', yield* now, id, me.residenceId),
+        sql('UPDATE invitations SET used_at=? WHERE id=? AND residence_id=?', yield* dates.now, id, me.residenceId),
       ])
       return { ok: true }
     })
@@ -279,5 +285,7 @@ const make = (adminEmail: string) => {
 export class Accounts extends Context.Service<Accounts, Effect.Success<ReturnType<typeof make>>>()(
   'gresidence/Accounts',
 ) {
-  static readonly layer = (adminEmail: string) => Layer.effect(Accounts, make(adminEmail))
+  static readonly layer = (adminEmail: string) => {
+    return Layer.effect(Accounts, make(adminEmail)).pipe(Layer.provide([Digest.layerWebCrypto, Kdf.layerWebCrypto]))
+  }
 }

@@ -1,16 +1,40 @@
-import { Context, Effect, Layer } from 'effect'
+import { Context, Effect, Layer, Schema } from 'effect'
 
 import { AiFailed, AiUnavailable } from '../domain/studio.ts'
 
-export type AiToolSpec = { name: string; description: string; parameters: Record<string, unknown> }
-export type AiToolCall = { id: string; name: string; input: unknown }
-export type AiToolResult = { id: string; content: string; isError: boolean }
-export type AiTurn =
-  | { role: 'user'; text: string }
-  | { role: 'assistant'; text: string; calls: AiToolCall[]; raw?: unknown }
-  | { role: 'tool'; results: AiToolResult[] }
-export type AiRequest = { system: string; turns: AiTurn[]; tools: AiToolSpec[] }
-export type AiCompletion = { text: string; calls: AiToolCall[]; raw?: unknown }
+export const AiToolSpec = Schema.Struct({
+  name: Schema.String,
+  description: Schema.String,
+  parameters: Schema.Record(Schema.String, Schema.Unknown),
+})
+export type AiToolSpec = typeof AiToolSpec.Type
+export const AiToolCall = Schema.Struct({ id: Schema.String, name: Schema.String, input: Schema.Unknown })
+export type AiToolCall = typeof AiToolCall.Type
+export const AiToolResult = Schema.Struct({ id: Schema.String, content: Schema.String, isError: Schema.Boolean })
+export type AiToolResult = typeof AiToolResult.Type
+export const AiTurn = Schema.Union([
+  Schema.Struct({ role: Schema.Literal('user'), text: Schema.String }),
+  Schema.Struct({
+    role: Schema.Literal('assistant'),
+    text: Schema.String,
+    calls: Schema.Array(AiToolCall),
+    raw: Schema.optionalKey(Schema.Unknown),
+  }),
+  Schema.Struct({ role: Schema.Literal('tool'), results: Schema.Array(AiToolResult) }),
+])
+export type AiTurn = typeof AiTurn.Type
+export const AiRequest = Schema.Struct({
+  system: Schema.String,
+  turns: Schema.Array(AiTurn),
+  tools: Schema.Array(AiToolSpec),
+})
+export type AiRequest = typeof AiRequest.Type
+export const AiCompletion = Schema.Struct({
+  text: Schema.String,
+  calls: Schema.Array(AiToolCall),
+  raw: Schema.optionalKey(Schema.Unknown),
+})
+export type AiCompletion = typeof AiCompletion.Type
 
 export interface AiProviderPort {
   readonly name: string
@@ -21,7 +45,9 @@ export interface AiProviderPort {
 export const unavailableAi: AiProviderPort = {
   name: 'aucun',
   model: '',
-  complete: () => Promise.reject(new Error('Aucun fournisseur IA configuré.')),
+  complete: async () => {
+    throw new Error('Aucun fournisseur IA configuré.')
+  },
 }
 
 export class AiPort extends Context.Service<AiPort, AiProviderPort>()('gresidence/AiPort') {}

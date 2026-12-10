@@ -1,9 +1,11 @@
 import { Context, Effect, Layer } from 'effect'
 
+import { Ids } from './Ids.ts'
+import { Dates } from './Dates.ts'
+import { toJson } from '../domain/json.ts'
 import type { Me } from '../domain/accounts.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
-import { currentDay, now } from '../domain/clock.ts'
 import { consumptionYear } from '../domain/rules.ts'
 import { onViolation, sql, Sql } from './Database.ts'
 import {
@@ -27,6 +29,8 @@ const meterColumns = (monthParameter: string) => {
 }
 
 const make = Effect.gen(function* () {
+  const ids = yield* Ids
+  const dates = yield* Dates
   const db = yield* Sql
 
   const find = Effect.fn('Meters.find')(function* (id: string) {
@@ -63,7 +67,7 @@ const make = Effect.gen(function* () {
     const meter = yield* db.first<Meter>(
       sql(
         `SELECT ${meterColumns('?')} FROM meters m WHERE m.id=? AND m.residence_id=?`,
-        (yield* currentDay).slice(0, 7),
+        (yield* dates.today).slice(0, 7),
         id,
         me.residenceId,
       ),
@@ -80,7 +84,7 @@ const make = Effect.gen(function* () {
       .batch([
         sql(
           'INSERT INTO meters(id,residence_id,name,location,reference,kind,unit) VALUES(?,?,?,?,?,?,?)',
-          crypto.randomUUID(),
+          ids.uuid(),
           me.residenceId,
           input.name,
           input.location,
@@ -125,13 +129,13 @@ const make = Effect.gen(function* () {
         ),
         sql(
           'INSERT INTO history(id,residence_id,lot_id,actor_id,action,before_json,after_json,created_at) VALUES(?,?,NULL,?,?,?,?,?)',
-          crypto.randomUUID(),
+          ids.uuid(),
           me.residenceId,
           me.id,
           'Compteur corrigé',
-          JSON.stringify({ id, ...previous }),
-          JSON.stringify({ id, ...input }),
-          yield* now,
+          toJson({ id, ...previous }),
+          toJson({ id, ...input }),
+          yield* dates.now,
         ),
       ])
       .pipe(onViolation('UNIQUE constraint failed: meters.', () => new MeterNameTaken()))
@@ -180,7 +184,7 @@ const make = Effect.gen(function* () {
     input: typeof ReadingInput.Type,
   ) {
     const me: Me = yield* find(meterId)
-    if (input.observed_on > (yield* currentDay))
+    if (input.observed_on > (yield* dates.today))
       return yield* new InvalidInput({ message: 'La date de constat ne peut pas être dans le futur.' })
     const before = readingId
       ? yield* db.first<{ observed_on: string; value: number }>(
@@ -193,7 +197,7 @@ const make = Effect.gen(function* () {
         )
       : null
     if (readingId && !before) return yield* new ReadingNotFound()
-    const id = readingId ?? crypto.randomUUID()
+    const id = readingId ?? ids.uuid()
     yield* db
       .batch([
         readingId
@@ -217,13 +221,13 @@ const make = Effect.gen(function* () {
             ),
         sql(
           'INSERT INTO meter_reading_changes(id,residence_id,reading_id,actor_id,before_json,after_json,created_at) VALUES(?,?,?,?,?,?,?)',
-          crypto.randomUUID(),
+          ids.uuid(),
           me.residenceId,
           id,
           me.id,
-          before ? JSON.stringify(before) : null,
-          JSON.stringify({ observed_on: input.observed_on, value: input.value }),
-          yield* now,
+          before ? toJson(before) : null,
+          toJson({ observed_on: input.observed_on, value: input.value }),
+          yield* dates.now,
         ),
       ])
       .pipe(onViolation('UNIQUE constraint failed: meter_readings.', () => new ReadingDateTaken()))

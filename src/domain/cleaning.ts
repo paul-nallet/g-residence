@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { DateTime, Schema } from 'effect'
 
 import { Role } from './accounts.ts'
 import { addDays } from './rules.ts'
@@ -222,7 +222,7 @@ export type CleaningTaskDetail = typeof CleaningTaskDetail.Type
 export const CleaningDay = Schema.Struct({ day: Schema.String, tasks: Schema.Array(CleaningTaskDetail) })
 export type CleaningDay = typeof CleaningDay.Type
 export const CleanlinessInput = Schema.Struct({ cleanliness: Cleanliness })
-const ReadinessTask = Schema.NullOr(
+export const ReadinessTask = Schema.NullOr(
   Schema.Struct({
     id: Schema.String,
     day: Schema.String,
@@ -304,11 +304,18 @@ export const READINESS_LIMIT = 100
 export const PAGE_SIZE = 20
 export const REVIEW_LIMIT = 50
 
-export const isoWeekday = (day: string) => ((new Date(day).getUTCDay() + 6) % 7) + 1
+export const isoWeekday = (day: string) => ((DateTime.getPartUtc(DateTime.makeUnsafe(day), 'weekDay') + 6) % 7) + 1
 export const repeatDays = (day: string, repeat?: { readonly weekdays: readonly number[]; readonly until: string }) => {
   if (!repeat) return [day]
   const days: string[] = []
   for (let current = day; current <= repeat.until; current = addDays(current, 1))
     if (repeat.weekdays.includes(isoWeekday(current))) days.push(current)
   return days
+}
+export const CleaningTasksQuery = {
+  from: CivilDate,
+  to: CivilDate,
+  agent: Schema.optionalKey(Schema.String),
+  priority: Schema.optionalKey(Priority),
+  review: Schema.optionalKey(CleaningReviewFilter),
 }

@@ -4,6 +4,7 @@ import { HttpRouter, HttpServer, HttpServerResponse } from 'effect/http'
 
 import { Api } from '../api/Api.ts'
 import { SyncLive } from './SyncHttp.ts'
+import { Ids } from '../services/Ids.ts'
 import { Lots } from '../services/Lots.ts'
 import { Sync } from '../services/Sync.ts'
 import { StockLive } from './StockHttp.ts'
@@ -12,6 +13,7 @@ import { Stays } from '../services/Stays.ts'
 import { Stock } from '../services/Stock.ts'
 import { MetersLive } from './MetersHttp.ts'
 import { StudioLive } from './StudioHttp.ts'
+import { Dates } from '../services/Dates.ts'
 import { Visits } from '../services/Visits.ts'
 import { Agenda } from '../services/Agenda.ts'
 import { Meters } from '../services/Meters.ts'
@@ -49,7 +51,14 @@ const SystemLive = HttpApiBuilder.group(Api, 'system', handlers => {
   })
 })
 
-export const createApiHandler = (db: DatabasePort, adminEmail = '', ai: AiProviderPort = unavailableAi) => {
+export const PlatformLive = Layer.mergeAll(Ids.layer, Dates.layer)
+
+export const createApiHandler = (
+  db: DatabasePort,
+  adminEmail = '',
+  ai: AiProviderPort = unavailableAi,
+  platform: Layer.Layer<Ids | Dates> = PlatformLive,
+) => {
   const sql = Sql.layer.pipe(Layer.provide(Layer.succeed(Database, db)))
   const domain = Layer.mergeAll(
     Accounts.layer(adminEmail),
@@ -63,9 +72,10 @@ export const createApiHandler = (db: DatabasePort, adminEmail = '', ai: AiProvid
     Visits.layer,
     Feedback.layer,
     Sync.layer,
-  ).pipe(Layer.provide(sql))
+  ).pipe(Layer.provide([sql, platform]))
   const services = Studio.layer.pipe(
     Layer.provide(AiProvider.layer.pipe(Layer.provide(Layer.succeed(AiPort, ai)))),
+    Layer.provide(platform),
     Layer.provideMerge(domain),
   )
   const api = HttpApiBuilder.layer(Api).pipe(

@@ -2,7 +2,6 @@ import { Schema, SchemaIssue } from 'effect'
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSecurity } from 'effect/http-api'
 
 import { SyncState } from '../domain/sync.ts'
-import { Priority } from '../domain/priority.ts'
 import { Event, Report } from '../domain/agenda.ts'
 import { CurrentUser } from '../domain/CurrentUser.ts'
 import { StudioInput, StudioReply, StudioStatus } from '../domain/studio.ts'
@@ -23,7 +22,7 @@ import {
   Team,
 } from '../domain/accounts.ts'
 import {
-  Period,
+  RevenueListQuery,
   RevenueEntryInput,
   RevenueEntryPage,
   RevenuePage,
@@ -40,7 +39,7 @@ import {
   StockItemCreate,
   StockItemInput,
   StockThresholdInput,
-  StockLevelFilter,
+  StockListQuery,
   StockPage,
   StockViewInput,
 } from '../domain/stock.ts'
@@ -92,7 +91,7 @@ import {
   CleaningReadiness,
   CleanlinessInput,
   CleaningOrder,
-  CleaningReviewFilter,
+  CleaningTasksQuery,
   CleaningReviewInput,
   CleaningStatusInput,
   CleaningTask,
@@ -408,13 +407,7 @@ export class VisitsGroup extends HttpApiGroup.make('visits')
 export class StockGroup extends HttpApiGroup.make('stock')
   .add(
     HttpApiEndpoint.get('list', '/stock', {
-      query: {
-        q: Schema.optionalKey(Schema.String),
-        category: Schema.optionalKey(Schema.String),
-        view: Schema.optionalKey(Schema.String),
-        level: Schema.optionalKey(StockLevelFilter),
-        page: Schema.optionalKey(PageNumber(1000000)),
-      },
+      query: StockListQuery,
       success: StockPage,
       error: errors,
     }),
@@ -471,11 +464,7 @@ export class StockGroup extends HttpApiGroup.make('stock')
 export class RevenueGroup extends HttpApiGroup.make('revenue')
   .add(
     HttpApiEndpoint.get('list', '/revenue', {
-      query: {
-        month: Period,
-        pending: Schema.optionalKey(Schema.Literals(['true'])),
-        page: Schema.optionalKey(PageNumber(1000000)),
-      },
+      query: RevenueListQuery,
       success: RevenuePage,
       error: errors,
     }),
@@ -533,13 +522,7 @@ export class CleaningGroup extends HttpApiGroup.make('cleaning')
     }),
     HttpApiEndpoint.delete('removeTemplate', '/cleaning/templates/:id', { params: id, success: Ok, error: errors }),
     HttpApiEndpoint.get('tasks', '/cleaning/tasks', {
-      query: {
-        from: CivilDate,
-        to: CivilDate,
-        agent: Schema.optionalKey(Schema.String),
-        priority: Schema.optionalKey(Priority),
-        review: Schema.optionalKey(CleaningReviewFilter),
-      },
+      query: CleaningTasksQuery,
       success: Schema.Array(CleaningTask),
       error: errors,
     }),

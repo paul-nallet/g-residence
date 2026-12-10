@@ -13,8 +13,9 @@ export const reportActivities = Effect.fn('Agenda.activities')(function* (
   from: string,
   to: string,
 ) {
-  const start = appointmentInstant(from + 'T00:00')!,
-    end = appointmentInstant(addDays(to, 1) + 'T00:00')!
+  const start = appointmentInstant(from + 'T00:00'),
+    end = appointmentInstant(addDays(to, 1) + 'T00:00')
+  if (!start || !end) return yield* Effect.die(new Error(`Période invalide : ${from} – ${to}.`))
   const dated = (query: string) => db.all<Activity>(sql(query, me.residenceId, from, to))
   const timed = (query: string) => db.all<Activity>(sql(query, me.residenceId, start, end))
   const location = `(SELECT group_concat(label, ', ') FROM

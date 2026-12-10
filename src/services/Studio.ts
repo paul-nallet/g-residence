@@ -1,11 +1,12 @@
 import { Context, Effect, Layer, Predicate, Schema } from 'effect'
 
 import { Lots } from './Lots.ts'
+import { Dates } from './Dates.ts'
 import { Stock } from './Stock.ts'
 import { Agenda } from './Agenda.ts'
 import { Meters } from './Meters.ts'
 import { Cleaning } from './Cleaning.ts'
-import { currentDay } from '../domain/clock.ts'
+import { toJson } from '../domain/json.ts'
 import { LotStateFilter } from '../domain/lots.ts'
 import { ReadingInput } from '../domain/meters.ts'
 import { MovementInput } from '../domain/stock.ts'
@@ -57,6 +58,7 @@ const failure = (error: unknown) => {
 const roles = { admin: 'administrateur', manager: 'gestionnaire', cleaner: 'agent de ménage' } as const
 
 const make = Effect.gen(function* () {
+  const dates = yield* Dates
   const ai = yield* AiProvider
   const lots = yield* Lots
   const agenda = yield* Agenda
@@ -189,7 +191,7 @@ const make = Effect.gen(function* () {
 
   const ask = Effect.fn('Studio.ask')(function* (messages: readonly StudioMessage[], route?: string) {
     const me = yield* CurrentUser
-    const today = yield* currentDay
+    const today = yield* dates.today
     const system = [
       'Tu es l’assistant opérationnel de GResidence, outil de gestion d’une résidence étudiante.',
       `Résidence : ${me.residenceName}. Utilisateur : ${me.name}, ${roles[me.role]}. Date du jour (Europe/Paris) : ${today}.`,
@@ -219,7 +221,7 @@ const make = Effect.gen(function* () {
           const run = found ? found.run(call.input, propose) : Effect.fail(new Error('Outil inconnu.'))
           return run.pipe(
             Effect.map((value): AiToolResult => {
-              const content = typeof value === 'string' ? value : JSON.stringify(value)
+              const content = typeof value === 'string' ? value : toJson(value)
               return { id: call.id, content: content.slice(0, MAX_TOOL_RESULT), isError: false }
             }),
             Effect.catch(error => Effect.succeed({ id: call.id, content: failure(error), isError: true })),
@@ -231,7 +233,7 @@ const make = Effect.gen(function* () {
         return steps.push({
           tool: call.name,
           label: byName.get(call.name)?.label ?? call.name,
-          ok: !results[index]!.isError,
+          ok: results[index]?.isError === false,
         })
       })
       turns.push({ role: 'tool', results })
