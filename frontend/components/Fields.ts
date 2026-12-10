@@ -65,6 +65,7 @@ export interface TextFieldOptions<M> extends FieldBaseOptions {
     | 'datetime-local'
     | 'time'
     | 'month'
+    | 'number'
   readonly placeholder?: string | undefined
   readonly autoComplete?: string | undefined
   readonly autoFocus?: boolean | undefined

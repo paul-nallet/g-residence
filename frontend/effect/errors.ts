@@ -11,5 +11,5 @@ export const errorMessage = (error: unknown) => {
 }
 
 export const resultError = <A, E>(result: AsyncResult.AsyncResult<A, E>) => {
-  return Option.match(AsyncResult.error(result), { onNone: () => 'Erreur inattendue.', onSome: errorMessage })
+  return Option.match(AsyncResult.error(result), { onNone: () => '', onSome: errorMessage })
 }

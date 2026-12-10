@@ -3,6 +3,7 @@ import { Layer, Schema } from 'effect'
 import { Command, Component, UiSchema } from 'effect/ui'
 
 import { Text } from '../../components/Text.ts'
+import { EditorEvents } from '../../effect/editor.ts'
 import { errorMessage } from '../../effect/errors.ts'
 import { monthLast } from '../../../src/domain/rules.ts'
 import { EditorDialog } from '../../components/Dialog.ts'
@@ -16,8 +17,6 @@ export const unitLabel = (unit: string) => (unit === 'm3' ? 'm³' : 'kWh')
 export const indexLabel = (value: number, unit: string) => `${numberLabel(value, 20)} ${unitLabel(unit)}`
 
 const Unit = Schema.Literals(['m3', 'kWh'])
-
-export const EditorEvents = UiSchema.TaggedEnum({ Closed: {}, Saved: { message: Schema.String } })
 
 const MeterEditorMessage = UiSchema.TaggedEnum({
   UpdatedName: { value: Schema.String },

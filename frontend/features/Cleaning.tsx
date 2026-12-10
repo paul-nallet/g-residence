@@ -26,15 +26,14 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { ClickableCard } from '@astryxdesign/core/ClickableCard'
 import { MultiSelector } from '@astryxdesign/core/MultiSelector'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
-import { type ClipboardEvent, type ReactNode, useCallback, useRef, useState } from 'react'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { type ClipboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import {
   Table,
   type TablePlugin,
   TableSelectionToolbar,
   pixel,
   proportional,
-  useTablePagination,
   useTableSelection,
 } from '@astryxdesign/core/Table'
 import {
@@ -1047,112 +1046,6 @@ function DayTable({ date, tasks, selected, select, order }: DayTableProps) {
   )
 }
 
-export function LotCleaning({ lotId, archived }: { lotId: string; archived: boolean }) {
-  const [page, setPage] = useState(1),
-    [planning, setPlanning] = useState(false),
-    [success, setSuccess] = useState('')
-  const load = useCallback(
-    () => call(client => client.cleaning.lotTasks({ params: { id: lotId }, query: { page } })),
-    [lotId, page],
-  )
-  const result = useQuery(`lot-cleaning:${lotId}:${page}`, load)
-  const options = useQuery<CleaningOptions | null>(
-    archived ? '' : 'cleaning-options',
-    archived ? noOptions : loadOptions,
-  )
-  const pagination = useTablePagination<CleaningTask>({
-    page,
-    onPageChange: setPage,
-    totalItems: result.data?.total ?? 0,
-    pageSize: 20,
-    variant: 'pages',
-    label: 'Pagination des ménages',
-  })
-  return (
-    <>
-      <HStack gap={3} wrap="wrap" hAlign="between">
-        <Heading level={2}>Ménage</Heading>
-        {!archived && (
-          <Button
-            label="Planifier un ménage"
-            variant="primary"
-            isDisabled={!options.data}
-            onClick={() => setPlanning(true)}
-          />
-        )}
-      </HStack>
-      <Feedback success={success} error={options.error} />
-      {!result.data && <Loading error={result.error} retry={() => void result.refresh()} />}
-      {result.data &&
-        (result.data.items.length ? (
-          <Table
-            data={[...result.data.items]}
-            idKey="id"
-            rowCount={result.data.total}
-            rowIndexStart={(page - 1) * 20 + 1}
-            hasHover
-            plugins={{ pagination, open: openTask }}
-            dividers="rows"
-            columns={[
-              {
-                key: 'day',
-                header: 'Jour',
-                width: proportional(1),
-                renderCell: task => <Link href={'#cleaning/' + task.id}>{dateLabel(task.day)}</Link>,
-              },
-              {
-                key: 'agent_name',
-                header: 'Agent',
-                width: proportional(1),
-                renderCell: task => <Text>{task.agent_name}</Text>,
-              },
-              {
-                key: 'template_name',
-                header: 'Fiche',
-                width: proportional(1),
-                renderCell: task => <Text>{task.template_name || 'Sans fiche'}</Text>,
-              },
-              {
-                key: 'handled',
-                header: 'Points traités',
-                width: proportional(1),
-                renderCell: task => <Progress task={task} />,
-              },
-              {
-                key: 'priority',
-                header: 'Priorité',
-                width: proportional(1),
-                renderCell: task => <PriorityToken priority={task.priority} />,
-              },
-              {
-                key: 'status',
-                header: 'Statut',
-                width: proportional(1),
-                renderCell: task => <TaskState task={task} />,
-              },
-            ]}
-          />
-        ) : (
-          <Text>Aucun ménage enregistré pour ce lot.</Text>
-        ))}
-      {planning && options.data && (
-        <PlanEditor
-          options={options.data}
-          day={today()}
-          lotIds={[lotId]}
-          close={() => setPlanning(false)}
-          saved={created => {
-            setPlanning(false)
-            setSuccess(created > 1 ? created + ' tâches planifiées.' : 'Tâche planifiée.')
-            setPage(1)
-            void result.refresh()
-          }}
-        />
-      )}
-    </>
-  )
-}
-
 const plannedMessage = (created: number, skipped: readonly string[]) => {
   return (
     plural(created, 'tâche planifiée', 'tâches planifiées') +
@@ -1290,12 +1183,18 @@ function Planning() {
     [priority, setPriority] = useState<PriorityFilterValue>('all'),
     [review, setReview] = useHashParam<CleaningReviewFilter | 'all'>('verification', 'all'),
     [view, setView] = useHashParam('vue', mobile ? 'day' : 'week'),
-    [planning, setPlanning] = useState<{ lotIds: readonly string[]; type?: CleaningType | undefined } | null>(null),
+    [planLot, setPlanLot] = useHashParam('planifier', ''),
+    [planning, setPlanning] = useState<{ lotIds: readonly string[]; type?: CleaningType | undefined } | null>(() => {
+      return planLot ? { lotIds: [planLot] } : null
+    }),
     [selected, setSelected] = useState<ReadonlySet<string>>(new Set()),
     [bulk, setBulk] = useState<BulkMode | null>(null),
     [cancelling, setCancelling] = useState(false),
     [ordering, setOrdering] = useState<{ date: string; tasks: readonly CleaningTask[] } | null>(null),
     [success, setSuccess] = useState('')
+  useEffect(() => {
+    if (planLot) setPlanLot('')
+  }, [planLot, setPlanLot])
   const week = view === 'week',
     from = week ? monday(date) : date,
     to = week ? addDays(from, 6) : date,

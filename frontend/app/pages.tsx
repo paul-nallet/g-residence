@@ -10,8 +10,6 @@ const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => {
 
 const auth = () => import('../features/Auth.tsx'),
   cleaning = () => import('../features/Cleaning.tsx'),
-  lotDetail = () => import('../features/LotDetail.tsx'),
-  lots = () => import('../features/Lots.tsx'),
   overview = () => import('../features/Overview.tsx'),
   revenue = () => import('../features/Revenue.tsx'),
   stock = () => import('../features/Stock.tsx'),
@@ -27,8 +25,8 @@ export const CleaningTaskDetail = page(cleaning, 'CleaningTaskDetail')
 export const CleaningTemplateDetail = page(cleaning, 'CleaningTemplateDetail')
 export const CleaningTemplates = page(cleaning, 'CleaningTemplates')
 export const Ideas = effectPage(() => import('../features/ideas/Ideas.ts').then(module => module.Ideas))
-export const LotDetail = page(lotDetail, 'LotDetail')
-export const Lots = page(lots, 'Lots')
+export const LotDetail = effectPage(() => import('../features/lots/LotDetail.ts').then(module => module.LotDetail))
+export const Lots = effectPage(() => import('../features/lots/Lots.ts').then(module => module.Lots))
 export const MeterDetail = effectPage(() => {
   return import('../features/meters/MeterDetail.ts').then(module => module.MeterDetail)
 })
