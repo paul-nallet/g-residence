@@ -110,7 +110,7 @@ const routes: Record<string, (route: Route) => ReactNode> = {
     return id ? <MeterDetail id={id} today={today()} /> : <Meters query={query} today={today()} />
   },
   stock: ({ id, query }) => {
-    return id ? <StockDetail key={id} id={id} /> : <Stock view={new URLSearchParams(query).get('vue') ?? ''} />
+    return id ? <StockDetail id={id} today={today()} /> : <Stock query={query} today={today()} />
   },
   services: revenueContent,
   visits: visitsContent,

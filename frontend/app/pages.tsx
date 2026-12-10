@@ -11,7 +11,6 @@ const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => {
 const auth = () => import('../features/Auth.tsx'),
   cleaning = () => import('../features/Cleaning.tsx'),
   overview = () => import('../features/Overview.tsx'),
-  stock = () => import('../features/Stock.tsx'),
   studio = () => import('../features/Studio.tsx'),
   visitTemplates = () => import('../features/VisitTemplateEditor.tsx'),
   visits = () => import('../features/TechnicalVisits.tsx'),
@@ -39,8 +38,10 @@ export const RevenueSourceDetail = effectPage(() => {
 export const RevenueYear = effectPage(() => {
   return import('../features/revenue/YearRecap.ts').then(module => module.RevenueYearRecap)
 })
-export const Stock = page(stock, 'Stock')
-export const StockDetail = page(stock, 'StockDetail')
+export const Stock = effectPage(() => import('../features/stock/Stock.ts').then(module => module.Stock))
+export const StockDetail = effectPage(() => {
+  return import('../features/stock/StockDetail.ts').then(module => module.StockItemDetail)
+})
 export const Studio = page(studio, 'Studio')
 export const Team = effectPage(() => import('../features/team/Team.ts').then(module => module.Team))
 export const VisitTemplateEditor = page(visitTemplates, 'VisitTemplateEditor')

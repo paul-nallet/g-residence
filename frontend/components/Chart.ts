@@ -83,7 +83,7 @@ export const Chart = <M>(h: Html.H<M>, options: ChartOptions) => {
   const barWidth = Math.min(40, (band * 0.7) / (options.stacked ? 1 : Math.max(1, bars.length)))
   const barNodes = bars.flatMap((series, seriesIndex) => {
     return series.values.flatMap((value, index) => {
-      if (value === null) return []
+      if (value === null || value === 0) return []
       let base = 0
       if (options.stacked) {
         for (const previous of bars.slice(0, seriesIndex)) {

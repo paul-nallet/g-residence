@@ -216,3 +216,54 @@ export const SwitchField = <M>(h: Html.H<M>, options: SwitchFieldOptions<M>) => 
     h.span.class(parts.label).children(options.label),
   )
 }
+
+export interface CheckboxListOptions<M> {
+  readonly key: string
+  readonly label: string
+  readonly description?: string | undefined
+  readonly optional?: boolean | undefined
+  readonly empty?: string | undefined
+  readonly options: ReadonlyArray<SelectItemOptions>
+  readonly value: ReadonlyArray<string>
+  readonly onToggle: (value: string, checked: boolean) => M
+}
+
+export const CheckboxList = <M>(h: Html.H<M>, options: CheckboxListOptions<M>) => {
+  const parts = field({ hiddenLabel: false })
+  const groups = [...new Set(options.options.map(option => option.group ?? ''))]
+  return h.fieldset
+    .key(options.key)
+    .class(parts.group)
+    .children(
+      h.legend
+        .class(parts.label)
+        .children(options.label, options.optional ? h.span.class(parts.optional).children(' (facultatif)') : null),
+      options.description ? h.p.class(parts.description).children(options.description) : null,
+      h.div.class(parts.choices).children(
+        options.options.length
+          ? groups.flatMap(group => {
+              return [
+                group
+                  ? h.p
+                      .key('group:' + group)
+                      .class(parts.groupLabel)
+                      .children(group)
+                  : null,
+                ...options.options
+                  .filter(option => (option.group ?? '') === group)
+                  .map(option => {
+                    return h.div.key(option.value).children(
+                      CheckboxField(h, {
+                        key: options.key + ':' + option.value,
+                        label: option.label,
+                        checked: options.value.includes(option.value),
+                        onToggle: checked => options.onToggle(option.value, checked),
+                      }),
+                    )
+                  }),
+              ]
+            })
+          : [h.p.class(parts.description).children(options.empty ?? 'Aucun choix disponible.')],
+      ),
+    )
+}
