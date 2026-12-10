@@ -53,6 +53,7 @@ export default defineConfig({
     'unicorn/prefer-modern-math-apis': 'error',
     'unicorn/prefer-query-selector': 'error',
     'unicorn/prefer-event-target': 'error',
+    'unicorn/prefer-set-has': 'off',
     'effect/noNodeBuiltinImport': 'error',
     'effect/noGlobals': 'error',
     'effect/noModulePathFacts': 'error',
