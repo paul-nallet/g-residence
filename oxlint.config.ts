@@ -89,7 +89,6 @@ export default defineConfig({
         'frontend/command/useCommandBar.ts',
         'frontend/features/Auth.tsx',
         'frontend/features/Cleaning.tsx',
-        'frontend/features/Studio.tsx',
         'frontend/features/journal.tsx',
         'frontend/features/readiness.tsx',
         'frontend/features/shared.tsx',

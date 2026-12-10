@@ -46,3 +46,15 @@ export const SetCrumb = Command.make('gresidence/SetCrumb', { args: { label: Sch
 })
 
 export const setCrumb = (label: string) => SetCrumb.make({ label }).pipe(Command.asNoop)
+
+export const CurrentRoute = Command.make('gresidence/CurrentRoute', {}, () => {
+  return Effect.sync(() => window.location.hash.slice(1))
+})
+
+export const STUDIO_CLOSE = 'gresidence:studio-close'
+
+export const CloseStudio = Command.make('gresidence/CloseStudio', {}, () => {
+  return Effect.sync(() => {
+    window.dispatchEvent(new Event(STUDIO_CLOSE))
+  })
+})

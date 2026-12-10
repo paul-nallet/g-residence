@@ -9,8 +9,7 @@ const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => {
 }
 
 const auth = () => import('../features/Auth.tsx'),
-  cleaning = () => import('../features/Cleaning.tsx'),
-  studio = () => import('../features/Studio.tsx')
+  cleaning = () => import('../features/Cleaning.tsx')
 
 export const Auth = page(auth, 'Auth')
 export const Calendar = effectPage(() => import('../features/calendar/Calendar.ts').then(module => module.Calendar))
@@ -38,7 +37,7 @@ export const Stock = effectPage(() => import('../features/stock/Stock.ts').then(
 export const StockDetail = effectPage(() => {
   return import('../features/stock/StockDetail.ts').then(module => module.StockItemDetail)
 })
-export const Studio = page(studio, 'Studio')
+export const Studio = effectPage(() => import('../features/studio/Studio.ts').then(module => module.Studio))
 export const Team = effectPage(() => import('../features/team/Team.ts').then(module => module.Team))
 export const NewVisitTemplate = effectPage(() => {
   return import('../features/visits/TemplateEditor.ts').then(module => module.NewVisitTemplate)

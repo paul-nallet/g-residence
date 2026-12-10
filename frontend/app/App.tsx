@@ -15,6 +15,7 @@ import { useCrumb } from './crumb.ts'
 import { PageLayout } from './PageLayout.tsx'
 import { useMobile } from '../lib/useMobile.ts'
 import { today } from '../../src/domain/rules.ts'
+import { STUDIO_CLOSE } from '../effect/browser.ts'
 import { call, SESSION_EXPIRED } from '../lib/api.ts'
 import { useMutation, useQuery } from '../lib/data.ts'
 import { CommandBar } from '../command/CommandBar.tsx'
@@ -147,6 +148,11 @@ export function App({ themeMode, onThemeChange }: AppProps) {
     window.addEventListener(SESSION_EXPIRED, expired)
     return () => window.removeEventListener(SESSION_EXPIRED, expired)
   }, [refreshAuth])
+  useEffect(() => {
+    const close = () => setIsStudioOpen(false)
+    window.addEventListener(STUDIO_CLOSE, close)
+    return () => window.removeEventListener(STUDIO_CLOSE, close)
+  }, [])
   if (!auth.data)
     return (
       <Layout
@@ -350,7 +356,7 @@ export function App({ themeMode, onThemeChange }: AppProps) {
           isStudioOpen && !mobile ? (
             <LayoutPanel hasDivider width={400} padding={0} isScrollable={false} role="complementary" label="AI Studio">
               <Suspense fallback={<PageLoading />}>
-                <Studio route={route} onClose={() => setIsStudioOpen(false)} />
+                <Studio />
               </Suspense>
             </LayoutPanel>
           ) : undefined
