@@ -12,8 +12,6 @@ const auth = () => import('../features/Auth.tsx'),
   cleaning = () => import('../features/Cleaning.tsx'),
   overview = () => import('../features/Overview.tsx'),
   studio = () => import('../features/Studio.tsx'),
-  visitTemplates = () => import('../features/VisitTemplateEditor.tsx'),
-  visits = () => import('../features/TechnicalVisits.tsx'),
   technical = () => import('../features/Technical.tsx')
 
 export const Auth = page(auth, 'Auth')
@@ -44,10 +42,21 @@ export const StockDetail = effectPage(() => {
 })
 export const Studio = page(studio, 'Studio')
 export const Team = effectPage(() => import('../features/team/Team.ts').then(module => module.Team))
-export const VisitTemplateEditor = page(visitTemplates, 'VisitTemplateEditor')
-export const VisitTemplates = page(visits, 'VisitTemplates')
-export const TechnicalVisits = page(visits, 'TechnicalVisits')
-export const TechnicalVisit = page(visits, 'TechnicalVisit')
+export const NewVisitTemplate = effectPage(() => {
+  return import('../features/visits/TemplateEditor.ts').then(module => module.NewVisitTemplate)
+})
+export const EditVisitTemplate = effectPage(() => {
+  return import('../features/visits/TemplateEditor.ts').then(module => module.EditVisitTemplate)
+})
+export const VisitTemplates = effectPage(() => {
+  return import('../features/visits/Templates.ts').then(module => module.VisitTemplates)
+})
+export const TechnicalVisits = effectPage(() => {
+  return import('../features/visits/Visits.ts').then(module => module.TechnicalVisits)
+})
+export const TechnicalVisit = effectPage(() => {
+  return import('../features/visits/VisitDetail.ts').then(module => module.TechnicalVisit)
+})
 export const TechnicalIssues = page(technical, 'TechnicalIssues')
 export const TechnicalPlaces = page(technical, 'TechnicalPlaces')
 export const TechnicalSupplier = page(technical, 'TechnicalSupplier')

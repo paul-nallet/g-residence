@@ -47,7 +47,8 @@ import {
   Studio,
   Team,
   VisitTemplates,
-  VisitTemplateEditor,
+  NewVisitTemplate,
+  EditVisitTemplate,
   TechnicalVisits,
   TechnicalVisit,
   TechnicalIssues,
@@ -82,10 +83,11 @@ function revenueContent({ id, query }: Route) {
   return id ? <RevenueSourceDetail id={id} today={today()} /> : <Revenue query={query} today={today()} />
 }
 
-function visitsContent({ id, sub }: Route) {
-  if (id === 'templates')
-    return sub ? <VisitTemplateEditor key={sub} id={sub === 'new' ? undefined : sub} /> : <VisitTemplates />
-  return id ? <TechnicalVisit key={id} id={id} /> : <TechnicalVisits />
+function visitsContent({ id, sub, query }: Route) {
+  if (id === 'templates' && sub === 'new') return <NewVisitTemplate today={today()} />
+  if (id === 'templates' && sub) return <EditVisitTemplate key={sub} id={sub} today={today()} />
+  if (id === 'templates') return <VisitTemplates query={query} today={today()} />
+  return id ? <TechnicalVisit key={id} id={id} today={today()} /> : <TechnicalVisits query={query} today={today()} />
 }
 
 function technicalContent({ id, sub }: Route) {

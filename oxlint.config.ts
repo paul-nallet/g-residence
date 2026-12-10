@@ -92,8 +92,6 @@ export default defineConfig({
         'frontend/features/Overview.tsx',
         'frontend/features/Studio.tsx',
         'frontend/features/Technical.tsx',
-        'frontend/features/TechnicalVisits.tsx',
-        'frontend/features/VisitTemplateEditor.tsx',
         'frontend/features/journal.tsx',
         'frontend/features/readiness.tsx',
         'frontend/features/shared.tsx',
