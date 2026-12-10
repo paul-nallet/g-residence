@@ -14,8 +14,12 @@ export const Auth = effectPage(() => import('../features/auth/Auth.ts').then(mod
 export const Calendar = effectPage(() => import('../features/calendar/Calendar.ts').then(module => module.Calendar))
 export const Cleaning = page(cleaning, 'Cleaning')
 export const CleaningTaskDetail = page(cleaning, 'CleaningTaskDetail')
-export const CleaningTemplateDetail = page(cleaning, 'CleaningTemplateDetail')
-export const CleaningTemplates = page(cleaning, 'CleaningTemplates')
+export const CleaningTemplateDetail = effectPage(() => {
+  return import('../features/cleaning/Templates.ts').then(module => module.CleaningTemplateDetail)
+})
+export const CleaningTemplates = effectPage(() => {
+  return import('../features/cleaning/Templates.ts').then(module => module.CleaningTemplates)
+})
 export const Ideas = effectPage(() => import('../features/ideas/Ideas.ts').then(module => module.Ideas))
 export const LotDetail = effectPage(() => import('../features/lots/LotDetail.ts').then(module => module.LotDetail))
 export const Lots = effectPage(() => import('../features/lots/Lots.ts').then(module => module.Lots))
