@@ -6,7 +6,7 @@ import * as GitHub from '@alchemy.run/github'
 import * as AdoptPolicy from 'alchemy/AdoptPolicy'
 import * as Cloudflare from '@alchemy.run/cloudflare'
 
-import { accountId, repository } from './stacks/config.ts'
+import { zone, accountId, repository } from './stacks/config.ts'
 
 const productionStage = 'production'
 const previewStage = /^pr-\d+$/
@@ -32,7 +32,7 @@ export default Alchemy.Stack(
     }).pipe(AdoptPolicy.adopt(production))
 
     const worker = yield* Cloudflare.Worker('Worker', {
-      ...(production && { name: 'gresidence' }),
+      ...(production && { name: 'g-residence', domain: zone.domain }),
       main: './src/index.ts',
       compatibility: { date: '2026-10-09' },
       assets: {
@@ -51,7 +51,7 @@ export default Alchemy.Stack(
         AI_PROVIDER: '',
         AI_MODEL: '',
       },
-    })
+    }).pipe(AdoptPolicy.adopt(production))
 
     const pullRequest = process.env.PULL_REQUEST
     if (!production && pullRequest)
@@ -62,7 +62,7 @@ export default Alchemy.Stack(
 
 **Adresse :** ${worker.url}
 
-Base D1 neuve, toutes les migrations appliquées. Commit ${process.env.GITHUB_SHA?.slice(0, 7) ?? '—'}.
+Base D1 neuve, toutes les migrations appliquées. Commit ${process.env.COMMIT_SHA?.slice(0, 7) ?? '—'}.
 
 _Ce commentaire est mis à jour à chaque push ; l’aperçu est détruit à la fermeture de la PR._`,
       })

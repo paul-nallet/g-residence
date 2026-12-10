@@ -5,7 +5,7 @@ import * as Redacted from 'effect/Redacted'
 import * as GitHub from '@alchemy.run/github'
 import * as Cloudflare from '@alchemy.run/cloudflare'
 
-import { accountId, repository } from './config.ts'
+import { zone, accountId, repository } from './config.ts'
 
 export default Alchemy.Stack(
   'GResidenceGitHub',
@@ -31,6 +31,11 @@ export default Alchemy.Stack(
             'Workers Tail Read',
           ],
           resources: { [`com.cloudflare.api.account.${accountId}`]: '*' },
+        },
+        {
+          effect: 'allow',
+          permissionGroups: ['Zone Read', 'Workers Routes Write', 'DNS Read', 'DNS Write'],
+          resources: { [`com.cloudflare.api.account.zone.${zone.id}`]: '*' },
         },
       ],
     })

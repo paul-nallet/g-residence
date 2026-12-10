@@ -6,7 +6,7 @@ Statut : proposé, 10 décembre 2026. Modifie la décision 0009 : outil, connexi
 
 - Alchemy v2 (`alchemy`, `@alchemy.run/cloudflare`, `@alchemy.run/github`, versions bêta épinglées) décrit l’infrastructure dans `alchemy.run.ts` : Worker (entrée `src/index.ts` inchangée, assets `public/` en SPA, `/api` d’abord au Worker, traces à 5 %), base D1 et ses migrations, variables `ADMIN_EMAIL`, `AI_PROVIDER`, `AI_MODEL`.
 - Plus aucun déploiement manuel. `.github/workflows/deploy.yml` déploie :
-  - **production** à chaque push sur `main` : Worker `gresidence`, base `gresidence-production` (noms fixes, base reprise par `AdoptPolicy`) ;
+  - **production** à chaque push sur `main` : Worker `g-residence` servi sur `residence.mamora.fr`, base `gresidence-production` (noms fixes, Worker et base existants repris par `AdoptPolicy`, données conservées) ;
   - **un aperçu par PR** (stage `pr-<numéro>`) : Worker et base D1 neuve aux noms générés, adresse publiée en commentaire de la PR, détruits à la fermeture de la PR. Les PR venant d’un fork ne sont ni déployées ni détruites (pas d’accès aux secrets).
 - Chaque déploiement passe d’abord par `pnpm check`.
 - La pile refuse tout stage autre que `production` et `pr-<numéro>`, et tout compte Cloudflare autre que celui de GResidence (`stacks/config.ts`).
@@ -15,7 +15,7 @@ Statut : proposé, 10 décembre 2026. Modifie la décision 0009 : outil, connexi
 
 ## Identifiants
 
-- La CI lit `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` dans les secrets du dépôt. Le jeton est limité au compte GResidence (Workers Scripts, D1, Secrets Store, Account Settings en écriture, Workers Tail en lecture). Il est créé et poussé dans GitHub par `stacks/github.ts`, sans jamais passer par un terminal.
+- La CI lit `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` dans les secrets du dépôt. Le jeton est limité au compte GResidence (Workers Scripts, D1, Secrets Store, Account Settings en écriture, Workers Tail en lecture) et à la zone `mamora.fr` (lecture de zone et DNS, écriture des routes Workers et du DNS, pour le domaine personnalisé). Il est créé et poussé dans GitHub par `stacks/github.ts`, sans jamais passer par un terminal.
 - `stacks/github.ts` se déploie à la main, une fois, et de nouveau seulement pour changer ou renouveler le jeton : `rtk pnpm ci:secrets`. Ce déploiement utilise un profil Alchemy `admin` (jeton Cloudflare avec « API Tokens Write » ou clé globale, et accès GitHub par `gh`). L’OAuth Cloudflare ne permet pas de créer de jeton. Ce profil équivaut à un accès total au compte et ne sert qu’à cela.
 - Sur le poste, le profil `default` (OAuth) suffit à `rtk pnpm run plan`, aperçu sans modification.
 
@@ -29,12 +29,15 @@ Alchemy applique les migrations en attente pendant le déploiement, avant le nou
 
 Un fichier déjà appliqué en production ne se modifie ni ne se supprime (`RewrittenMigrationHistoryError`). Un nouveau fichier doit se ranger après tous ceux déjà appliqués (`NonLinearMigrationHistoryError`) : renuméroter une migration de PR dépassée par une autre avant le merge.
 
-## Premier déploiement
+## Reprise de la production existante
 
-1. `rtk pnpm alchemy profile create admin`, puis `rtk pnpm alchemy profile edit --profile admin --add Cloudflare` (jeton ou clé globale) et `--add GitHub` (`gh-cli`).
-2. `rtk pnpm ci:secrets` : vérifier dans GitHub, Settings › Secrets and variables › Actions, la présence de `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID`.
-3. Ouvrir la PR : son aperçu valide la chaîne complète sur une base neuve.
-4. Merger : la CI crée le Worker `gresidence`, reprend la base et applique les migrations. Créer aussitôt le compte administrateur avec `ADMIN_EMAIL` (décision 0009, « Première installation »).
+Au 10 décembre 2026, la production tourne déjà : Worker `g-residence` déployé hors du dépôt, domaine `residence.mamora.fr`, base `gresidence-production` avec des données réelles et les 22 migrations appliquées par Wrangler. Un ancien Worker `gresidence` (23 octobre, sans domaine) pointe sur la même base.
+
+1. Profil Alchemy `admin` : `rtk pnpm alchemy profile create admin`, puis `rtk pnpm alchemy profile edit --profile admin --add Cloudflare` (jeton ou clé globale) et `--add GitHub` (`gh-cli`). `rtk pnpm ci:secrets` crée le jeton CI et les secrets ; à relancer après tout changement des droits du jeton.
+2. Si un dépôt Git est connecté au Worker `g-residence` (Cloudflare › Workers › `g-residence` › Settings › Builds), le déconnecter au merge : un seul outil de déploiement.
+3. Exporter la base avant le merge : `rtk pnpm wrangler d1 export gresidence-production --remote --output=.local-data/avant-alchemy.sql`.
+4. Merger : la CI reprend `g-residence` et la base sans les recréer, copie l’historique des migrations, n’en rejoue aucune et déploie le nouveau code. Vérifier `residence.mamora.fr` (décision 0009, « Vérifications »).
+5. Supprimer ensuite à la main l’ancien Worker `gresidence`, géré par aucun outil.
 
 ## Points d’attention
 

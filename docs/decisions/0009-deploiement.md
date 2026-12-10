@@ -4,7 +4,7 @@ Statut : proposé, 23 octobre 2026. Outil, connexion, procédure et refus de la 
 
 ## Choix
 
-- Un seul environnement de production : Worker `gresidence`, base D1 `gresidence-production` déclarée dans `wrangler.jsonc`. Pas d’environnement de préproduction ; la validation reste sur base locale séparée.
+- Un seul environnement de production : Worker `g-residence` (`residence.mamora.fr`), base D1 `gresidence-production` déclarée dans `wrangler.jsonc`. Pas d’environnement de préproduction ; la validation reste sur base locale séparée.
 - Le déploiement est lancé par Paul depuis son poste, connecté par `wrangler login`. Aucun déploiement depuis une session d’agent ni depuis la CI.
 - Plan Workers Paid (5 $/mois) avec alerte de budget : le hachage PBKDF2 de la connexion dépasse les 10 ms de CPU du plan gratuit (décision 0006).
 - Traces échantillonnées à 5 % (`head_sampling_rate`), logs conservés à 100 %.
