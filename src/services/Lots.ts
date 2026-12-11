@@ -1,9 +1,10 @@
 import { Context, Effect, Layer } from 'effect'
 
+import { Ids } from './Ids.ts'
+import { Dates } from './Dates.ts'
 import { Agenda } from './Agenda.ts'
 import { addDays } from '../domain/rules.ts'
 import { auditStatement } from './History.ts'
-import { currentDay, now } from '../domain/clock.ts'
 import { CurrentUser, manager } from '../domain/CurrentUser.ts'
 import type { Inspection, Notice, Stay } from '../domain/stays.ts'
 import { folded, onViolation, searchPattern, sql, Sql, type SqlError } from './Database.ts'
@@ -50,6 +51,8 @@ const buildingViolations = <A, E, R>(self: Effect.Effect<A, E | SqlError, R>) =>
 }
 
 const make = Effect.gen(function* () {
+  const ids = yield* Ids
+  const dates = yield* Dates
   const db = yield* Sql
   const agenda = yield* Agenda
 
@@ -72,14 +75,7 @@ const make = Effect.gen(function* () {
   const createBuilding = Effect.fn('Lots.createBuilding')(function* (input: { name: string }) {
     const me = yield* manager
     yield* db
-      .batch([
-        sql(
-          'INSERT INTO buildings(id,residence_id,name) VALUES(?,?,?)',
-          crypto.randomUUID(),
-          me.residenceId,
-          input.name,
-        ),
-      ])
+      .batch([sql('INSERT INTO buildings(id,residence_id,name) VALUES(?,?,?)', ids.uuid(), me.residenceId, input.name)])
       .pipe(onViolation('UNIQUE constraint failed: buildings.', () => new BuildingNameTaken()))
     return { ok: true }
   })
@@ -126,7 +122,7 @@ const make = Effect.gen(function* () {
   const detail = Effect.fn('Lots.detail')(function* (id: string) {
     const me = yield* CurrentUser
     const lot = yield* find(id)
-    const from = yield* currentDay
+    const from = yield* dates.today
     const events = yield* agenda.calendar(from, addDays(from, DETAIL_AGENDA_DAYS), id)
     if (me.role === 'cleaner') return { lot, stays: [], notices: [], inspections: [], history: [], events }
     const [stays, notices, inspections, history] = yield* Effect.all([
@@ -165,7 +161,7 @@ const make = Effect.gen(function* () {
   const save = Effect.fn('Lots.save')(function* (id: string | null, input: typeof LotInput.Type) {
     const me = yield* manager
     const before = id ? yield* find(id) : null,
-      lotId = id ?? crypto.randomUUID()
+      lotId = id ?? ids.uuid()
     if (
       !(yield* db.first(
         sql('SELECT id FROM buildings WHERE id=? AND residence_id=?', input.building_id, me.residenceId),
@@ -194,7 +190,7 @@ const make = Effect.gen(function* () {
               data.type,
               data.building_id,
             ),
-        auditStatement(me, yield* now, lotId, id ? 'Lot corrigé' : 'Lot créé', before, data),
+        auditStatement(ids.uuid, me, yield* dates.now, lotId, id ? 'Lot corrigé' : 'Lot créé', before, data),
       ])
       .pipe(
         buildingViolations,
@@ -213,7 +209,9 @@ const make = Effect.gen(function* () {
       return yield* new LotHasActiveStays()
     yield* db.batch([
       sql('UPDATE lots SET archived=? WHERE id=? AND residence_id=?', Number(archived), id, me.residenceId),
-      auditStatement(me, yield* now, id, archived ? 'Lot archivé' : 'Lot restauré', before, { archived }),
+      auditStatement(ids.uuid, me, yield* dates.now, id, archived ? 'Lot archivé' : 'Lot restauré', before, {
+        archived,
+      }),
     ])
     return { ok: true }
   })

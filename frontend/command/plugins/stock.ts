@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Package, PackagePlus } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Package, PackagePlus } from 'lucide'
 
 import { call } from '../../lib/api.ts'
 import { today } from '../../../src/domain/rules.ts'
@@ -91,7 +91,7 @@ const movementAction = (item: StockItem, kind: MovementKind): CommandAction => {
   }
 }
 
-const createForm = (values?: CommandValues): CommandForm => {
+const createForm = (values?: CommandValues | undefined): CommandForm => {
   return {
     ...(values ? { values } : {}),
     fields: [
@@ -163,7 +163,7 @@ const createForm = (values?: CommandValues): CommandForm => {
   }
 }
 
-const createCommand = (name?: string): CommandItem => {
+const createCommand = (name?: string | undefined): CommandItem => {
   return {
     id: name === undefined ? 'create' : 'create:' + name,
     title: name === undefined ? 'Créer un article' : 'Créer l’article « ' + name + ' »',

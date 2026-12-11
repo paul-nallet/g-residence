@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Schema } from 'effect'
 import { HttpApiError } from 'effect/http-api'
 import { HttpServerResponse } from 'effect/http'
 
@@ -48,7 +48,8 @@ const common = {
 }
 export const managementOnly = () => Effect.fail(common.ManagementOnly())
 
-type Tagged = { readonly _tag: string }
+const Tagged = Schema.Struct({ _tag: Schema.String })
+type Tagged = typeof Tagged.Type
 type Cases<E extends Tagged> = { readonly [K in E['_tag']]: (error: Extract<E, { readonly _tag: K }>) => HttpError }
 type Common = ManagementOnly | AdminOnly | InvalidInput
 
@@ -57,7 +58,8 @@ export const httpErrors = <E extends Tagged>(cases: Cases<Exclude<E, Common>>) =
     return Effect.catch(effect, (error): Effect.Effect<never, HttpError> => {
       if (error instanceof SqlError) return sqlFailure(error)
       const handlers = { ...cases, ...common } as unknown as Record<string, (error: Tagged) => HttpError>
-      return Effect.fail(handlers[error._tag]!(error))
+      const handler = handlers[error._tag]
+      return handler ? Effect.fail(handler(error)) : Effect.die(error)
     })
   }
 }

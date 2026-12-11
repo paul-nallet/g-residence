@@ -4,7 +4,7 @@ Statut : accepté, 11 octobre 2026.
 
 ## Choix
 
-La recherche globale (⌘K) devient une barre d’actions à plugins, inspirée de Raycast, dans `frontend/command/`. Elle s’appuie sur `CommandPalette` d’Astryx : le composant garde le dialogue, la liste et la navigation au clavier ; la barre fournit la source de recherche, l’entrée et le pied.
+La recherche globale (⌘K) devient une barre d’actions à plugins, inspirée de Raycast, dans `frontend/command/`. Elle s’appuie sur `CommandPalette` d’Astryx : le composant garde le dialogue, la liste et la navigation au clavier ; la barre fournit la source de recherche, l’entrée et le pied. Depuis la décision 0013, `CommandBar.ts` en effect/ui remplace `CommandPalette` (dialogue du kit, liste en combobox au clavier), sur le même moteur.
 
 - `types.ts` : le contrat. Un `CommandPlugin` déclare sa disponibilité (`isAvailable`, d’après le rôle et les rubriques visibles), sa recherche, ses suggestions à vide, ses commandes (`commands`, par exemple « Créer un article », proposées à vide et retrouvées par mots-clés), ses replis (`fallbacks`, proposés dans sa portée quand aucun résultat ne porte exactement le nom cherché) et, s’il en a une, sa portée (`scope` : mots-clés et texte d’aide). Il renvoie des `CommandItem` ; chaque élément porte une liste non vide de `CommandAction`, la première étant l’action principale.
 - Quatre sortes d’action : `open` (aller à une rubrique ou une fiche), `push` (ouvrir une vue imbriquée), `form` (formulaire d’une ou plusieurs étapes, un champ par étape : chaque champ décrit la saisie à chaque frappe, peut être facultatif ou prérempli, puis le formulaire est soumis) et `run` (exécuter, renvoyer un message de confirmation).

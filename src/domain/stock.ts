@@ -1,7 +1,7 @@
 import { Schema } from 'effect'
 
 import type { InvalidInput } from './errors.ts'
-import { CivilDate, OptionalText, RequiredText } from './shared.ts'
+import { CivilDate, OptionalText, PageNumber, RequiredText } from './shared.ts'
 
 const quantityMessage = 'Saisissez un nombre entier entre 0 et 1 000 000.'
 const quantity = Schema.Number.check(
@@ -121,9 +121,9 @@ export const uniqueCategoryNames = (names: ReadonlyArray<string>) => {
   return [...unique.values()]
 }
 
-export const movementDelta = (kind: 'in' | 'out' | 'count', quantity: number) => {
+export const movementDelta = (kind: 'in' | 'out' | 'count', amount: number) => {
   if (kind === 'count') return null
-  return kind === 'in' ? quantity : -quantity
+  return kind === 'in' ? amount : -amount
 }
 
 export const movementYear = (
@@ -146,4 +146,11 @@ export const movementYear = (
   })
   const total = (key: 'entries' | 'exits' | 'adjustments') => months.reduce((sum, month) => sum + month[key], 0)
   return { year, entries: total('entries'), exits: total('exits'), adjustments: total('adjustments'), months }
+}
+export const StockListQuery = {
+  q: Schema.optionalKey(Schema.String),
+  category: Schema.optionalKey(Schema.String),
+  view: Schema.optionalKey(Schema.String),
+  level: Schema.optionalKey(StockLevelFilter),
+  page: Schema.optionalKey(PageNumber(1000000)),
 }

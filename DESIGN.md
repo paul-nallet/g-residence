@@ -2,7 +2,7 @@
 
 ## Base retenue
 
-Reprendre la construction Astryx du projet de référence : thème Neutral, navigation latérale, en-tête et zone principale. Adapter les parcours à la résidence étudiante. Le shell provient du template officiel shell-side-nav, avec une navigation latérale sur toute la hauteur et une TopNav au-dessus du contenu uniquement. L’identité et le nom de la résidence sont en tête de navigation latérale ; la barre supérieure porte le fil d’Ariane, la recherche et le menu du compte ; la V1 propose les parcours opérationnels de comptes, lots et mouvements.
+Cadre à navigation latérale, en-tête et zone principale, repris de la construction Astryx initiale et redessiné en effect/ui et Panda CSS (décision 0013). Adapter les parcours à la résidence étudiante. La navigation latérale occupe toute la hauteur et la barre supérieure se place au-dessus du contenu uniquement. L’identité et le nom de la résidence sont en tête de navigation latérale ; la barre supérieure porte le fil d’Ariane, la recherche et le menu du compte ; la V1 propose les parcours opérationnels de comptes, lots et mouvements.
 
 ## Intentions
 
@@ -31,9 +31,9 @@ Navigation initiale : Vue d'ensemble, Lots et mouvements, Calendrier, Ménage, T
 
 ## Construction
 
-Respecter les règles Astryx d'AGENTS.md : template avant nouvelle page, composants pour le layout, tokens et props pour les adaptations. Le thème étend Neutral avec la charte Student Factory : bleu nuit `#032230` et beige `#f9f8f0` pour les fonds et le texte, accent bleu `#004666` en clair et jaune `#ffcc00` en sombre, Lato pour le texte, Oswald pour les titres (Google Fonts), rayons de 2 px. Il démarre en mode sombre. Le sélecteur de la barre supérieure propose Clair, Sombre et Système ; le choix est mémorisé dans ce navigateur. Système suit les préférences du système d’exploitation.
+Respecter les règles effect/ui et Panda d'AGENTS.md : comportements et ARIA du kit `effect/ui/kit`, chaque partie dessinée une seule fois dans `frontend/components/`, aspect entièrement dans Panda (tokens, recettes, conditions sur les attributs `data-*`). Le thème Panda (`panda.config.ts`) porte la charte Student Factory : bleu nuit `#032230` et beige `#f9f8f0` pour les fonds et le texte, accent bleu `#004666` en clair et jaune `#ffcc00` en sombre, Lato pour le texte, Oswald pour les titres (Google Fonts), rayons de 2 px. Il démarre en mode sombre. Le sélecteur de la barre supérieure propose Clair, Sombre et Système ; le choix est mémorisé dans ce navigateur. Système suit les préférences du système d’exploitation.
 
-Le cadre AppShell utilise la variante section, sans l’arrondi du panneau élevé. La navigation latérale conserve un fond secondaire neutre via le token de fond body du thème, en clair comme en sombre. Elle démarre à 240 px, avec l’identité GResidence en tête, sans titre de gestion ni compte en pied ; le nom et le rôle figurent dans le menu du compte en haut à droite. Les pages exploitent la largeur disponible avec un retrait Astryx de 4. PageLayout sépare l’en-tête fixe du contenu défilant et propose un emplacement de navigation secondaire. La fiche du lot affiche un fil d’Ariane au-dessus du titre.
+Le cadre (`frontend/app/App.ts`, recette `shell`) n’a pas d’arrondi de panneau élevé. La navigation latérale conserve un fond secondaire neutre via le token de fond body du thème, en clair comme en sombre ; elle se replie à 56 px et devient un tiroir sur mobile. Elle démarre à 240 px, avec l’identité GResidence en tête, sans titre de gestion ni compte en pied ; le nom et le rôle figurent dans le menu du compte en haut à droite. Les pages exploitent la largeur disponible. Le composant `Page` sépare l’en-tête fixe du contenu défilant et propose un emplacement de navigation secondaire. La fiche du lot affiche un fil d’Ariane au-dessus du titre.
 
 ## Validation
 
@@ -41,7 +41,7 @@ La réussite du build ne prouve pas l'ergonomie. Le parcours création du lot, s
 
 ## Relevés des communs
 
-Page issue du template Astryx blank et intégrée au cadre PageLayout existant. Liste paginée des compteurs avec emplacement, référence, fluide, unité, dernier index daté et état du mois suivi. Navigation entre mois, accès direct à la saisie et à l’historique. Formulaires en dialogue, saisie décimale française acceptée et confirmation après enregistrement. Historique en tableau paginé, avec correction. Les libellés précisent « index » et « date de constat ». La fiche d’un compteur ouvre sur le récapitulatif annuel : navigation par année, total calculé, graphique en barres SVG aux couleurs du thème (libellé accessible détaillé) et tableau mensuel avec la période de calcul ou la raison d’une valeur absente.
+Page intégrée au cadre `Page`. Liste paginée des compteurs avec emplacement, référence, fluide, unité, dernier index daté et état du mois suivi. Navigation entre mois, accès direct à la saisie et à l’historique. Formulaires en dialogue, saisie décimale française acceptée et confirmation après enregistrement. Historique en tableau paginé, avec correction. Les libellés précisent « index » et « date de constat ». La fiche d’un compteur ouvre sur le récapitulatif annuel : navigation par année, total calculé, graphique en barres SVG aux couleurs du thème (libellé accessible détaillé) et tableau mensuel avec la période de calcul ou la raison d’une valeur absente.
 
 Validation des relevés : ajout de compteur, index avec virgule décimale, état mensuel, consultation de l’historique et correction exercés dans le navigateur sur une résidence de validation séparée. Formulaire contrôlé à 390 px ; tableaux à défilement horizontal sur écran étroit. Vérifications complètes du projet réussies.
 
@@ -62,13 +62,13 @@ Chaque statut forme une colonne avec son total et sa pagination côté API. Le f
 
 ## Priorité
 
-Un sélecteur Astryx propose Basse, Normale, Haute et Urgente dans les formulaires de signalement, de chantier et de tâche de ménage. Les filtres proposent aussi Toutes les priorités. Un Token avec libellé représente la priorité dans les cartes, listes, tableaux et fiches ; Haute utilise orange, Urgente rouge, les autres restent neutres. Le statut et le retard conservent leurs repères distincts. Les filtres se replient sur plusieurs lignes sur mobile ; les contrôles du planning sont alignés en bas avec la date, l’agent et la bascule Jour/Semaine.
+Un sélecteur propose Basse, Normale, Haute et Urgente dans les formulaires de signalement, de chantier et de tâche de ménage. Les filtres proposent aussi Toutes les priorités. Un jeton avec libellé représente la priorité dans les cartes, listes, tableaux et fiches ; Haute utilise orange, Urgente rouge, les autres restent neutres. Le statut et le retard conservent leurs repères distincts. Les filtres se replient sur plusieurs lignes sur mobile ; les contrôles du planning sont alignés en bas avec la date, l’agent et la bascule Jour/Semaine.
 
 ## Visites techniques
 
 Entrée autonome dans la sidenav, sans onglet de Technique ni rangée supplémentaire de liens. En-tête « Visites techniques », actions « Voir les échéances », « Modèles » et « Planifier une visite ». Une seule surface de données : historique des visites ou échéances, avec filtre bâtiment ; historique également filtrable par statut et recherche. Table paginée côté API, Token explicite pour les retards.
 
-Planification en dialogue guidé : bâtiment, titre, date, fréquence mensuelle par défaut ; puis points à contrôler, à partir d’une liste visuelle proposée et personnalisable. Modèles facultatifs accessibles via une liste, avec création et modification sur une page complète #visits/templates/new ou #visits/templates/<id>, jamais en modale. Formulaire continu : organisation puis points ordonnés par zone, cadre Layout/PageLayout et sections du template settings. La prochaine visite peut reprendre les points de la précédente. Fréquence modifiable depuis les échéances.
+Planification en dialogue guidé : bâtiment, titre, date, fréquence mensuelle par défaut ; puis points à contrôler, à partir d’une liste visuelle proposée et personnalisable. Modèles facultatifs accessibles via une liste, avec création et modification sur une page complète #visits/templates/new ou #visits/templates/<id>, jamais en modale. Formulaire continu : organisation puis points ordonnés par zone, dans le cadre `Page`. La prochaine visite peut reprendre les points de la précédente. Fréquence modifiable depuis les échéances.
 
 Fiche adressable #visits/<id>, fil d’Ariane du shell et points groupés par zone en List. Avancement et constats explicites, saisie en dialogue, observations obligatoires pour anomalies ou points non vérifiés. Terminer demande date réelle et compte rendu. Après clôture : lecture seule, création explicite d’un signalement par anomalie et copie Excel du compte rendu.
 

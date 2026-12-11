@@ -1,7 +1,7 @@
-import { Context, Effect, Layer } from 'effect'
+import { Context, Effect, Layer, Schema } from 'effect'
 
+import { Dates } from './Dates.ts'
 import { sql, Sql } from './Database.ts'
-import { currentDay } from '../domain/clock.ts'
 import { InvalidInput } from '../domain/errors.ts'
 import { reportActivities } from './ReportActivities.ts'
 import { CurrentUser, manager } from '../domain/CurrentUser.ts'
@@ -18,18 +18,22 @@ import {
   stayEvents,
 } from '../domain/agenda.ts'
 
-type Resident = { number: string; first_name: string; last_name: string }
-type Intervention = {
-  id: string
-  work_id: string
-  title: string
-  starts_at: string
-  duration: number
-  status: string
-  report: string
-  supplier: string
-  place: string | null
-}
+const Resident = Schema.Struct({ number: Schema.String, first_name: Schema.String, last_name: Schema.String })
+type Resident = typeof Resident.Type
+const Intervention = Schema.Struct({
+  id: Schema.String,
+  work_id: Schema.String,
+  title: Schema.String,
+  starts_at: Schema.String,
+  duration: Schema.Number,
+  status: Schema.String,
+  report: Schema.String,
+  supplier: Schema.String,
+  place: Schema.NullOr(Schema.String),
+})
+type Intervention = typeof Intervention.Type
+const Movement = Schema.Struct({ subject: Schema.String, actor: Schema.NullOr(Schema.String) })
+type Movement = typeof Movement.Type
 
 type InspectionRow = Inspection & Resident & { lot_id: string }
 const inspectionEvent = (inspection: InspectionRow, hidden: boolean): Event => {
@@ -47,7 +51,14 @@ const inspectionEvent = (inspection: InspectionRow, hidden: boolean): Event => {
   }
 }
 
+const actor = (id: string, preferred: string) => {
+  return `(SELECT u.name FROM history h JOIN users u ON u.id=h.actor_id
+  WHERE h.residence_id=l.residence_id AND h.lot_id=l.id AND json_extract(h.after_json,'$.id')=${id}
+  ORDER BY h.action='${preferred}' DESC,h.created_at DESC LIMIT 1)`
+}
+
 const make = Effect.gen(function* () {
+  const dates = yield* Dates
   const db = yield* Sql
 
   const calendar = Effect.fn('Agenda.calendar')(function* (from: string, to: string, lotId?: string) {
@@ -183,7 +194,7 @@ const make = Effect.gen(function* () {
 
   const overdue = Effect.fn('Agenda.overdue')(function* () {
     const me = yield* CurrentUser
-    const day = yield* currentDay
+    const day = yield* dates.today
     const hidden = me.role === 'cleaner'
     const [stays, inspections] = yield* Effect.all([
       db.all<Stay & { number: string }>(
@@ -220,13 +231,7 @@ const make = Effect.gen(function* () {
     const from = monday(date),
       to = addDays(from, 6)
     const subject = `'Lot ' || l.number || COALESCE(' · ' || b.name,'')`
-    const actor = (id: string, preferred: string) => {
-      return `(SELECT u.name FROM history h JOIN users u ON u.id=h.actor_id
-      WHERE h.residence_id=l.residence_id AND h.lot_id=l.id AND json_extract(h.after_json,'$.id')=${id}
-      ORDER BY h.action='${preferred}' DESC,h.created_at DESC LIMIT 1)`
-    }
     const lots = 'JOIN lots l ON l.id=s.lot_id LEFT JOIN buildings b ON b.id=l.building_id'
-    type Movement = { subject: string; actor: string | null }
     const [stays, notices, inspections] = yield* Effect.all([
       db.all<Stay & Movement & { number: string; exit_actor: string | null }>(
         sql(
@@ -299,7 +304,7 @@ const make = Effect.gen(function* () {
           module: 'Mouvements',
           subject: inspection.subject,
           actor: inspection.actor ?? '',
-          date: inspection.completed_on!,
+          date: inspection.completed_on ?? '',
           lot: inspection.number,
           kind: inspection.kind === 'entry' ? 'État des lieux d’entrée réalisé' : 'État des lieux de sortie réalisé',
           lastName: inspection.last_name,

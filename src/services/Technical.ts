@@ -1,11 +1,13 @@
-import { Context, Effect, Layer } from 'effect'
+import { Context, DateTime, Effect, Layer, Schema } from 'effect'
 
+import { Ids } from './Ids.ts'
+import { Dates } from './Dates.ts'
 import type { Me } from '../domain/accounts.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
-import { currentDay, now } from '../domain/clock.ts'
 import type { Priority } from '../domain/priority.ts'
 import { appointmentInstant } from '../domain/rules.ts'
+import { parseStringList, toJson } from '../domain/json.ts'
 import { onViolation, sql, Sql, type Statement } from './Database.ts'
 import {
   actionNotes,
@@ -18,6 +20,7 @@ import {
   type IssueInput,
   IssueLinked,
   IssueNotFound,
+  IssueQuery,
   type IssueStatus,
   type Location,
   LocationUnavailable,
@@ -32,14 +35,15 @@ import {
   type SupplierInput,
   SupplierNameTaken,
   SupplierNotFound,
+  SupplierQuery,
   SupplierUnavailable,
   type WorkAction,
   type WorkCreate,
   type WorkDetail,
-  type WorkFilter,
   type WorkInput,
-  WorkNotFound,
   type WorkNote,
+  WorkNotFound,
+  WorkQuery,
   type WorkState,
   workStatus,
   type WorkSummary,
@@ -47,16 +51,24 @@ import {
 } from '../domain/technical.ts'
 
 type Entity = 'place' | 'supplier' | 'issue' | 'work' | 'intervention'
-const change = (me: Me, at: string, entity: Entity, id: string, before: unknown, after: unknown) => {
+const change = (
+  uuid: () => string,
+  me: Me,
+  at: string,
+  entity: Entity,
+  id: string,
+  before: unknown,
+  after: unknown,
+) => {
   return sql(
     'INSERT INTO technical_changes(id,residence_id,entity,entity_id,actor_id,before_json,after_json,created_at) VALUES(?,?,?,?,?,?,?,?)',
-    crypto.randomUUID(),
+    uuid(),
     me.residenceId,
     entity,
     id,
     me.id,
-    before === null ? null : JSON.stringify(before),
-    JSON.stringify(after),
+    before === null ? null : toJson(before),
+    toJson(after),
     at,
   )
 }
@@ -106,8 +118,8 @@ type SummaryRow = Omit<WorkSummary, 'locations' | 'suppliers'> & { locations: st
 const summaryOf = (row: SummaryRow): WorkSummary => {
   return {
     ...row,
-    locations: JSON.parse(row.locations) as string[],
-    suppliers: JSON.parse(row.suppliers) as string[],
+    locations: parseStringList(row.locations),
+    suppliers: parseStringList(row.suppliers),
   }
 }
 const toBoolean = <A extends { archived: number | boolean }>(row: A) => ({ ...row, archived: !!row.archived })
@@ -118,13 +130,8 @@ const buildingScope = onViolation('building_scope', () => new BuildingUnavailabl
 const locationScope = onViolation('location_unavailable', () => new LocationUnavailable())
 const supplierScope = onViolation('intervention_supplier', () => new SupplierUnavailable())
 
-const notFuture = (date: string, message: string) => {
-  return Effect.gen(function* () {
-    if (date > (yield* currentDay)) return yield* new InvalidInput({ message })
-  })
-}
-
 const relations = (
+  uuid: () => string,
   me: Me,
   workId: string,
   locations: ReadonlyArray<{ kind: 'lot' | 'place'; id: string }>,
@@ -136,7 +143,7 @@ const relations = (
     ...locations.map(location => {
       return sql(
         'INSERT INTO work_locations(id,residence_id,work_id,lot_id,place_id) VALUES(?,?,?,?,?)',
-        crypto.randomUUID(),
+        uuid(),
         me.residenceId,
         workId,
         location.kind === 'lot' ? location.id : null,
@@ -153,10 +160,17 @@ const relations = (
     }),
   ]
 }
-const note = (me: Me, at: string, workId: string, kind: 'note' | 'problem' | 'status', body: string) => {
+const note = (
+  uuid: () => string,
+  me: Me,
+  at: string,
+  workId: string,
+  kind: 'note' | 'problem' | 'status',
+  body: string,
+) => {
   return sql(
     'INSERT INTO work_notes(id,residence_id,work_id,kind,body,actor_id,created_at) VALUES(?,?,?,?,?,?,?)',
-    crypto.randomUUID(),
+    uuid(),
     me.residenceId,
     workId,
     kind,
@@ -171,29 +185,20 @@ const checkPlanning = (input: typeof WorkInput.Type) => {
     : Effect.void
 }
 
-interface SuppliersQuery {
-  readonly q?: string
-  readonly archived?: 'no' | 'yes'
-  readonly page?: number
-}
+type SuppliersQuery = Schema.Struct<typeof SupplierQuery>['Type']
 
-interface IssuesQuery {
-  readonly q?: string
-  readonly priority?: Priority
-  readonly status?: 'all' | IssueStatus
-  readonly page?: number
-}
+type IssuesQuery = Schema.Struct<typeof IssueQuery>['Type']
 
-interface WorksQuery {
-  readonly q?: string
-  readonly priority?: Priority
-  readonly status?: WorkFilter
-  readonly location?: string
-  readonly supplier?: string
-  readonly page?: number
-}
+type WorksQuery = Schema.Struct<typeof WorkQuery>['Type']
 
 const make = Effect.gen(function* () {
+  const ids = yield* Ids
+  const dates = yield* Dates
+  const notFuture = (date: string, message: string) => {
+    return Effect.gen(function* () {
+      if (date > (yield* dates.today)) return yield* new InvalidInput({ message })
+    })
+  }
   const db = yield* Sql
 
   const resolveLocations = Effect.fn('Technical.resolveLocations')(function* (
@@ -237,10 +242,10 @@ const make = Effect.gen(function* () {
 
   const resolveSuppliers = Effect.fn('Technical.resolveSuppliers')(function* (
     me: Me,
-    ids: ReadonlyArray<string>,
+    requested: ReadonlyArray<string>,
     current: ReadonlyArray<string> = [],
   ) {
-    const unique = [...new Set(ids)]
+    const unique = [...new Set(requested)]
     if (!unique.length) return unique
     const rows = yield* db.all<{ id: string; archived: number }>(
       sql(
@@ -322,7 +327,7 @@ const make = Effect.gen(function* () {
   const savePlace = Effect.fn('Technical.savePlace')(function* (id: string | null, input: typeof PlaceInput.Type) {
     const me = yield* manager
     const before = id ? yield* findPlace(me, id) : null
-    const placeId = id ?? crypto.randomUUID(),
+    const placeId = id ?? ids.uuid(),
       building = input.building_id || null
     yield* db
       .batch([
@@ -345,7 +350,7 @@ const make = Effect.gen(function* () {
               input.description,
               input.archived ? 1 : 0,
             ),
-        change(me, yield* now, 'place', placeId, before, input),
+        change(ids.uuid, me, yield* dates.now, 'place', placeId, before, input),
       ])
       .pipe(placeNameTaken, buildingScope)
     return { id: placeId }
@@ -397,7 +402,7 @@ const make = Effect.gen(function* () {
     const me = yield* manager
     if (input.email && !isEmail(input.email)) return yield* new InvalidInput({ message: 'Email invalide.' })
     const before = id ? yield* findSupplier(me, id) : null
-    const supplierId = id ?? crypto.randomUUID()
+    const supplierId = id ?? ids.uuid()
     const values = [
       input.name,
       input.trades,
@@ -422,7 +427,7 @@ const make = Effect.gen(function* () {
               supplierId,
               me.residenceId,
             ),
-        change(me, yield* now, 'supplier', supplierId, before, input),
+        change(ids.uuid, me, yield* dates.now, 'supplier', supplierId, before, input),
       ])
       .pipe(supplierNameTaken)
     return { id: supplierId }
@@ -480,8 +485,8 @@ const make = Effect.gen(function* () {
       : []
     const lotId = location?.kind === 'lot' ? location.id : null,
       placeId = location?.kind === 'place' ? location.id : null
-    const issueId = id ?? crypto.randomUUID(),
-      at = yield* now
+    const issueId = id ?? ids.uuid(),
+      at = yield* dates.now
     yield* db
       .batch([
         before
@@ -511,7 +516,7 @@ const make = Effect.gen(function* () {
               me.id,
               at,
             ),
-        change(me, at, 'issue', issueId, before, {
+        change(ids.uuid, me, at, 'issue', issueId, before, {
           ...input,
           priority: input.priority ?? before?.priority ?? 'normal',
         }),
@@ -564,7 +569,7 @@ const make = Effect.gen(function* () {
             CASE w.state WHEN 'in_progress' THEN 0 WHEN 'open' THEN 1 ELSE 2 END,
             CASE WHEN w.state IN ('done','cancelled') THEN COALESCE(w.actual_end,w.created_at) END DESC,
             COALESCE(w.planned_start,'9999-12-31'),w.created_at DESC,w.id LIMIT ? OFFSET ?`,
-          yield* now,
+          yield* dates.now,
           ...values,
           PAGE_SIZE,
           ((input.page ?? 1) - 1) * PAGE_SIZE,
@@ -692,8 +697,8 @@ const make = Effect.gen(function* () {
     const issue = input.issue_id ? yield* findIssue(me, input.issue_id) : null
     if (issue && (issue.status !== 'open' || issue.work_id)) return yield* new IssueLinked()
     const priority = input.priority ?? issue?.priority ?? 'normal'
-    const workId = crypto.randomUUID(),
-      at = yield* now
+    const workId = ids.uuid(),
+      at = yield* dates.now
     yield* db
       .batch([
         sql(
@@ -708,8 +713,9 @@ const make = Effect.gen(function* () {
           me.id,
           at,
         ),
-        ...relations(me, workId, locations, supplierIds),
+        ...relations(ids.uuid, me, workId, locations, supplierIds),
         note(
+          ids.uuid,
           me,
           at,
           workId,
@@ -726,7 +732,7 @@ const make = Effect.gen(function* () {
               ),
             ]
           : []),
-        change(me, at, 'work', workId, null, { ...input, priority }),
+        change(ids.uuid, me, at, 'work', workId, null, { ...input, priority }),
       ])
       .pipe(locationScope)
     return { id: workId }
@@ -750,8 +756,11 @@ const make = Effect.gen(function* () {
           id,
           me.residenceId,
         ),
-        ...relations(me, id, locations, supplierIds),
-        change(me, yield* now, 'work', id, before, { ...input, priority: input.priority ?? before.priority }),
+        ...relations(ids.uuid, me, id, locations, supplierIds),
+        change(ids.uuid, me, yield* dates.now, 'work', id, before, {
+          ...input,
+          priority: input.priority ?? before.priority,
+        }),
       ])
       .pipe(locationScope)
     return { ok: true }
@@ -760,9 +769,9 @@ const make = Effect.gen(function* () {
   const actWork = Effect.fn('Technical.actWork')(function* (id: string, input: typeof WorkAction.Type) {
     const me = yield* manager
     const before = yield* findWork(me, id)
-    const next = workTransition(before, input.action, input.date, yield* currentDay)
+    const next = workTransition(before, input.action, input.date, yield* dates.today)
     if (typeof next === 'string') return yield* new InvalidInput({ message: next })
-    const at = yield* now
+    const at = yield* dates.now
     yield* db.batch([
       sql(
         'UPDATE works SET state=?,actual_start=?,actual_end=? WHERE id=? AND residence_id=?',
@@ -772,7 +781,7 @@ const make = Effect.gen(function* () {
         id,
         me.residenceId,
       ),
-      note(me, at, id, 'status', actionNotes[input.action] + (input.comment ? ' — ' + input.comment : '')),
+      note(ids.uuid, me, at, id, 'status', actionNotes[input.action] + (input.comment ? ' — ' + input.comment : '')),
       ...(input.action === 'finish'
         ? [
             sql(
@@ -801,7 +810,7 @@ const make = Effect.gen(function* () {
             ),
           ]
         : []),
-      change(me, at, 'work', id, before, { ...next, comment: input.comment }),
+      change(ids.uuid, me, at, 'work', id, before, { ...next, comment: input.comment }),
     ])
     return { ok: true }
   })
@@ -809,7 +818,7 @@ const make = Effect.gen(function* () {
   const addNote = Effect.fn('Technical.addNote')(function* (id: string, input: typeof NoteInput.Type) {
     const me = yield* manager
     yield* findWork(me, id)
-    yield* db.batch([note(me, yield* now, id, input.kind, input.body)])
+    yield* db.batch([note(ids.uuid, me, yield* dates.now, id, input.kind, input.body)])
     return { ok: true }
   })
 
@@ -838,17 +847,17 @@ const make = Effect.gen(function* () {
       return yield* new InvalidInput({
         message: 'Cet horaire est inexistant ou ambigu lors du changement d’heure. Choisissez un autre horaire.',
       })
-    if (input.status === 'done' && instant > (yield* now))
+    if (input.status === 'done' && instant > (yield* dates.now))
       return yield* new InvalidInput({ message: 'Une intervention future ne peut pas être déclarée réalisée.' })
-    const interventionId = 'intervention' in target ? target.intervention : crypto.randomUUID(),
+    const interventionId = 'intervention' in target ? target.intervention : ids.uuid(),
       supplierId = input.supplier_id || null,
-      at = yield* now
+      at = yield* dates.now
     const closing = input.status !== 'planned' && before?.status !== input.status
     const dateLabel = new Intl.DateTimeFormat('fr-FR', {
       timeZone: 'Europe/Paris',
       dateStyle: 'short',
       timeStyle: 'short',
-    }).format(new Date(instant))
+    }).format(DateTime.toDateUtc(DateTime.makeUnsafe(instant)))
     yield* db
       .batch([
         before
@@ -878,6 +887,7 @@ const make = Effect.gen(function* () {
         ...(closing
           ? [
               note(
+                ids.uuid,
                 me,
                 at,
                 workId,
@@ -887,7 +897,7 @@ const make = Effect.gen(function* () {
               ),
             ]
           : []),
-        change(me, at, 'intervention', interventionId, before, input),
+        change(ids.uuid, me, at, 'intervention', interventionId, before, input),
       ])
       .pipe(supplierScope)
     return { ok: true }

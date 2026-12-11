@@ -1,7 +1,7 @@
+import { DatabaseSync } from 'node:sqlite'
 import { readFileSync, readdirSync } from 'node:fs'
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 
-import type { DatabasePort } from '../../src/services/Database.ts'
+import type { DatabasePort, Statement } from '../../src/services/Database.ts'
 
 const d1MaxExpressionDepth = 100
 
@@ -32,8 +32,8 @@ export const database = (through = '9999') => {
     return sqlite.prepare(query)
   }
   const port: DatabasePort = {
-    all: async <A>(s: { sql: string; values: SQLInputValue[] }) => prepare(s.sql).all(...s.values) as A[],
-    first: async <A>(s: { sql: string; values: SQLInputValue[] }) => {
+    all: async <A>(s: Statement) => prepare(s.sql).all(...s.values) as A[],
+    first: async <A>(s: Statement) => {
       return (prepare(s.sql).get(...s.values) as A | undefined) ?? null
     },
     batch: async statements => {

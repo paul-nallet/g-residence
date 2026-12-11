@@ -1,40 +1,44 @@
 import { Context, Effect, Layer, Schema } from 'effect'
 
+import { Ids } from './Ids.ts'
+import { Dates } from './Dates.ts'
+import { toJson } from '../domain/json.ts'
 import type { Me } from '../domain/accounts.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
-import { currentDay, now } from '../domain/clock.ts'
 import { parseLocation } from '../domain/technical.ts'
 import { onViolation, sql, Sql, searchPattern, folded } from './Database.ts'
 import {
   nextVisitDate,
+  TemplateQuery,
+  type VisitAction,
   VisitAlreadyPlanned,
   VisitConflict,
-  VisitTemplateNameTaken,
-  VisitNotFound,
-  VisitPointInput,
-  type VisitTemplateInput,
-  type VisitTemplateSummary,
-  type VisitTemplate,
   type VisitCreate,
   type VisitDirectCreate,
+  VisitNotFound,
   type VisitPlan,
-  type VisitPointUpdate,
-  type VisitAction,
-  type VisitSummary,
   type VisitPoint,
+  VisitPointInput,
+  type VisitPointUpdate,
+  VisitQuery,
+  type VisitSummary,
+  type VisitTemplate,
+  type VisitTemplateInput,
+  VisitTemplateNameTaken,
+  type VisitTemplateSummary,
 } from '../domain/visits.ts'
 
 const PAGE_SIZE = 20
-const audit = (me: Me, at: string, id: string, before: unknown, after: unknown) => {
+const audit = (uuid: () => string, me: Me, at: string, id: string, before: unknown, after: unknown) => {
   return sql(
     'INSERT INTO visit_changes(id,residence_id,entity_id,actor_id,before_json,after_json,created_at) VALUES(?,?,?,?,?,?,?)',
-    crypto.randomUUID(),
+    uuid(),
     me.residenceId,
     id,
     me.id,
-    before === null ? null : JSON.stringify(before),
-    JSON.stringify(after),
+    before === null ? null : toJson(before),
+    toJson(after),
     at,
   )
 }
@@ -58,7 +62,7 @@ type TemplateRow = Omit<VisitTemplateSummary, 'archived' | 'next_due' | 'point_c
   points_json: string
 }
 const pointsOf = (row: TemplateRow) => {
-  return Schema.decodeUnknownSync(Schema.Array(VisitPointInput))(JSON.parse(row.points_json))
+  return Schema.decodeSync(Schema.fromJsonString(Schema.Array(VisitPointInput)))(row.points_json)
 }
 const nextDueOf = (row: TemplateRow) => {
   if (row.archived || row.frequency === 'once') return null
@@ -81,20 +85,12 @@ const templateOf = (row: TemplateRow): VisitTemplateSummary => {
   }
 }
 
-interface TemplatesQuery {
-  building?: string
-  archived?: string
-  page?: number
-}
-
-interface ListQuery {
-  building?: string
-  q?: string
-  status?: string
-  page?: number
-}
+type TemplatesQuery = Schema.Struct<typeof TemplateQuery>['Type']
+type ListQuery = Schema.Struct<typeof VisitQuery>['Type']
 
 const make = Effect.gen(function* () {
+  const ids = yield* Ids
+  const dates = yield* Dates
   const db = yield* Sql
   const template = Effect.fn('Visits.template')(function* (id: string) {
     const me = yield* manager
@@ -157,8 +153,8 @@ const make = Effect.gen(function* () {
     if (input.frequency !== 'once' && !input.first_due)
       return yield* new InvalidInput({ message: 'Indiquez la première échéance.' })
     for (const point of input.points) yield* checkLocation(point.location, input.building_id)
-    const savedId = id ?? crypto.randomUUID(),
-      at = yield* now
+    const savedId = id ?? ids.uuid(),
+      at = yield* dates.now
     const data = { ...input, first_due: input.frequency === 'once' ? null : input.first_due }
     yield* db.batch([
       id
@@ -168,7 +164,7 @@ const make = Effect.gen(function* () {
             data.frequency,
             data.first_due,
             Number(data.archived),
-            JSON.stringify(data.points),
+            toJson(data.points),
             id,
             me.residenceId,
           )
@@ -181,9 +177,9 @@ const make = Effect.gen(function* () {
             data.frequency,
             data.first_due,
             Number(data.archived),
-            JSON.stringify(data.points),
+            toJson(data.points),
           ),
-      audit(me, at, savedId, previous, data),
+      audit(ids.uuid, me, at, savedId, previous, data),
     ])
     return { id: savedId }
   })
@@ -241,9 +237,9 @@ const make = Effect.gen(function* () {
       ),
     )
     if (previous) return yield* new VisitTemplateNameTaken()
-    const id = crypto.randomUUID(),
-      templateId = crypto.randomUUID(),
-      at = yield* now
+    const id = ids.uuid(),
+      templateId = ids.uuid(),
+      at = yield* dates.now
     yield* db.batch([
       sql(
         'INSERT INTO visit_templates(id,residence_id,building_id,name,frequency,first_due,points_json) VALUES(?,?,?,?,?,?,?)',
@@ -253,7 +249,7 @@ const make = Effect.gen(function* () {
         input.name,
         input.frequency,
         input.frequency === 'once' ? null : input.scheduled_on,
-        JSON.stringify(input.points),
+        toJson(input.points),
       ),
       sql(
         'INSERT INTO technical_visits(id,residence_id,template_id,building_id,name,frequency,scheduled_on,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
@@ -270,7 +266,7 @@ const make = Effect.gen(function* () {
       ...input.points.map((point, position) => {
         return sql(
           'INSERT INTO visit_points(id,residence_id,visit_id,position,zone,label,location) VALUES(?,?,?,?,?,?,?)',
-          crypto.randomUUID(),
+          ids.uuid(),
           me.residenceId,
           id,
           position,
@@ -279,7 +275,7 @@ const make = Effect.gen(function* () {
           point.location,
         )
       }),
-      audit(me, at, id, null, input),
+      audit(ids.uuid, me, at, id, null, input),
     ])
     return { id }
   })
@@ -290,8 +286,8 @@ const make = Effect.gen(function* () {
     for (const point of model.points) yield* checkLocation(point.location, model.building_id)
     if (yield* db.first(sql("SELECT id FROM technical_visits WHERE template_id=? AND status='planned'", model.id)))
       return yield* new VisitAlreadyPlanned()
-    const id = crypto.randomUUID(),
-      at = yield* now
+    const id = ids.uuid(),
+      at = yield* dates.now
     yield* db.batch([
       sql(
         'INSERT INTO technical_visits(id,residence_id,template_id,building_id,name,frequency,scheduled_on,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
@@ -308,7 +304,7 @@ const make = Effect.gen(function* () {
       ...model.points.map((point, position) => {
         return sql(
           'INSERT INTO visit_points(id,residence_id,visit_id,position,zone,label,location) VALUES(?,?,?,?,?,?,?)',
-          crypto.randomUUID(),
+          ids.uuid(),
           me.residenceId,
           id,
           position,
@@ -317,7 +313,7 @@ const make = Effect.gen(function* () {
           point.location,
         )
       }),
-      audit(me, at, id, null, input),
+      audit(ids.uuid, me, at, id, null, input),
     ])
     return { id }
   })
@@ -333,7 +329,7 @@ const make = Effect.gen(function* () {
           id,
           me.residenceId,
         ),
-        audit(me, yield* now, id, visit, input),
+        audit(ids.uuid, me, yield* dates.now, id, visit, input),
       ])
       .pipe(locked)
     return { ok: true }
@@ -350,7 +346,7 @@ const make = Effect.gen(function* () {
     if (visit.status !== 'planned' || point.issue_id) return yield* new VisitConflict()
     if ((input.state === 'issue' || input.state === 'not_verified') && !input.note.trim())
       return yield* new InvalidInput({ message: 'Expliquez l’anomalie ou la raison du point non vérifié.' })
-    const at = yield* now
+    const at = yield* dates.now
     yield* db
       .batch([
         sql(
@@ -363,7 +359,7 @@ const make = Effect.gen(function* () {
           id,
           me.residenceId,
         ),
-        audit(me, at, pointId, point, input),
+        audit(ids.uuid, me, at, pointId, point, input),
       ])
       .pipe(locked)
     return { ok: true }
@@ -371,7 +367,7 @@ const make = Effect.gen(function* () {
   const act = Effect.fn('Visits.act')(function* (id: string, input: typeof VisitAction.Type) {
     const me = yield* manager,
       visit = yield* detail(id),
-      day = yield* currentDay
+      day = yield* dates.today
     if (visit.status !== 'planned') return yield* new VisitConflict()
     if (input.action === 'finish' && (!input.completed_on || input.completed_on > day))
       return yield* new InvalidInput({ message: 'Indiquez une date réelle de visite non future.' })
@@ -387,7 +383,7 @@ const make = Effect.gen(function* () {
           id,
           me.residenceId,
         ),
-        audit(me, yield* now, id, visit, input),
+        audit(ids.uuid, me, yield* dates.now, id, visit, input),
       ])
       .pipe(locked, incomplete)
     return { ok: true }
@@ -402,8 +398,8 @@ const make = Effect.gen(function* () {
         message: 'Terminez la visite avant de créer un signalement depuis une anomalie.',
       })
     if (point.issue_id) return { id: point.issue_id }
-    const issueId = crypto.randomUUID(),
-      at = yield* now
+    const issueId = ids.uuid(),
+      at = yield* dates.now
     const location = point.location ? parseLocation(point.location) : null
     const description = `${point.note}\nVisite « ${visit.name} » · ${visit.building} · ${point.zone}`
     yield* db
@@ -427,7 +423,7 @@ const make = Effect.gen(function* () {
           id,
           me.residenceId,
         ),
-        audit(me, at, pointId, point, { issue_id: issueId }),
+        audit(ids.uuid, me, at, pointId, point, { issue_id: issueId }),
       ])
       .pipe(locked)
     return { id: issueId }

@@ -1,15 +1,18 @@
-import { Context, Effect, Layer } from 'effect'
+import { Context, Effect, Layer, Schema } from 'effect'
 
+import { Ids } from './Ids.ts'
+import { Dates } from './Dates.ts'
+import { toJson } from '../domain/json.ts'
 import type { Me } from '../domain/accounts.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
-import { currentDay, now } from '../domain/clock.ts'
 import { onViolation, sql, Sql } from './Database.ts'
 import {
   PAGE_SIZE,
   type RevenueEntry,
   type RevenueEntryInput,
   RevenueEntryNotFound,
+  RevenueListQuery,
   RevenuePeriodTaken,
   type RevenueSource,
   type RevenueSourceInput,
@@ -17,7 +20,6 @@ import {
   RevenueSourceNotFound,
   revenueYear,
   vatBreakdown,
-  type VatMode,
 } from '../domain/revenue.ts'
 
 const latest = (column: string) => {
@@ -30,15 +32,15 @@ const sourceFields = `s.id,s.name,s.description,s.vat_mode,s.vat_rate,${latest('
   ${latest('amount_cents')} AS latest_amount,${latest('vat_mode')} AS latest_vat_mode,
   ${month('amount_cents')} AS month_amount,${month('vat_mode')} AS month_vat_mode`
 const change = (table: 'revenue_source_changes' | 'revenue_entry_changes', column: 'source_id' | 'entry_id') => {
-  return (me: Me, at: string, id: string, before: unknown, after: unknown) => {
+  return (uuid: () => string, me: Me, at: string, id: string, before: unknown, after: unknown) => {
     return sql(
       `INSERT INTO ${table}(id,residence_id,${column},actor_id,before_json,after_json,created_at) VALUES(?,?,?,?,?,?,?)`,
-      crypto.randomUUID(),
+      uuid(),
       me.residenceId,
       id,
       me.id,
-      before === null ? null : JSON.stringify(before),
-      JSON.stringify(after),
+      before === null ? null : toJson(before),
+      toJson(after),
       at,
     )
   }
@@ -48,7 +50,7 @@ const entryChange = change('revenue_entry_changes', 'entry_id')
 const sourceNameTaken = onViolation('UNIQUE constraint failed: revenue_sources.', () => new RevenueSourceNameTaken())
 const periodTaken = onViolation('UNIQUE constraint failed: revenue_entries.', () => new RevenuePeriodTaken())
 
-type SourceVat = { readonly vat_mode: VatMode; readonly vat_rate: number | null }
+type SourceVat = Pick<typeof RevenueSource.Type, 'vat_mode' | 'vat_rate'>
 const checkVat = Effect.fn('Revenue.checkVat')(function* (input: SourceVat) {
   if (input.vat_mode === 'ttc' && input.vat_rate === null)
     return yield* new InvalidInput({ message: 'Choisissez le taux de TVA d’une source saisie TTC.' })
@@ -56,18 +58,15 @@ const checkVat = Effect.fn('Revenue.checkVat')(function* (input: SourceVat) {
     return yield* new InvalidInput({ message: 'Une source saisie HT n’a pas de taux de TVA.' })
 })
 
-const notFuture = Effect.fn('Revenue.notFuture')(function* (period: string) {
-  if (period > (yield* currentDay).slice(0, 7))
-    return yield* new InvalidInput({ message: 'Le mois saisi ne peut pas être dans le futur.' })
-})
-
-interface ListQuery {
-  readonly month: string
-  readonly pending?: 'true'
-  readonly page?: number
-}
+type ListQuery = Schema.Struct<typeof RevenueListQuery>['Type']
 
 const make = Effect.gen(function* () {
+  const ids = yield* Ids
+  const dates = yield* Dates
+  const notFuture = Effect.fn('Revenue.notFuture')(function* (period: string) {
+    if (period > (yield* dates.today).slice(0, 7))
+      return yield* new InvalidInput({ message: 'Le mois saisi ne peut pas être dans le futur.' })
+  })
   const db = yield* Sql
 
   const find = Effect.fn('Revenue.find')(function* (id: string) {
@@ -129,7 +128,7 @@ const make = Effect.gen(function* () {
     const row = yield* db.first<RevenueSource>(
       sql(
         `SELECT ${sourceFields} FROM revenue_sources s WHERE s.id=?2 AND s.residence_id=?3`,
-        (yield* currentDay).slice(0, 7),
+        (yield* dates.today).slice(0, 7),
         id,
         me.residenceId,
       ),
@@ -141,7 +140,7 @@ const make = Effect.gen(function* () {
   const create = Effect.fn('Revenue.create')(function* (input: typeof RevenueSourceInput.Type) {
     const me = yield* manager
     yield* checkVat(input)
-    const id = crypto.randomUUID()
+    const id = ids.uuid()
     yield* db
       .batch([
         sql(
@@ -153,7 +152,7 @@ const make = Effect.gen(function* () {
           input.vat_mode,
           input.vat_rate,
         ),
-        sourceChange(me, yield* now, id, null, input),
+        sourceChange(ids.uuid, me, yield* dates.now, id, null, input),
       ])
       .pipe(sourceNameTaken)
     return { ok: true }
@@ -173,7 +172,7 @@ const make = Effect.gen(function* () {
           id,
           me.residenceId,
         ),
-        sourceChange(me, yield* now, id, before, input),
+        sourceChange(ids.uuid, me, yield* dates.now, id, before, input),
       ])
       .pipe(sourceNameTaken)
     return { ok: true }
@@ -203,8 +202,8 @@ const make = Effect.gen(function* () {
   const record = Effect.fn('Revenue.record')(function* (id: string, input: typeof RevenueEntryInput.Type) {
     const { me, before: current } = yield* find(id)
     yield* notFuture(input.period)
-    const entryId = crypto.randomUUID(),
-      at = yield* now,
+    const entryId = ids.uuid(),
+      at = yield* dates.now,
       vat = vatBreakdown(input.amount_cents, current.vat_mode, current.vat_rate)
     yield* db
       .batch([
@@ -224,7 +223,7 @@ const make = Effect.gen(function* () {
           me.id,
           at,
         ),
-        entryChange(me, at, entryId, null, { ...input, ...vat }),
+        entryChange(ids.uuid, me, at, entryId, null, { ...input, ...vat }),
       ])
       .pipe(periodTaken)
     return { ok: true }
@@ -247,7 +246,7 @@ const make = Effect.gen(function* () {
     )
     if (!before) return yield* new RevenueEntryNotFound()
     yield* notFuture(input.period)
-    const at = yield* now,
+    const at = yield* dates.now,
       vat = vatBreakdown(input.amount_cents, current.vat_mode, current.vat_rate)
     yield* db
       .batch([
@@ -266,7 +265,7 @@ const make = Effect.gen(function* () {
           entryId,
           me.residenceId,
         ),
-        entryChange(me, at, entryId, before, { ...input, ...vat }),
+        entryChange(ids.uuid, me, at, entryId, before, { ...input, ...vat }),
       ])
       .pipe(periodTaken)
     return { ok: true }

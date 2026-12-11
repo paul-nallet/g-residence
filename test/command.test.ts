@@ -1,3 +1,4 @@
+import { Search } from 'lucide'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
@@ -20,7 +21,7 @@ const item = (id: string, title: string): CommandItem => {
   return {
     id,
     title,
-    icon: 'search',
+    icon: Search,
     actions: [{ kind: 'open', id: 'open', title: 'Ouvrir', href: '#x/' + id }],
   }
 }
@@ -28,7 +29,7 @@ const plugin = (id: string, titles: readonly string[], extra: Partial<CommandPlu
   return {
     id,
     title: id,
-    icon: 'search',
+    icon: Search,
     isAvailable: () => true,
     search: query => titles.filter(title => matches(query, title)).map(title => item(title, title)),
     ...extra,

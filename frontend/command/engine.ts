@@ -1,9 +1,12 @@
+import { Search } from 'lucide'
+
 import type {
   CommandAction,
   CommandCheck,
   CommandContext,
   CommandField,
   CommandForm,
+  CommandGroup,
   CommandItem,
   CommandPlugin,
   CommandValues,
@@ -79,7 +82,7 @@ export const rootView = (plugins: readonly CommandPlugin[], context: CommandCont
     id: 'root',
     kind: 'list',
     title: 'Recherche',
-    icon: 'search',
+    icon: Search,
     placeholder: 'Rechercher une rubrique, un lot, un article, une commande…',
     search: async query => {
       if (!query.trim())
@@ -100,10 +103,16 @@ export const rootView = (plugins: readonly CommandPlugin[], context: CommandCont
           },
         ]
       }
-      const results = await Promise.all(available.map(plugin => pluginItems(plugin, query, context, false)))
-      return available
-        .map((plugin, index) => ({ title: plugin.title, items: results[index] ?? [] }))
-        .filter(group => group.items.length > 0)
+      const pending = available.map(plugin => {
+        return { title: plugin.title, items: pluginItems(plugin, query, context, false) }
+      })
+      const groups: CommandGroup[] = []
+      for (const group of pending) {
+        // oxlint-disable-next-line no-await-in-loop -- les recherches sont déjà lancées en parallèle
+        const items = await group.items
+        if (items.length > 0) groups.push({ title: group.title, items })
+      }
+      return groups
     },
   }
 }
@@ -171,7 +180,14 @@ export const formView = (
       const next = { ...values, [field.id]: input }
       const nextStep = (): CommandAction => {
         if (!isValid)
-          return { kind: 'run', id: 'invalid', title: 'Valider', run: () => Promise.reject(new Error(text)) }
+          return {
+            kind: 'run',
+            id: 'invalid',
+            title: 'Valider',
+            run: async () => {
+              throw new Error(text)
+            },
+          }
         if (isLast) return { kind: 'run', id: 'submit', title: 'Valider', run: () => form.submit(next) }
         return { kind: 'push', id: 'next', title: 'Suivant', view: formView(item, action, form, index + 1, next) }
       }

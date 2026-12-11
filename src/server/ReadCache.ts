@@ -1,8 +1,13 @@
+import { Schema } from 'effect'
+
 import { Session } from '../api/Api.ts'
-import { tokenDigest } from '../services/Accounts.ts'
 import { sql, type DatabasePort } from '../services/Database.ts'
 
-export type CachedResponse = { readonly body: string; readonly headers: readonly (readonly [string, string])[] }
+export const CachedResponse = Schema.Struct({
+  body: Schema.String,
+  headers: Schema.Array(Schema.Tuple([Schema.String, Schema.String])),
+})
+export type CachedResponse = typeof CachedResponse.Type
 export interface ReadCachePort {
   get(key: string): CachedResponse | undefined
   set(key: string, value: CachedResponse): void
@@ -52,6 +57,12 @@ const withCacheHeader = (headers: CachedResponse['headers'], state: 'hit' | 'mis
   const result = new Headers(headers.map(([name, value]) => [name, value]))
   result.set('x-cache', state)
   return result
+}
+
+const encoder = new TextEncoder()
+const tokenDigest = async (token: string) => {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(token)))
+  return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
 }
 
 export const withReadCache = (

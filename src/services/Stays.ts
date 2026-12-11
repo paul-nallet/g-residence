@@ -1,11 +1,12 @@
 import { Context, Effect, Layer } from 'effect'
 
+import { Ids } from './Ids.ts'
+import { Dates } from './Dates.ts'
 import { auditStatement } from './History.ts'
 import { LotNotFound } from '../domain/lots.ts'
 import type { Me } from '../domain/accounts.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
-import { currentDay, now } from '../domain/clock.ts'
 import { appointmentInstant, isCivilDate } from '../domain/rules.ts'
 import { onViolation, sql, Sql, type SqlError, type Statement } from './Database.ts'
 import {
@@ -42,6 +43,8 @@ const stayViolations = <A, E, R>(self: Effect.Effect<A, E | SqlError, R>) => {
 }
 
 const make = Effect.gen(function* () {
+  const ids = yield* Ids
+  const dates = yield* Dates
   const db = yield* Sql
   const write = (statements: Statement[]) => stayViolations(db.batch(statements))
 
@@ -80,7 +83,7 @@ const make = Effect.gen(function* () {
       return yield* new DepartureFromNotice()
     if (input.planned_end && input.planned_end <= input.planned_start)
       return yield* new InvalidInput({ message: 'La sortie prévue doit suivre l’entrée prévue.' })
-    const stayId = before?.id ?? crypto.randomUUID()
+    const stayId = before?.id ?? ids.uuid()
     yield* write([
       before
         ? sql(
@@ -102,7 +105,7 @@ const make = Effect.gen(function* () {
             input.planned_start,
             input.planned_end,
           ),
-      auditStatement(me, yield* now, lotId, before ? 'Séjour corrigé' : 'Séjour créé', before, {
+      auditStatement(ids.uuid, me, yield* dates.now, lotId, before ? 'Séjour corrigé' : 'Séjour créé', before, {
         id: stayId,
         ...input,
       }),
@@ -127,19 +130,19 @@ const make = Effect.gen(function* () {
     const me = yield* manager
     const before = yield* findStay(me, id)
     if (before.cancelled) return yield* new StayCancelled()
-    const at = yield* now
+    const at = yield* dates.now
     if (input.action === 'cancel') {
       if (before.actual_start) return yield* new StayStarted()
       yield* write([
         sql('UPDATE stays SET cancelled=1 WHERE id=? AND residence_id=?', id, me.residenceId),
         sql("UPDATE inspections SET status='cancelled' WHERE stay_id=? AND status='planned'", id),
         sql('UPDATE notices SET withdrawn=1 WHERE stay_id=?', id),
-        auditStatement(me, at, before.lot_id, 'Séjour annulé', before, { id, cancelled: true }),
+        auditStatement(ids.uuid, me, at, before.lot_id, 'Séjour annulé', before, { id, cancelled: true }),
       ])
       return { ok: true }
     }
     if (!isCivilDate(input.date)) return yield* new InvalidInput({ message: 'Date invalide.' })
-    if (input.date > (yield* currentDay))
+    if (input.date > (yield* dates.today))
       return yield* new InvalidInput({ message: 'Une réalisation ne peut pas être datée dans le futur.' })
     if (input.action === 'exit' && (!before.actual_start || input.date < before.actual_start))
       return yield* new InvalidInput({ message: 'Confirmez l’entrée avant la sortie et vérifiez les dates.' })
@@ -157,6 +160,7 @@ const make = Effect.gen(function* () {
         me.residenceId,
       ),
       auditStatement(
+        ids.uuid,
         me,
         at,
         before.lot_id,
@@ -176,12 +180,12 @@ const make = Effect.gen(function* () {
   ) {
     const stay = yield* activeStay(me, stayId)
     if (
-      input.received_on > (yield* currentDay) ||
+      input.received_on > (yield* dates.today) ||
       input.departure_on < input.received_on ||
       input.departure_on <= (stay.actual_start ?? stay.planned_start)
     )
       return yield* new InvalidInput({ message: 'Vérifiez la réception et le départ du préavis.' })
-    const noticeId = before?.id ?? crypto.randomUUID()
+    const noticeId = before?.id ?? ids.uuid()
     yield* write([
       before
         ? sql(
@@ -202,7 +206,7 @@ const make = Effect.gen(function* () {
             input.comment,
           ),
       sql('UPDATE stays SET planned_end=? WHERE id=?', input.departure_on, stayId),
-      auditStatement(me, yield* now, stay.lot_id, before ? 'Préavis corrigé' : 'Préavis reçu', before, {
+      auditStatement(ids.uuid, me, yield* dates.now, stay.lot_id, before ? 'Préavis corrigé' : 'Préavis reçu', before, {
         id: noticeId,
         ...input,
       }),
@@ -233,7 +237,7 @@ const make = Effect.gen(function* () {
     yield* write([
       sql('UPDATE notices SET withdrawn=1 WHERE id=?', id),
       sql('UPDATE stays SET planned_end=? WHERE id=?', notice.previous_end, notice.stay_id),
-      auditStatement(me, yield* now, stay.lot_id, 'Préavis retiré', notice, { id, withdrawn: true }),
+      auditStatement(ids.uuid, me, yield* dates.now, stay.lot_id, 'Préavis retiré', notice, { id, withdrawn: true }),
     ])
     return { ok: true }
   })
@@ -253,9 +257,9 @@ const make = Effect.gen(function* () {
       })
     const completed = input.status === 'done' ? (input.completed_on ?? '') : null
     if (completed !== null && !isCivilDate(completed)) return yield* new InvalidInput({ message: 'Date invalide.' })
-    if (completed && completed > (yield* currentDay))
+    if (completed && completed > (yield* dates.today))
       return yield* new InvalidInput({ message: 'La réalisation ne peut pas être dans le futur.' })
-    const inspectionId = before?.id ?? crypto.randomUUID()
+    const inspectionId = before?.id ?? ids.uuid()
     yield* write([
       before
         ? sql(
@@ -280,7 +284,7 @@ const make = Effect.gen(function* () {
             completed,
             input.comment,
           ),
-      auditStatement(me, yield* now, stay.lot_id, inspectionAction(input.status, !!before), before, {
+      auditStatement(ids.uuid, me, yield* dates.now, stay.lot_id, inspectionAction(input.status, !!before), before, {
         id: inspectionId,
         ...input,
         starts_at: instant,

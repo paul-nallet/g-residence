@@ -5,33 +5,27 @@
   "scripts": {
     "dev": "pnpm db:local && pnpm build && wrangler dev --port 8790",
     "frontend": "vite --host 127.0.0.1 --port 5174",
-    "build": "vite build",
-    "typecheck": "tsc --noEmit",
+    "build": "panda codegen --silent && vite build",
+    "typecheck": "panda codegen --silent && tsc --noEmit",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "test": "node --test \"test/**/*.test.ts\"",
+    "test": "node --import ./test/helpers/resolve.ts --test \"test/**/*.test.ts\" \"frontend/**/*.test.ts\"",
     "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && wrangler deploy --dry-run",
-    "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",
     "types": "wrangler types",
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:seed": "node scripts/seed.ts",
     "db:seed:reset": "node scripts/seed.ts --reset",
     "lint:fix": "oxlint --fix && oxfmt",
     "plan": "alchemy plan --stage production",
-    "ci:secrets": "alchemy deploy --config stacks/github.ts --profile admin --stage production"
+    "ci:secrets": "alchemy deploy --config stacks/github.ts --profile admin --stage production",
+    "prepare": "panda codegen --silent",
+    "gen:api": "node scripts/generate-ui-api.ts && oxfmt frontend/api"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
-    "@astryxdesign/cli": "^0.7.17",
-    "@astryxdesign/core": "^0.7.17",
-    "@astryxdesign/theme-neutral": "^0.7.17",
-    "@stylexjs/stylex": "^0.19.2",
     "effect": "^4.2.0",
-    "lucide-react": "^1.87.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "recharts": "^3.11.3",
+    "lucide": "^1.89.0",
     "vite": "^8.4.1"
   },
   "devDependencies": {
@@ -39,20 +33,19 @@
     "@alchemy.run/github": "2.0.0-beta.88",
     "@effect/platform-node": "4.2.1",
     "@julr/tooling-configs": "^6.4.0",
+    "@pandacss/dev": "^2.6.0",
+    "@pandacss/preset-base": "2.6.0",
+    "@pandacss/preset-panda": "2.6.0",
     "@types/node": "^22.20.7",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
     "alchemy": "2.0.0-beta.88",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
+    "oxlint-plugin-effect": "0.32.4",
     "typescript": "^7.0.2",
     "wrangler": "^4.170.0"
   },
   "engines": {
     "node": ">=24.11.1"
   },
-  "packageManager": "pnpm@12.28.0",
-  "astryx": {
-    "theme": "@astryxdesign/theme-neutral"
-  }
+  "packageManager": "pnpm@12.28.0"
 }

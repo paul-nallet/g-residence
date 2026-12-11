@@ -1,7 +1,9 @@
+import { toJson } from '../domain/json.ts'
 import type { Me } from '../domain/accounts.ts'
 import { sql, type Statement } from './Database.ts'
 
 export const auditStatement = (
+  uuid: () => string,
   me: Me,
   at: string,
   lotId: string,
@@ -11,13 +13,13 @@ export const auditStatement = (
 ): Statement => {
   return sql(
     'INSERT INTO history(id,residence_id,lot_id,actor_id,action,before_json,after_json,created_at) VALUES(?,?,?,?,?,?,?,?)',
-    crypto.randomUUID(),
+    uuid(),
     me.residenceId,
     lotId,
     me.id,
     action,
-    before === null ? null : JSON.stringify(before),
-    JSON.stringify(after),
+    before === null ? null : toJson(before),
+    toJson(after),
     at,
   )
 }

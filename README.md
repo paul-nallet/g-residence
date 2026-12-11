@@ -1,6 +1,6 @@
 # GResidence
 
-Gestionnaire d’une résidence étudiante : comptes, lots, séjours, préavis, états des lieux, calendrier, bilan hebdomadaire, relevés des compteurs des communs, stocks, ménage, chiffre d’affaires des prestations et suivi technique. React, Astryx Neutral, Effect et Workers avec D1 local.
+Gestionnaire d’une résidence étudiante : comptes, lots, séjours, préavis, états des lieux, calendrier, bilan hebdomadaire, relevés des compteurs des communs, stocks, ménage, chiffre d’affaires des prestations et suivi technique. effect/ui, Panda CSS, Effect et Workers avec D1 local.
 
 ## Démarrer
 

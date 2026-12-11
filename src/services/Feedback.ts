@@ -1,11 +1,14 @@
 import { Context, Effect, Layer } from 'effect'
 
-import { now } from '../domain/clock.ts'
+import { Ids } from './Ids.ts'
+import { Dates } from './Dates.ts'
 import { sql, Sql } from './Database.ts'
 import { CurrentUser } from '../domain/CurrentUser.ts'
 import { type FeedbackEntry, type FeedbackInput, type FeedbackKind, PAGE_SIZE } from '../domain/feedback.ts'
 
 const make = Effect.gen(function* () {
+  const ids = yield* Ids
+  const dates = yield* Dates
   const db = yield* Sql
 
   const list = Effect.fn('Feedback.list')(function* (query: { kind?: FeedbackKind; page?: number }) {
@@ -37,12 +40,12 @@ const make = Effect.gen(function* () {
     yield* db.batch([
       sql(
         'INSERT INTO feedback(id,residence_id,kind,message,author_id,created_at) VALUES(?,?,?,?,?,?)',
-        crypto.randomUUID(),
+        ids.uuid(),
         me.residenceId,
         input.kind,
         input.message,
         me.id,
-        yield* now,
+        yield* dates.now,
       ),
     ])
     return { ok: true }

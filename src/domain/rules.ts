@@ -1,28 +1,27 @@
+import { DateTime, Option } from 'effect'
+
 export const TIMEZONE = 'Europe/Paris'
 
+const parisZone = { timeZone: TIMEZONE }
+const parseInstant = (value: string) => Option.getOrUndefined(DateTime.make(value))
+
 export const isCivilDate = (value: string) => {
-  return (
-    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    Number.isFinite(Date.parse(value)) &&
-    new Date(value).toISOString().slice(0, 10) === value
-  )
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(value) ? parseInstant(value) : undefined
+  return parsed !== undefined && DateTime.formatIsoDate(parsed) === value
 }
 export const addDays = (value: string, days: number) => {
-  return new Date(Date.parse(value) + days * 86400000).toISOString().slice(0, 10)
+  return DateTime.formatIsoDate(DateTime.add(DateTime.makeUnsafe(value), { days }))
 }
-export const parisDate = (instant: string | Date) => {
-  return new Intl.DateTimeFormat('fr-CA', {
-    timeZone: TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(instant))
+export const parisDate = (instant: DateTime.DateTime.Input) => {
+  return DateTime.formatIsoDate(DateTime.makeZonedUnsafe(instant, parisZone))
 }
-export const today = () => parisDate(new Date())
-export const monday = (value: string) => addDays(value, -(new Date(value).getUTCDay() + 6) % 7)
+export const today = () => parisDate(DateTime.nowUnsafe())
+export const monday = (value: string) => {
+  return addDays(value, -(DateTime.getPartUtc(DateTime.makeUnsafe(value), 'weekDay') + 6) % 7)
+}
 export const parisTime = (instant: string) => {
   return new Intl.DateTimeFormat('fr-FR', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit' }).format(
-    new Date(instant),
+    DateTime.toDateUtc(DateTime.makeUnsafe(instant)),
   )
 }
 export const isLocalDateTime = (value: string) => {
@@ -38,10 +37,12 @@ export const appointmentInstant = (local: string) => {
     minute: '2-digit',
     hourCycle: 'h23',
   })
-  const candidates = [1, 2]
-    .map(offset => new Date(Date.parse(local + 'Z') - offset * 3600000))
-    .filter(date => Number.isFinite(date.getTime()) && formatter.format(date).replace(' ', 'T') === local)
-  return candidates.length === 1 ? candidates[0]!.toISOString() : undefined
+  const naive = parseInstant(local + 'Z')
+  if (!naive) return undefined
+  const [only, ...others] = [1, 2]
+    .map(offset => DateTime.subtract(naive, { hours: offset }))
+    .filter(instant => formatter.format(DateTime.toDateUtc(instant)).replace(' ', 'T') === local)
+  return only && others.length === 0 ? DateTime.formatIso(only) : undefined
 }
 export const excelCell = (value: string) => {
   const flat = value.replace(/[\t\r\n]+/g, ' ')
@@ -53,16 +54,9 @@ export const toTSV = (rows: ReadonlyArray<ReadonlyArray<string>>) => {
   return rows.map(row => row.map(excelCell).join('\t')).join('\r\n')
 }
 
-export const monthLast = (date: string) => {
-  const d = new Date(date)
-  d.setUTCMonth(d.getUTCMonth() + 1, 0)
-  return d.toISOString().slice(0, 10)
-}
+export const monthLast = (date: string) => DateTime.formatIsoDate(DateTime.endOf(DateTime.makeUnsafe(date), 'month'))
 export const shiftMonth = (date: string, amount: number) => {
-  const d = new Date(date)
-  d.setUTCDate(1)
-  d.setUTCMonth(d.getUTCMonth() + amount)
-  return d.toISOString().slice(0, 10)
+  return DateTime.formatIsoDate(DateTime.add(DateTime.startOf(DateTime.makeUnsafe(date), 'month'), { months: amount }))
 }
 
 export const consumptionYear = (year: number, readings: ReadonlyArray<{ observed_on: string; value: number }>) => {
@@ -72,7 +66,7 @@ export const consumptionYear = (year: number, readings: ReadonlyArray<{ observed
     const to = sorted.findLast(reading => reading.observed_on.startsWith(month))
     const from = sorted.findLast(reading => reading.observed_on < month + '-01')
     const period = to && from ? sorted.slice(sorted.indexOf(from), sorted.indexOf(to) + 1) : []
-    const reset = period.some((reading, position) => position > 0 && reading.value < period[position - 1]!.value)
+    const reset = period.some((reading, position) => position > 0 && reading.value < (period[position - 1]?.value ?? 0))
     const value = to && from && !reset ? Math.round((to.value - from.value) * 1e6) / 1e6 : null
     return { month, value, from: to && from ? from.observed_on : null, to: to?.observed_on ?? null, reset }
   })

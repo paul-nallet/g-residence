@@ -1,21 +1,46 @@
-import type {
-  CleaningItem,
+import { Schema } from 'effect'
+
+import {
+  type CleaningItem,
   CleaningItemKind,
   CleaningItemState,
-  CleaningTaskDetail,
+  type CleaningTaskDetail,
 } from '../../src/domain/cleaning.ts'
 
-type Base = { id: string; taskId: string; at: string }
-export type CleaningOp =
-  | (Base & { kind: 'item'; itemId: string; state: CleaningItemState; note: string })
-  | (Base & { kind: 'checkAll'; itemKind: CleaningItemKind })
-  | (Base & { kind: 'finish'; report: string })
-  | (Base & { kind: 'comment'; body: string })
-export type NewCleaningOp = CleaningOp extends infer Op
-  ? Op extends CleaningOp
-    ? Omit<Op, 'id' | 'at'> & { id?: string }
-    : never
-  : never
+const opFields = {
+  item: { kind: Schema.Literal('item'), itemId: Schema.String, state: CleaningItemState, note: Schema.String },
+  checkAll: { kind: Schema.Literal('checkAll'), itemKind: CleaningItemKind },
+  finish: { kind: Schema.Literal('finish'), report: Schema.String },
+  comment: { kind: Schema.Literal('comment'), body: Schema.String },
+} as const
+const base = { id: Schema.String, taskId: Schema.String, at: Schema.String }
+const fresh = { id: Schema.optionalKey(Schema.String), taskId: Schema.String }
+
+export const CleaningOp = Schema.Union([
+  Schema.Struct({ ...base, ...opFields.item }),
+  Schema.Struct({ ...base, ...opFields.checkAll }),
+  Schema.Struct({ ...base, ...opFields.finish }),
+  Schema.Struct({ ...base, ...opFields.comment }),
+])
+export type CleaningOp = typeof CleaningOp.Type
+export const NewCleaningOp = Schema.Union([
+  Schema.Struct({ ...fresh, ...opFields.item }),
+  Schema.Struct({ ...fresh, ...opFields.checkAll }),
+  Schema.Struct({ ...fresh, ...opFields.finish }),
+  Schema.Struct({ ...fresh, ...opFields.comment }),
+])
+export type NewCleaningOp = typeof NewCleaningOp.Type
+export const Outbox = Schema.Struct({
+  ops: Schema.Array(CleaningOp),
+  sent: Schema.Array(Schema.Struct({ op: CleaningOp, at: Schema.Number })),
+  failed: Schema.Array(Schema.Struct({ op: CleaningOp, message: Schema.String })),
+  flushing: Schema.Boolean,
+})
+export type Outbox = typeof Outbox.Type
+
+export const pendingSince = (box: Outbox, loadedAt: number) => {
+  return [...box.sent.filter(entry => entry.at > loadedAt).map(entry => entry.op), ...box.ops]
+}
 
 const counts = (items: readonly CleaningItem[]) => {
   return {

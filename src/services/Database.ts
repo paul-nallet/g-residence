@@ -1,7 +1,9 @@
 import { Context, Effect, Layer, Schema } from 'effect'
 
-export type Value = string | number | null
-export type Statement = { sql: string; values: Value[] }
+export const Value = Schema.Union([Schema.String, Schema.Number, Schema.Null])
+export type Value = typeof Value.Type
+export const Statement = Schema.Struct({ sql: Schema.String, values: Schema.Array(Value) })
+export type Statement = typeof Statement.Type
 export const sql = (query: string, ...values: Value[]): Statement => ({ sql: query, values })
 const accents = Object.entries({
   a: 'àâäá',
