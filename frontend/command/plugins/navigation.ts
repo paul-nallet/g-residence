@@ -1,3 +1,5 @@
+import { Menu } from 'lucide'
+
 import { matches } from '../engine.ts'
 import { sections } from '../../app/sections.ts'
 import type { CommandContext, CommandItem, CommandPlugin } from '../types.ts'
@@ -16,7 +18,7 @@ const visible = (context: CommandContext) => sections.filter(section => context.
 export const navigationPlugin: CommandPlugin = {
   id: 'navigation',
   title: 'Rubriques',
-  icon: 'menu',
+  icon: Menu,
   isAvailable: () => true,
   search: (query, context) => {
     return visible(context)

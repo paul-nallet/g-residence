@@ -1,6 +1,6 @@
 # 0013 — Migration du front vers effect/ui et Panda CSS
 
-Statut : proposé, 10 décembre 2026. Remplace, une fois achevée, le choix React 19 + Astryx de la décision 0001 pour le front.
+Statut : accepté, 11 décembre 2026. Remplace le choix React 19 + Astryx de la décision 0001 pour le front : la migration est achevée (voir « Bilan »).
 
 ## Besoin
 
@@ -102,3 +102,16 @@ Pour chaque page : mêmes adresses et paramètres, Schemas existants réutilisé
 ## Coûts
 
 Aucun coût Cloudflare supplémentaire : même Worker, mêmes requêtes, toujours un seul sondeur. Le coût est le temps de développement, réparti en une vingtaine de PR livrables séparément.
+
+## Bilan
+
+Migration achevée le 11 décembre 2026 : plus aucune dépendance à React, Astryx, StyleX, recharts ni lucide-react ; la liste de dette d'`oxlint.config.ts` et les plugins `react` sont retirés, `preflight` Panda est activé.
+
+Écarts avec le plan, voulus :
+
+- **Routage** : pas de `Route.union` ni de `BrowserRouter.layerHash`. Les adresses `#rubrique/<id>?…` existantes, leurs paramètres réécrits par `replaceState` et les liens copiés sont repris tels quels par une Subscription du composant racine (`hashChanges` dans `frontend/effect/browser.ts`) ; `frontend/app/routes.ts` associe chaque route à sa page chargée par `Component.lazy`, avec une clé faite du chemin et de la recherche pour remonter la page quand l'adresse change.
+- **Sondeur** : `frontend/effect/sync.ts` reste l'unique sondeur (mêmes intervalles) ; le composant racine s'y abonne par le flux `residenceChanges` et invalide le cache des requêtes.
+- **Stockage local** : `cleaningOffline.ts`, la session gardée hors ligne et le thème utilisent encore `localStorage` ; ces fichiers sont déclarés comme adaptateurs de plateforme dans `oxlint.config.ts`. Le passage à `KeyValueStore` reste à faire dans une PR dédiée.
+- **Besoins des pages** : `Component.lazy` infère des besoins `any` pour les pages ; `frontend/main.ts` les ramène à `Layer.Layer<never>` après avoir fourni le client `Api`, le cache de requêtes et l'hôte navigateur, qui couvrent tous les besoins des pages.
+- **Tests** : `node --test` reste le lanceur ; les composants sont testés par `Story` sans DOM.
+- **Barre d'actions** : le moteur à plugins (`engine.ts`) et ses plugins restent fondés sur des promesses ; le composant `CommandBar.ts` les appelle par des Commands.

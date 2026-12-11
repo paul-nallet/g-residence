@@ -1,5 +1,7 @@
-import { reportReachable } from './network.ts'
-import { call, isNetworkError } from './api.ts'
+import { Effect, Queue, Stream } from 'effect'
+
+import { reportReachable } from '../lib/network.ts'
+import { call, isNetworkError } from '../lib/api.ts'
 
 const ACTIVE_INTERVAL = 10_000
 const IDLE_INTERVAL = 60_000
@@ -83,3 +85,10 @@ export const subscribeToChanges = (listener: () => void) => {
     for (const event of activityEvents) window.removeEventListener(event, onActivity, { capture: true })
   }
 }
+
+export const residenceChanges = Stream.callback<void>(queue => {
+  return Effect.acquireRelease(
+    Effect.sync(() => subscribeToChanges(() => Queue.offerUnsafe(queue, undefined))),
+    stop => Effect.sync(stop),
+  )
+})

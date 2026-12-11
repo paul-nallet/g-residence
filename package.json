@@ -12,7 +12,6 @@
     "format:check": "oxfmt --check",
     "test": "node --import ./test/helpers/resolve.ts --test \"test/**/*.test.ts\" \"frontend/**/*.test.ts\"",
     "check": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && wrangler deploy --dry-run",
-    "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",
     "types": "wrangler types",
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:seed": "node scripts/seed.ts",
@@ -25,15 +24,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
-    "@astryxdesign/cli": "^0.7.17",
-    "@astryxdesign/core": "^0.7.17",
-    "@astryxdesign/theme-neutral": "^0.7.17",
-    "@stylexjs/stylex": "^0.19.2",
     "effect": "^4.2.0",
     "lucide": "^1.89.0",
-    "lucide-react": "^1.87.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
     "vite": "^8.4.1"
   },
   "devDependencies": {
@@ -45,8 +37,6 @@
     "@pandacss/preset-base": "2.6.0",
     "@pandacss/preset-panda": "2.6.0",
     "@types/node": "^22.20.7",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
     "alchemy": "2.0.0-beta.88",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
@@ -57,8 +47,5 @@
   "engines": {
     "node": ">=24.11.1"
   },
-  "packageManager": "pnpm@12.28.0",
-  "astryx": {
-    "theme": "@astryxdesign/theme-neutral"
-  }
+  "packageManager": "pnpm@12.28.0"
 }

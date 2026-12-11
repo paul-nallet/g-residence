@@ -1,4 +1,4 @@
-import { Building2 } from 'lucide-react'
+import { Building2 } from 'lucide'
 
 import { call } from '../../lib/api.ts'
 import type { CommandPlugin } from '../types.ts'

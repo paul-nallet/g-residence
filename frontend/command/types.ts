@@ -1,8 +1,9 @@
-import type { IconName, IconType } from '@astryxdesign/core/Icon'
+import { Schema } from 'effect'
 
+import type { IconNode } from '../components/Icon.ts'
 import type { Me } from '../../src/domain/accounts.ts'
 
-export type CommandIcon = IconType | IconName
+export type CommandIcon = IconNode
 
 export type CommandContext = {
   readonly me: Me
@@ -10,7 +11,8 @@ export type CommandContext = {
 }
 
 export type CommandValues = Readonly<Record<string, string>>
-export type CommandCheck = { readonly isValid: boolean; readonly text: string }
+export const CommandCheck = Schema.Struct({ isValid: Schema.Boolean, text: Schema.String })
+export type CommandCheck = typeof CommandCheck.Type
 
 export type CommandField = {
   readonly id: string
@@ -25,6 +27,7 @@ export type CommandForm = {
   readonly submit: (values: CommandValues) => Promise<string>
 }
 
+// oxlint-disable-next-line gresidence/schema-data -- l’icône est un IconNode de lucide, sans Schema
 type ActionBase = { readonly id: string; readonly title: string; readonly icon?: CommandIcon | undefined }
 export type CommandAction = ActionBase &
   (
@@ -34,6 +37,7 @@ export type CommandAction = ActionBase &
     | { readonly kind: 'run'; readonly run: () => Promise<string> }
   )
 
+// oxlint-disable-next-line gresidence/schema-data -- porte des actions avec fonctions, inexprimables en Schema
 export type CommandItem = {
   readonly id: string
   readonly title: string
@@ -43,6 +47,7 @@ export type CommandItem = {
   readonly actions: readonly [CommandAction, ...CommandAction[]]
 }
 
+// oxlint-disable-next-line gresidence/schema-data -- regroupe des CommandItem porteurs de fonctions
 export type CommandGroup = { readonly title: string; readonly items: readonly CommandItem[] }
 
 export type CommandView = {

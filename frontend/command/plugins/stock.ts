@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Package, PackagePlus } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, ClipboardCheck, Package, PackagePlus } from 'lucide'
 
 import { call } from '../../lib/api.ts'
 import { today } from '../../../src/domain/rules.ts'

@@ -6,7 +6,7 @@ const pair = (light: string, dark: string) => ({ value: `light-dark(${light}, ${
 
 export default defineConfig({
   presets: ['@pandacss/preset-base', '@pandacss/preset-panda'],
-  preflight: false,
+  preflight: true,
   include: ['./frontend/**/*.ts'],
   exclude: ['./frontend/**/*.test.ts'],
   outdir: 'styled-system',
@@ -28,6 +28,8 @@ export default defineConfig({
   staticCss: { recipes: '*' },
   globalCss: {
     ':root': { colorScheme: 'light dark' },
+    'html, body, #root': { height: '100%' },
+    'body': { margin: '0', bg: 'bg.body', color: 'fg', fontFamily: 'body', fontSize: 'sm', lineHeight: '1.5' },
     ':root[data-theme=light]': { colorScheme: 'light' },
     ':root[data-theme=dark]': { colorScheme: 'dark' },
   },
@@ -77,6 +79,11 @@ export default defineConfig({
           'dialog': { value: '560px' },
           'dialog.wide': { value: '760px' },
           'auth': { value: '400px' },
+          'sidebar': { value: '240px' },
+          'sidebar.collapsed': { value: '56px' },
+          'studio': { value: '400px' },
+          'palette': { value: '640px' },
+          'topbar': { value: '56px' },
         },
       },
       semanticTokens: {

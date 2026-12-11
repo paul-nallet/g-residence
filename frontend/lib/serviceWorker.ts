@@ -7,6 +7,7 @@ export const registerServiceWorker = () => {
       .then(registration => {
         const urls = performance.getEntriesByType('resource').map(entry => entry.name)
         registration.active?.postMessage({ type: 'cache', urls })
+        return registration
       })
       .catch(() => undefined)
   })

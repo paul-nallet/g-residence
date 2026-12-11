@@ -1,15 +1,22 @@
-import { checkForChanges } from './sync.ts'
+import { Schema } from 'effect'
+
 import { call, isNetworkError } from './api.ts'
+import { checkForChanges } from '../effect/sync.ts'
 import { isReachable, reportReachable, subscribeToNetwork } from './network.ts'
-import type { CleaningDay, CleaningTaskDetail } from '../../src/domain/cleaning.ts'
-import { type CleaningOp, isSatisfied, type NewCleaningOp, type Outbox } from './cleaningOps.ts'
+import { CleaningDay, type CleaningTaskDetail } from '../../src/domain/cleaning.ts'
+import { CleaningOp, isSatisfied, type NewCleaningOp, type Outbox } from './cleaningOps.ts'
 
 const PREFIX = 'gresidence:offline:'
 const KEPT_DAYS = 4
 
-type Snapshot = { day: CleaningDay; savedAt: string }
-type Failure = { op: CleaningOp; message: string }
-type Stored = { days: Record<string, Snapshot>; ops: CleaningOp[]; failed: Failure[] }
+const Snapshot = Schema.Struct({ day: CleaningDay, savedAt: Schema.String })
+const Failure = Schema.Struct({ op: CleaningOp, message: Schema.String })
+const Stored = Schema.Struct({
+  days: Schema.Record(Schema.String, Snapshot),
+  ops: Schema.Array(CleaningOp),
+  failed: Schema.Array(Failure),
+})
+type Stored = typeof Stored.Type
 export type { Outbox }
 
 const empty = (): Stored => ({ days: {}, ops: [], failed: [] })
@@ -155,8 +162,10 @@ export const clearOffline = () => {
 const saveDay = (userId: string, day: CleaningDay) => {
   open(userId)
   const days = { ...stored.days, [day.day]: { day, savedAt: new Date().toISOString() } }
-  const kept = Object.keys(days).sort().slice(-KEPT_DAYS)
-  stored = { ...stored, days: Object.fromEntries(kept.map(key => [key, days[key]!])) }
+  const kept = Object.entries(days)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-KEPT_DAYS)
+  stored = { ...stored, days: Object.fromEntries(kept) }
   persist()
 }
 

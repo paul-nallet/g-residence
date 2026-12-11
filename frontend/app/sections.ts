@@ -11,7 +11,7 @@ import {
   Wrench,
   FileSpreadsheet,
   Lightbulb,
-} from 'lucide-react'
+} from 'lucide'
 
 export const navGroups = [
   { id: 'home', title: 'Accueil', isHeaderHidden: true },
