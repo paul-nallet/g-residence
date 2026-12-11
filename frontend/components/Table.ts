@@ -32,6 +32,15 @@ const cellAttrs = <Row, M>(column: Column<Row, M>) => {
   }
 }
 
+const bodyCellAttrs = <Row, M>(column: Column<Row, M>, index: number) => {
+  return {
+    ...cellAttrs(column),
+    'data-label': column.header,
+    ...(index === 0 ? { 'data-primary': '' } : {}),
+    ...(column.key === 'actions' ? { 'data-actions': '' } : {}),
+  }
+}
+
 export const DataTable = <Row, M>(h: Html.H<M>, options: TableOptions<Row, M>) => {
   const parts = table()
   const columns = options.columns.filter(column => !column.hidden)
@@ -62,8 +71,12 @@ export const DataTable = <Row, M>(h: Html.H<M>, options: TableOptions<Row, M>) =
               ...(extra ? { 'data-expanded-row': '' } : {}),
             })
           const main = (press === undefined ? base : base.on('click', press)).children(
-            columns.map(column => {
-              return h.td.key(column.key).class(parts.cell).attrs(cellAttrs(column)).children(column.cell(row))
+            columns.map((column, index) => {
+              return h.td
+                .key(column.key)
+                .class(parts.cell)
+                .attrs(bodyCellAttrs(column, index))
+                .children(column.cell(row))
             }),
           )
           return extra
@@ -72,7 +85,12 @@ export const DataTable = <Row, M>(h: Html.H<M>, options: TableOptions<Row, M>) =
                 h.tr
                   .key(key + ':detail')
                   .class(parts.row)
-                  .children(h.td.class(parts.cell).attr('colspan', String(columns.length)).children(extra)),
+                  .children(
+                    h.td
+                      .class(parts.cell)
+                      .attrs({ 'colspan': String(columns.length), 'data-detail': '' })
+                      .children(extra),
+                  ),
               ]
             : [main]
         }),
