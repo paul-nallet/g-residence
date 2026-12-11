@@ -745,7 +745,6 @@ export const slotRecipes = {
       track: { gridColumn: '1 / -1', height: '1.5', borderRadius: 'full', bg: 'neutral', overflow: 'hidden' },
       indicator: {
         'height': '100%',
-        'width': 'calc(var(--progress, 0) * 1%)',
         'bg': 'accent',
         'borderRadius': 'full',
         'transitionProperty': 'width',

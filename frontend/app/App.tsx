@@ -76,7 +76,7 @@ interface Route {
 
 function cleaningContent({ id, sub, me }: Route) {
   if (id === 'fiches') return sub ? <CleaningTemplateDetail key={sub} id={sub} /> : <CleaningTemplates />
-  return id ? <CleaningTaskDetail key={id} id={id} me={me} /> : <Cleaning me={me} />
+  return id ? <CleaningTaskDetail key={id} id={id} me={me} today={today()} /> : <Cleaning me={me} />
 }
 
 function revenueContent({ id, query }: Route) {

@@ -13,7 +13,9 @@ const cleaning = () => import('../features/Cleaning.tsx')
 export const Auth = effectPage(() => import('../features/auth/Auth.ts').then(module => module.Auth))
 export const Calendar = effectPage(() => import('../features/calendar/Calendar.ts').then(module => module.Calendar))
 export const Cleaning = page(cleaning, 'Cleaning')
-export const CleaningTaskDetail = page(cleaning, 'CleaningTaskDetail')
+export const CleaningTaskDetail = effectPage(() => {
+  return import('../features/cleaning/Task.ts').then(module => module.CleaningTaskDetail)
+})
 export const CleaningTemplateDetail = effectPage(() => {
   return import('../features/cleaning/Templates.ts').then(module => module.CleaningTemplateDetail)
 })
