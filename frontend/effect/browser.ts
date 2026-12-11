@@ -165,6 +165,19 @@ export const watchInstallPrompt = () => {
   window.addEventListener('appinstalled', () => setInstall(null))
 }
 
+export const watchVisualViewport = () => {
+  const viewport = window.visualViewport
+  if (!viewport) return
+  const root = document.documentElement.style
+  const update = () => {
+    root.setProperty('--visual-viewport-top', `${viewport.offsetTop}px`)
+    root.setProperty('--visual-viewport-height', `${viewport.height}px`)
+  }
+  update()
+  viewport.addEventListener('resize', update)
+  viewport.addEventListener('scroll', update)
+}
+
 export const installChanges = listen<boolean>(emit => {
   installListeners.add(emit)
   emit(deferredInstall !== null)

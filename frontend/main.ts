@@ -10,7 +10,7 @@ import { SESSION_EXPIRED } from './lib/api.ts'
 import { ApiClient } from './effect/ApiClient.ts'
 import { checkForChanges } from './effect/sync.ts'
 import { registerServiceWorker } from './lib/serviceWorker.ts'
-import { applyTheme, savedTheme, watchInstallPrompt } from './effect/browser.ts'
+import { applyTheme, savedTheme, watchInstallPrompt, watchVisualViewport } from './effect/browser.ts'
 
 const root = document.querySelector('#root')
 if (!root) throw new Error('Point de montage introuvable.')
@@ -32,6 +32,7 @@ const services = Layer.mergeAll(
 const theme = savedTheme()
 applyTheme(theme)
 watchInstallPrompt()
+watchVisualViewport()
 registerServiceWorker()
 window.addEventListener('vite:preloadError', () => window.location.reload())
 

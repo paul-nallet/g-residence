@@ -435,7 +435,9 @@ export const slotRecipes = {
       },
       viewport: {
         position: 'fixed',
-        inset: '0',
+        insetInline: '0',
+        top: 'var(--visual-viewport-top, 0px)',
+        height: 'var(--visual-viewport-height, 100dvh)',
         display: 'grid',
         placeItems: 'center',
         padding: '4',
@@ -448,7 +450,7 @@ export const slotRecipes = {
         flexDirection: 'column',
         width: '100%',
         maxWidth: 'dialog',
-        maxHeight: 'calc(100dvh - 2rem)',
+        maxHeight: 'calc(var(--visual-viewport-height, 100dvh) - 2rem)',
         bg: 'bg.popover',
         color: 'fg',
         fontFamily: 'body',
@@ -458,7 +460,7 @@ export const slotRecipes = {
         transitionDuration: 'normal',
         _starting: { opacity: '0', translate: '0 0.5rem' },
         _ending: { opacity: '0', translate: '0 0.5rem' },
-        mdDown: { maxWidth: '100%', maxHeight: '92dvh' },
+        mdDown: { maxWidth: '100%', maxHeight: 'calc(var(--visual-viewport-height, 100dvh) * 0.92)' },
       },
       header: {
         display: 'flex',
