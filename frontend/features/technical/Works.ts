@@ -19,10 +19,10 @@ import { WorkEditor, WorkMoveEditor } from './editors.ts'
 import { instantLabel } from '../../components/Journal.ts'
 import { ActionMenu } from '../../components/ActionMenu.ts'
 import { Feedback, Loading } from '../../components/Feedback.ts'
-import { SelectField, TextField } from '../../components/Fields.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
 import { PriorityFilter, worksQuery, WorksTable } from './WorksTable.ts'
 import { TechnicalOptions, TechnicalWorks } from '../../api/technical.ts'
+import { SelectField, TextField, FieldRow } from '../../components/Fields.ts'
 import { locationChoices, periodLabel, sections, workDestinations, workHref } from './shared.ts'
 import { PAGE_SIZE, WorkFilter, WorkStatus, workStatusLabels, type WorkSummary } from '../../../src/domain/technical.ts'
 
@@ -268,7 +268,7 @@ export const WorksNoDeps = Html.component({
         }),
       ],
       children: [
-        h.div.class(hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-end' })).children(
+        FieldRow(h, 'filters').children(
           TextField(h, {
             key: 'q',
             label: 'Rechercher',

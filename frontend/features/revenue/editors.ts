@@ -6,8 +6,7 @@ import { Text } from '../../components/Text.ts'
 import { Banner } from '../../components/Feedback.ts'
 import { EditorDialog } from '../../components/Dialog.ts'
 import { EditorEvents, savedOr } from '../../effect/editor.ts'
-import { hstack } from '../../../styled-system/patterns/index.js'
-import { SelectField, TextField } from '../../components/Fields.ts'
+import { SelectField, TextField, FieldRow } from '../../components/Fields.ts'
 import { centsText, euroLabel, monthLabel, monthYearLabel, parseCents } from '../../lib/format.ts'
 import { RevenueCorrect, RevenueCreate, RevenueRecord, RevenueUpdate } from '../../api/revenue.ts'
 import {
@@ -224,7 +223,7 @@ export const EntryEditor = Html.component({
         onSubmit: EntryEditorMessage.Submitted(),
         children: [
           Text(h).children(source.name),
-          h.div.class(hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-end' })).children(
+          FieldRow(h).children(
             SelectField(h, {
               key: 'month',
               label: 'Mois',

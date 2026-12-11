@@ -14,10 +14,10 @@ import { Badge, Token } from '../../components/Token.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { List, ListItem } from '../../components/List.ts'
 import { Feedback, Loading } from '../../components/Feedback.ts'
+import { stack } from '../../../styled-system/patterns/index.js'
 import { DataTable, Pagination } from '../../components/Table.ts'
-import { SelectField, TextField } from '../../components/Fields.ts'
 import { Heading, Link, Span, Text } from '../../components/Text.ts'
-import { hstack, stack } from '../../../styled-system/patterns/index.js'
+import { SelectField, TextField, FieldRow } from '../../components/Fields.ts'
 import { TechnicalSupplier, TechnicalSuppliers } from '../../api/technical.ts'
 import { ArchiveFilter, PAGE_SIZE, Supplier } from '../../../src/domain/technical.ts'
 
@@ -77,7 +77,7 @@ export const SuppliersNoDeps = Html.component({
         }),
       ],
       children: [
-        h.div.class(hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-end' })).children(
+        FieldRow(h, 'filters').children(
           TextField(h, {
             key: 'q',
             label: 'Rechercher',

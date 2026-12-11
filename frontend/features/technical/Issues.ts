@@ -15,11 +15,11 @@ import { Link, Span, Text } from '../../components/Text.ts'
 import { pageParam, paramsOf } from '../../effect/params.ts'
 import { PriorityToken, plural } from '../cleaning/status.ts'
 import { Feedback, Loading } from '../../components/Feedback.ts'
+import { stack } from '../../../styled-system/patterns/index.js'
 import { DataTable, Pagination } from '../../components/Table.ts'
-import { SelectField, TextField } from '../../components/Fields.ts'
 import { IssueEditor, priorityOptions, WorkEditor } from './editors.ts'
-import { hstack, stack } from '../../../styled-system/patterns/index.js'
 import { IssueToken, issueLabels, sections, workHref } from './shared.ts'
+import { SelectField, TextField, FieldRow } from '../../components/Fields.ts'
 import { Issue, IssueStatus, PAGE_SIZE } from '../../../src/domain/technical.ts'
 
 const IssueFilter = Schema.Literals(['all', ...IssueStatus.literals])
@@ -112,7 +112,7 @@ export const IssuesNoDeps = Html.component({
         }),
       ],
       children: [
-        h.div.class(hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-end' })).children(
+        FieldRow(h, 'filters').children(
           TextField(h, {
             key: 'q',
             label: 'Rechercher',

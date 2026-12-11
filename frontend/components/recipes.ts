@@ -5,24 +5,27 @@ const focusRing = {
 } as const
 
 const control = {
-  width: '100%',
-  minHeight: 'control.md',
-  paddingInline: '3',
-  paddingBlock: '1.5',
-  borderWidth: '1px',
-  borderStyle: 'solid',
-  borderColor: 'border.strong',
-  borderRadius: 'control',
-  bg: 'bg.surface',
-  color: 'fg',
-  fontFamily: 'body',
-  fontSize: 'sm',
-  lineHeight: '1.4',
-  _coarse: { minHeight: 'control.touch', fontSize: 'md' },
-  _placeholder: { color: 'fg.disabled' },
-  _disabled: { color: 'fg.disabled', bg: 'bg.muted', cursor: 'not-allowed' },
-  _invalid: { borderColor: 'danger' },
-  _focusVisible: { outlineWidth: '2px', outlineStyle: 'solid', outlineColor: 'accent', outlineOffset: '0' },
+  'appearance': 'none',
+  'width': '100%',
+  'minWidth': '0',
+  'minHeight': 'control.md',
+  'paddingInline': '3',
+  'paddingBlock': '1.5',
+  'borderWidth': '1px',
+  'borderStyle': 'solid',
+  'borderColor': 'border.strong',
+  'borderRadius': 'control',
+  'bg': 'bg.surface',
+  'color': 'fg',
+  'fontFamily': 'body',
+  'fontSize': 'sm',
+  'lineHeight': '1.4',
+  '_coarse': { minHeight: 'control.touch', fontSize: 'md' },
+  '_placeholder': { color: 'fg.disabled' },
+  '_disabled': { color: 'fg.disabled', bg: 'bg.muted', cursor: 'not-allowed' },
+  '_invalid': { borderColor: 'danger' },
+  '_focusVisible': { outlineWidth: '2px', outlineStyle: 'solid', outlineColor: 'accent', outlineOffset: '0' },
+  '&::-webkit-date-and-time-value': { textAlign: 'start', minHeight: '1lh' },
 } as const
 
 const tones = {
@@ -109,7 +112,13 @@ export const recipes = {
       kind: {
         text: {},
         area: { minHeight: '24', resize: 'vertical' },
-        select: { appearance: 'auto', paddingInlineEnd: '2' },
+        select: {
+          paddingInlineEnd: '8',
+          cursor: 'pointer',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        },
         search: {},
       },
     },
@@ -228,6 +237,27 @@ export const recipes = {
     className: 'skeleton',
     base: { bg: 'bg.skeleton', borderRadius: 'control', height: '4', width: '100%' },
   }),
+  fieldRow: defineRecipe({
+    className: 'field-row',
+    base: {
+      display: 'flex',
+      flexWrap: 'wrap',
+      alignItems: 'flex-end',
+      gap: '3',
+      mdDown: {
+        'display': 'grid',
+        'gridTemplateColumns': 'repeat(2, minmax(0, 1fr))',
+        '& > :not([data-field])': { gridColumn: '1 / -1' },
+      },
+    },
+    variants: {
+      layout: {
+        filters: {},
+        form: { '& > [data-field]': { flex: '1 1 token(sizes.field.min)' } },
+      },
+    },
+    defaultVariants: { layout: 'form' },
+  }),
 }
 
 export const slotRecipes = {
@@ -282,7 +312,19 @@ export const slotRecipes = {
   }),
   field: defineSlotRecipe({
     className: 'field',
-    slots: ['root', 'label', 'optional', 'description', 'error', 'row', 'group', 'choices', 'groupLabel'],
+    slots: [
+      'root',
+      'label',
+      'optional',
+      'description',
+      'error',
+      'row',
+      'group',
+      'choices',
+      'groupLabel',
+      'select',
+      'chevron',
+    ],
     base: {
       root: { display: 'flex', flexDirection: 'column', gap: '1', minWidth: '0' },
       group: {
@@ -313,6 +355,15 @@ export const slotRecipes = {
       description: { margin: '0', fontSize: 'xs', color: 'fg.muted' },
       error: { margin: '0', fontSize: 'xs', color: 'danger', fontWeight: 'bold' },
       row: { display: 'flex', alignItems: 'center', gap: '2' },
+      select: { position: 'relative', display: 'flex', alignItems: 'center' },
+      chevron: {
+        'position': 'absolute',
+        'insetInlineEnd': '3',
+        'display': 'flex',
+        'color': 'fg.muted',
+        'pointerEvents': 'none',
+        '& svg': { width: '4', height: '4' },
+      },
     },
     variants: {
       hiddenLabel: { true: { label: { srOnly: true } } },

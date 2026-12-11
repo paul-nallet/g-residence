@@ -76,6 +76,7 @@ export default defineConfig({
           'control.md': { value: '36px' },
           'control.lg': { value: '44px' },
           'control.touch': { value: '44px' },
+          'field.min': { value: '12rem' },
           'dialog': { value: '560px' },
           'dialog.wide': { value: '760px' },
           'auth': { value: '400px' },

@@ -10,7 +10,6 @@ import { paramsOf } from '../../effect/params.ts'
 import { CalendarList } from '../../api/calendar.ts'
 import { resultError } from '../../effect/errors.ts'
 import { Span, Text } from '../../components/Text.ts'
-import { TextField } from '../../components/Fields.ts'
 import { Loading } from '../../components/Feedback.ts'
 import { setHashParams } from '../../effect/browser.ts'
 import { Token, Badge } from '../../components/Token.ts'
@@ -19,6 +18,7 @@ import { Segmented } from '../../components/Segmented.ts'
 import { css } from '../../../styled-system/css/index.js'
 import type { Event } from '../../../src/domain/agenda.ts'
 import { MonthPicker } from '../../components/MonthPicker.ts'
+import { TextField, FieldRow } from '../../components/Fields.ts'
 import { calendar } from '../../../styled-system/recipes/index.js'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
 import { addDays, monday, monthLast, shiftMonth } from '../../../src/domain/rules.ts'
@@ -189,7 +189,7 @@ export const CalendarNoDeps = Html.component({
               onEmit: { Picked: ({ month }) => CalendarMessage.PickedMonth({ month }) },
             }),
           ),
-          h.div.class(hstack({ gap: '2', flexWrap: 'wrap', alignItems: 'flex-end' })).children(
+          FieldRow(h, 'filters').children(
             TextField(h, {
               key: 'goto',
               label: 'Aller au',

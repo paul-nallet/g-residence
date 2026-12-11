@@ -18,8 +18,15 @@ import { Checklist, Point, pointsOf } from './checklist.ts'
 import { Heading, Span, Text } from '../../components/Text.ts'
 import { PriorityToken, plural, taskTarget } from './status.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
-import { CheckboxField, CheckboxList, SelectField, TextAreaField, TextField } from '../../components/Fields.ts'
 import { CleaningBulk, CleaningCreate, CleaningMovements, CleaningOrder, CleaningTasks } from '../../api/cleaning.ts'
+import {
+  CheckboxField,
+  CheckboxList,
+  SelectField,
+  TextAreaField,
+  TextField,
+  FieldRow,
+} from '../../components/Fields.ts'
 import {
   agentOptions,
   cleaningTypeOptions,
@@ -287,7 +294,6 @@ export const PlanEditor = Html.component({
         }).key(key)
         return aria ? button.attr('aria-label', aria) : button
       }
-      const row = hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-end' })
       const incomplete = !count || !model.agent || !model.date
       return EditorDialog(h, {
         open: true,
@@ -396,7 +402,7 @@ export const PlanEditor = Html.component({
               onUpdate: value => PlanMessage.Updated({ field: 'agent', value }),
             }),
             noCleaner(options.agents) ? Banner(h, 'warning', noCleanerText) : null,
-            h.div.class(row).children(
+            FieldRow(h).children(
               TextField(h, {
                 key: 'date',
                 label: model.repeat ? 'À partir du' : 'Jour',
@@ -420,7 +426,7 @@ export const PlanEditor = Html.component({
               onToggle: repeat => PlanMessage.ToggledRepeat({ repeat }),
             }),
             model.repeat
-              ? h.div.class(row).children(
+              ? FieldRow(h).children(
                   h.div
                     .class(hstack({ gap: '1', flexWrap: 'wrap' }))
                     .attrs({ 'role': 'group', 'aria-label': 'Jours de répétition' })

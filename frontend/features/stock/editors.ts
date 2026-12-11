@@ -10,8 +10,8 @@ import { Segmented } from '../../components/Segmented.ts'
 import { type Tone, Token } from '../../components/Token.ts'
 import { EditorEvents, savedOr } from '../../effect/editor.ts'
 import { hstack } from '../../../styled-system/patterns/index.js'
-import { CheckboxList, TextField } from '../../components/Fields.ts'
 import { ConfirmDialog, EditorDialog } from '../../components/Dialog.ts'
+import { CheckboxList, TextField, FieldRow } from '../../components/Fields.ts'
 import {
   MAX_ITEM_CATEGORIES,
   MovementKind,
@@ -181,7 +181,7 @@ export const ItemEditor = Html.component({
             onToggle: (name, checked) => ItemEditorMessage.ToggledCategory({ name, checked }),
           }),
           tooMany ? Banner(h, 'error', `${MAX_ITEM_CATEGORIES} catégories au plus par article.`) : null,
-          h.div.class(hstack({ gap: '2', alignItems: 'flex-end', flexWrap: 'wrap' })).children(
+          FieldRow(h).children(
             TextField(h, {
               key: 'new-category',
               label: 'Nouvelle catégorie',

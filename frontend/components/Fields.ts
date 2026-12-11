@@ -1,10 +1,10 @@
-import { Check } from 'lucide'
 import type { View } from 'effect/ui'
 import type { Html } from 'effect/ui/html'
+import { Check, ChevronDown } from 'lucide'
 import { Checkbox, Field, Input, Switch } from 'effect/ui/kit'
 
 import { Icon } from './Icon.ts'
-import { check, field, input } from '../../styled-system/recipes/index.js'
+import { check, field, fieldRow, input } from '../../styled-system/recipes/index.js'
 
 interface FieldBaseOptions {
   readonly key: string
@@ -38,7 +38,7 @@ const fieldFrame = <M, C extends View.Content<M>>(
     props: fieldProps(options),
     view: f => {
       return f
-        .root(h.div.class(parts.root))
+        .root(h.div.class(parts.root).attr('data-field', ''))
         .children(
           f
             .label(h.label.class(parts.label))
@@ -151,8 +151,9 @@ export const SelectField = <M, V extends string>(h: Html.H<M>, options: SelectFi
       .prop('selected', option.value === options.value)
       .children(option.label)
   }
+  const parts = field()
   return fieldFrame(h, options, f => {
-    return f.control(
+    const select = f.control(
       h.select
         .class(input({ kind: 'select' }))
         .attrs(options.required ? { required: '' } : {})
@@ -170,8 +171,11 @@ export const SelectField = <M, V extends string>(h: Html.H<M>, options: SelectFi
             : options.options.map(optionNode),
         ),
     )
+    return h.div.class(parts.select).children(select, h.span.class(parts.chevron).children(Icon(h, ChevronDown)))
   })
 }
+
+export const FieldRow = <M>(h: Html.H<M>, layout: 'filters' | 'form' = 'form') => h.div.class(fieldRow({ layout }))
 
 export interface CheckboxFieldOptions<M> {
   readonly key: string

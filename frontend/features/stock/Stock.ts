@@ -14,10 +14,10 @@ import { Link, Span, Text } from '../../components/Text.ts'
 import { ActionMenu } from '../../components/ActionMenu.ts'
 import { pageParam, paramsOf } from '../../effect/params.ts'
 import { DataTable, Pagination } from '../../components/Table.ts'
-import { SelectField, TextField } from '../../components/Fields.ts'
 import { Banner, Feedback, Loading } from '../../components/Feedback.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
 import { navigate, setCrumb, setHashParams } from '../../effect/browser.ts'
+import { SelectField, TextField, FieldRow } from '../../components/Fields.ts'
 import { MovementKind, PAGE_SIZE, StockItem, StockLevelFilter, StockView } from '../../../src/domain/stock.ts'
 import {
   amount,
@@ -217,7 +217,7 @@ export const StockNoDeps = Html.component({
               ),
             )
           : null,
-        h.div.class(hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-end' })).children(
+        FieldRow(h, 'filters').children(
           TextField(h, {
             key: 'q',
             label: 'Rechercher un article',

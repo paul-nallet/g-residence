@@ -20,8 +20,8 @@ import { pageParam, paramsOf } from '../../effect/params.ts'
 import { Feedback, Loading } from '../../components/Feedback.ts'
 import { navigate, setHashParams } from '../../effect/browser.ts'
 import { DataTable, Pagination } from '../../components/Table.ts'
-import { SelectField, TextField } from '../../components/Fields.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
+import { SelectField, TextField, FieldRow } from '../../components/Fields.ts'
 import { cleanlinessLabels, CleanlinessToken, hasCleanliness } from './status.ts'
 import {
   CleanlinessFilter,
@@ -187,7 +187,7 @@ export const LotsNoDeps = Html.component({
           ]
         : [],
       children: [
-        h.div.class(hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-end' })).children(
+        FieldRow(h, 'filters').children(
           TextField(h, {
             key: 'q',
             label: 'Rechercher un lot',

@@ -10,12 +10,18 @@ import { BuildingsList } from '../../api/buildings.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { EditorDialog } from '../../components/Dialog.ts'
 import { Banner, Loading } from '../../components/Feedback.ts'
-import { hstack } from '../../../styled-system/patterns/index.js'
 import { errorMessage, resultError } from '../../effect/errors.ts'
 import { parisDate, parisTime } from '../../../src/domain/rules.ts'
 import { Priority, priorityLabels } from '../../../src/domain/priority.ts'
-import { CheckboxField, CheckboxList, SelectField, TextAreaField, TextField } from '../../components/Fields.ts'
 import { actionLabels, issueLabels, locationChoices, moveAction, workDestinations, workHref } from './shared.ts'
+import {
+  CheckboxField,
+  CheckboxList,
+  SelectField,
+  TextAreaField,
+  TextField,
+  FieldRow,
+} from '../../components/Fields.ts'
 import {
   Intervention,
   InterventionStatus,
@@ -287,9 +293,7 @@ export const SupplierEditor = Html.component({
           text('name', 'Nom'),
           text('trades', 'Métiers', { placeholder: 'Plomberie, électricité…' }),
           text('contact', 'Contact'),
-          h.div
-            .class(hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-start' }))
-            .children(text('phone', 'Téléphone'), text('email', 'Email')),
+          FieldRow(h).children(text('phone', 'Téléphone'), text('email', 'Email')),
           TextAreaField(h, {
             key: 'notes',
             label: 'Notes',
@@ -701,7 +705,7 @@ export const WorkEditor = Html.component({
               }),
             ),
             tooMany ? Banner(h, 'error', `${MAX_LOCATIONS} lieux et ${MAX_SUPPLIERS} fournisseurs au maximum.`) : null,
-            h.div.class(hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-start' })).children(
+            FieldRow(h).children(
               TextField(h, {
                 key: 'start',
                 label: 'Début prévu',

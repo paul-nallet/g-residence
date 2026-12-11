@@ -12,12 +12,12 @@ import { Link, Text } from '../../components/Text.ts'
 import { VisitsTemplates } from '../../api/visits.ts'
 import { BuildingsList } from '../../api/buildings.ts'
 import { setHashParams } from '../../effect/browser.ts'
-import { SelectField } from '../../components/Fields.ts'
 import { pageParam, paramsOf } from '../../effect/params.ts'
 import { Feedback, Loading } from '../../components/Feedback.ts'
+import { stack } from '../../../styled-system/patterns/index.js'
 import { DataTable, Pagination } from '../../components/Table.ts'
+import { SelectField, FieldRow } from '../../components/Fields.ts'
 import { ActionButton, LinkButton } from '../../components/Button.ts'
-import { hstack, stack } from '../../../styled-system/patterns/index.js'
 import { frequencyLabels, VisitTemplateSummary } from '../../../src/domain/visits.ts'
 
 const PAGE_SIZE = 20
@@ -89,7 +89,7 @@ export const TemplatesNoDeps = Html.component({
       ],
       children: [
         Feedback(h, { success: model.success }),
-        h.div.class(hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-end' })).children(
+        FieldRow(h, 'filters').children(
           SelectField(h, {
             key: 'building',
             label: 'Bâtiment',
