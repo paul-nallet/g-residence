@@ -1,4 +1,5 @@
 import { Html } from 'effect/ui/html'
+import { Toolbar } from 'effect/ui/kit'
 import { Layer, Schema, Stream } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, Subscription, UiSchema } from 'effect/ui'
@@ -377,14 +378,14 @@ export const CleaningPlanningNoDeps = Html.component({
             .attrs({ 'role': 'region', 'aria-label': 'Actions groupées' })
             .children(
               Text(h, { bold: true }).children(plural(chosen.length, 'tâche sélectionnée', 'tâches sélectionnées')),
-              h.div.class(hstack({ gap: '2', flexWrap: 'wrap' })).children(
-                ActionButton(h, {
-                  label: 'Désélectionner',
-                  variant: 'ghost',
-                  onPress: PlanningMessage.ClearedSelection(),
-                }),
-                model.narrow
-                  ? ActionMenu(h, {
+              model.narrow
+                ? h.div.class(hstack({ gap: '2', flexWrap: 'wrap' })).children(
+                    ActionButton(h, {
+                      label: 'Désélectionner',
+                      variant: 'ghost',
+                      onPress: PlanningMessage.ClearedSelection(),
+                    }),
+                    ActionMenu(h, {
                       key: 'bulk',
                       props: {
                         label: 'Modifier la sélection',
@@ -393,15 +394,36 @@ export const CleaningPlanningNoDeps = Html.component({
                         actions: bulkActions,
                       },
                       onEmit: { Picked: ({ value }) => PlanningMessage.Picked({ action: value }) },
-                    })
-                  : bulkActions.map(action => {
-                      return ActionButton(h, {
-                        label: action.value === 'cancel' ? 'Annuler' : action.label,
-                        variant: action.value === 'cancel' ? 'danger' : 'secondary',
-                        onPress: PlanningMessage.Picked({ action: action.value }),
-                      }).key(action.value)
                     }),
-              ),
+                  )
+                : Toolbar(h, {
+                    key: 'bulk',
+                    props: { items: [{ value: 'clear' }, ...bulkActions.map(action => ({ value: action.value }))] },
+                    view: toolbar => {
+                      return toolbar
+                        .root(
+                          h.div
+                            .class(hstack({ gap: '2', flexWrap: 'wrap' }))
+                            .attr('aria-label', 'Actions sur la sélection'),
+                        )
+                        .children(
+                          ActionButton(h, {
+                            label: 'Désélectionner',
+                            variant: 'ghost',
+                            element: toolbar.button({ element: h.button, value: 'clear' }),
+                            onPress: PlanningMessage.ClearedSelection(),
+                          }),
+                          bulkActions.map(action => {
+                            return ActionButton(h, {
+                              label: action.value === 'cancel' ? 'Annuler' : action.label,
+                              variant: action.value === 'cancel' ? 'danger' : 'secondary',
+                              element: toolbar.button({ element: h.button.key(action.value), value: action.value }),
+                              onPress: PlanningMessage.Picked({ action: action.value }),
+                            })
+                          }),
+                        )
+                    },
+                  }),
             )
         : null
     const summary = tasks

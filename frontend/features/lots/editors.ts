@@ -17,8 +17,8 @@ import { LotsArchive, LotsCreate, LotsUpdate } from '../../api/lots.ts'
 import { Inspection, Notice, Stay } from '../../../src/domain/stays.ts'
 import { StaysAction, StaysCreate, StaysUpdate } from '../../api/stays.ts'
 import { InspectionsCreate, InspectionsUpdate } from '../../api/inspections.ts'
-import { SelectField, TextAreaField, TextField } from '../../components/Fields.ts'
 import { NoticesCreate, NoticesUpdate, NoticesWithdraw } from '../../api/notices.ts'
+import { IntegerField, SelectField, TextAreaField, TextField } from '../../components/Fields.ts'
 
 const Common = {
   RequestedClose: {},
@@ -572,13 +572,11 @@ export const InspectionEditor = Html.component({
             value: model.local_start,
             onUpdate: value => InspectionEditorMessage.Updated({ field: 'local_start', value }),
           }),
-          TextField(h, {
+          IntegerField(h, {
             key: 'duration',
             label: 'Durée (min)',
-            type: 'number',
-            inputMode: 'numeric',
-            min: '5',
-            max: '480',
+            min: 5,
+            max: 480,
             required: true,
             value: model.duration,
             onUpdate: value => InspectionEditorMessage.Updated({ field: 'duration', value }),

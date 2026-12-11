@@ -31,6 +31,7 @@ import { Badge, Token } from '../../components/Token.ts'
 import type { IconNode } from '../../components/Icon.ts'
 import { EditorDialog } from '../../components/Dialog.ts'
 import { List, ListItem } from '../../components/List.ts'
+import { Collapsible } from '../../components/Collapsible.ts'
 import { Heading, Link, Span } from '../../components/Text.ts'
 import { Feedback, Loading } from '../../components/Feedback.ts'
 import { errorMessage, resultError } from '../../effect/errors.ts'
@@ -514,44 +515,42 @@ export const OverviewNoDeps = Html.component({
             )
           : null,
         reviews.length
-          ? h.section.class(stack({ gap: '2' })).children(
-              h.div.class(hstack({ gap: '2' })).children(
-                ActionButton(h, {
-                  label: (model.reviewsOpen ? 'Masquer' : 'Afficher') + ' les ménages à valider',
-                  variant: 'ghost',
-                  pressed: model.reviewsOpen,
-                  onPress: OverviewMessage.ToggledReviews(),
-                }),
+          ? Collapsible(h, {
+              key: 'reviews',
+              open: model.reviewsOpen,
+              trigger: [
+                h.span.children('Ménages à valider'),
                 Badge(h, reviews.length >= REVIEW_LIMIT ? REVIEW_LIMIT + '+' : reviews.length, 'warning'),
-              ),
-              model.reviewsOpen
-                ? List(h, {
-                    label: 'Ménages à valider',
-                    dividers: true,
-                    children: reviews.map(task => {
-                      return ListItem(h, {
-                        key: task.id,
-                        icon: ClipboardCheck,
-                        label: taskTarget(task),
-                        description:
-                          dateLabel(task.day) +
-                          ' · ' +
-                          task.agent_name +
-                          (task.total ? ' · ' + task.handled + '/' + task.total + ' points' : ''),
-                        href: '#cleaning/' + task.id,
-                        end: [
-                          h.span
-                            .class(hstack({ gap: '2' }))
-                            .children(
-                              task.issues > 0 ? Token(h, plural(task.issues, 'anomalie', 'anomalies'), 'orange') : null,
-                              CommentIcon(h, taskComments(task)),
-                            ),
-                        ],
-                      })
-                    }),
-                  })
-                : null,
-            )
+              ],
+              onToggle: () => OverviewMessage.ToggledReviews(),
+              children: [
+                List(h, {
+                  label: 'Ménages à valider',
+                  dividers: true,
+                  children: reviews.map(task => {
+                    return ListItem(h, {
+                      key: task.id,
+                      icon: ClipboardCheck,
+                      label: taskTarget(task),
+                      description:
+                        dateLabel(task.day) +
+                        ' · ' +
+                        task.agent_name +
+                        (task.total ? ' · ' + task.handled + '/' + task.total + ' points' : ''),
+                      href: '#cleaning/' + task.id,
+                      end: [
+                        h.span
+                          .class(hstack({ gap: '2' }))
+                          .children(
+                            task.issues > 0 ? Token(h, plural(task.issues, 'anomalie', 'anomalies'), 'orange') : null,
+                            CommentIcon(h, taskComments(task)),
+                          ),
+                      ],
+                    })
+                  }),
+                }),
+              ],
+            })
           : null,
         h.div
           .class(grid({ gap: '3', columns: { base: 1, sm: 2, lg: 4 } }))

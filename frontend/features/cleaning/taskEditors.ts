@@ -5,6 +5,7 @@ import { Command, Component, UiSchema } from 'effect/ui'
 
 import { plural } from './status.ts'
 import { dateLabel } from '../../lib/format.ts'
+import { Picker } from '../../components/Picker.ts'
 import { Span, Text } from '../../components/Text.ts'
 import { Banner } from '../../components/Feedback.ts'
 import { NewCleaningOp } from '../../lib/cleaningOps.ts'
@@ -14,7 +15,7 @@ import { priorityOptions } from '../technical/editors.ts'
 import { Priority } from '../../../src/domain/priority.ts'
 import { Checklist, type Point, pointsOf } from './checklist.ts'
 import { errorMessage, resultError } from '../../effect/errors.ts'
-import { CheckboxList, SelectField, TextAreaField, TextField } from '../../components/Fields.ts'
+import { CheckboxList, IntegerField, SelectField, TextAreaField, TextField } from '../../components/Fields.ts'
 import { agentOptions, cleaningTypeOptions, kinds, kindTitles, pointsSummary, shortTarget } from './labels.ts'
 import {
   CleaningItem,
@@ -592,36 +593,34 @@ export const SupplyEditor = Html.component({
         onClose: SupplyMessage.RequestedClose(),
         onSubmit: SupplyMessage.Submitted(),
         children: [
-          TextField(h, {
-            key: 'search',
-            label: 'Rechercher un article',
-            type: 'search',
-            optional: true,
-            autoFocus: true,
-            placeholder: 'Papier toilette, éponge…',
-            value: model.search,
-            onUpdate: value => SupplyMessage.Updated({ field: 'search', value }),
-          }),
-          SelectField(h, {
+          Picker(h, {
             key: 'item',
-            label: 'Article',
-            required: true,
-            value: model.item,
-            placeholder: items.length ? 'Choisir un article' : 'Aucun article trouvé',
-            options: items.map(item => {
-              return {
-                value: item.id,
-                label: item.name + ' · en stock : ' + item.quantity + (item.unit ? ' ' + item.unit : ''),
-              }
-            }),
-            onUpdate: value => SupplyMessage.Updated({ field: 'item', value }),
+            props: {
+              label: 'Article',
+              required: true,
+              autoFocus: true,
+              remote: true,
+              multiple: false,
+              placeholder: 'Papier toilette, éponge…',
+              empty: 'Aucun article trouvé.',
+              value: model.item ? [model.item] : [],
+              items: items.map(item => {
+                return {
+                  value: item.id,
+                  label: item.name + ' · en stock : ' + item.quantity + (item.unit ? ' ' + item.unit : ''),
+                }
+              }),
+            },
+            onEmit: {
+              Picked: ({ value }) => SupplyMessage.Updated({ field: 'item', value }),
+              Searched: ({ text }) => SupplyMessage.Updated({ field: 'search', value: text }),
+              Toggled: () => undefined,
+            },
           }),
-          TextField(h, {
+          IntegerField(h, {
             key: 'quantity',
             label: 'Quantité sortie' + (chosen?.unit ? ' (' + chosen.unit + ')' : ''),
-            type: 'number',
-            inputMode: 'numeric',
-            min: '1',
+            min: 1,
             required: true,
             value: model.quantity,
             onUpdate: value => SupplyMessage.Updated({ field: 'quantity', value }),

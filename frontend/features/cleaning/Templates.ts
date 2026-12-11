@@ -9,6 +9,7 @@ import { Token } from '../../components/Token.ts'
 import { refetch } from '../../effect/queries.ts'
 import { DataTable } from '../../components/Table.ts'
 import { Link, Text } from '../../components/Text.ts'
+import { MultiPicker } from '../../components/Picker.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { List, ListItem } from '../../components/List.ts'
 import { navigate, setCrumb } from '../../effect/browser.ts'
@@ -17,7 +18,7 @@ import { Checklist, type Point, pointsOf } from './checklist.ts'
 import { errorMessage, resultError } from '../../effect/errors.ts'
 import { ConfirmDialog, EditorDialog } from '../../components/Dialog.ts'
 import { Banner, Feedback, Loading } from '../../components/Feedback.ts'
-import { CheckboxField, CheckboxList, SelectField, TextField } from '../../components/Fields.ts'
+import { CheckboxField, SelectField, TextField } from '../../components/Fields.ts'
 import { cleaningTypeLabels, cleaningTypeOptions, kinds, kindTitles, lotLabel, pointsSummary } from './labels.ts'
 import {
   CleaningCreateTemplate,
@@ -36,7 +37,7 @@ type Options = typeof OptionsData.Type
 
 const templateHref = (id: string) => '#cleaning/fiches/' + id
 const TemplateEvents = UiSchema.TaggedEnum({ Closed: {}, Saved: { id: Schema.String } })
-const TemplateField = Schema.Literals(['name', 'defaultType', 'lotSearch'])
+const TemplateField = Schema.Literals(['name', 'defaultType'])
 const TemplateMessage = UiSchema.TaggedEnum({
   Updated: { field: TemplateField, value: Schema.String },
   ToggledDefault: { isDefault: Schema.Boolean },
@@ -71,7 +72,6 @@ export const TemplateEditor = Html.component({
     defaultType: Schema.String,
     points: Schema.Array(Schema.Struct({ kind: CleaningItemKind, label: Schema.String })),
     lots: Schema.Array(Schema.String),
-    lotSearch: Schema.String,
     error: Schema.String,
   }),
   message: TemplateMessage,
@@ -85,7 +85,6 @@ export const TemplateEditor = Html.component({
         defaultType: template?.default_type ?? '',
         points: pointsOf((template ?? source)?.items ?? []),
         lots: [...(template?.lot_ids ?? [])],
-        lotSearch: '',
         error: '',
       }
     },
@@ -172,7 +171,7 @@ export const TemplateEditor = Html.component({
             props: { points: model.points as ReadonlyArray<Point>, description: '' },
             onEmit: { Changed: ({ points }) => TemplateMessage.ChangedPoints({ points }) },
           }),
-          CheckboxList(h, {
+          MultiPicker(h, {
             key: 'lots',
             label: 'Lots utilisant cette fiche',
             description: 'Un lot n’a qu’une fiche spécifique : le choisir ici le retire de son ancienne fiche.',
@@ -183,11 +182,7 @@ export const TemplateEditor = Html.component({
               const other = elsewhere(lot.id)
               return { value: lot.id, label: lotLabel(lot) + (other ? ' (actuellement : ' + other.name + ')' : '') }
             }),
-            search: {
-              label: 'Rechercher un lot',
-              value: model.lotSearch,
-              onUpdate: value => TemplateMessage.Updated({ field: 'lotSearch', value }),
-            },
+            placeholder: 'Rechercher un lot',
             onToggle: (id, checked) => TemplateMessage.ToggledLot({ id, checked }),
           }),
           Text(h, { tone: 'muted' }).children(

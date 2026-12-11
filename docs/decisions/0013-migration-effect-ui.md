@@ -115,3 +115,16 @@ Migration achevée le 11 décembre 2026 : plus aucune dépendance à React, Astr
 - **Besoins des pages** : `Component.lazy` infère des besoins `any` pour les pages ; `frontend/main.ts` les ramène à `Layer.Layer<never>` après avoir fourni le client `Api`, le cache de requêtes et l'hôte navigateur, qui couvrent tous les besoins des pages.
 - **Tests** : `node --test` reste le lanceur ; les composants sont testés par `Story` sans DOM.
 - **Barre d'actions** : le moteur à plugins (`engine.ts`) et ses plugins restent fondés sur des promesses ; le composant `CommandBar.ts` les appelle par des Commands.
+
+## Revue du recours au kit
+
+Revue du 11 décembre 2026 : chaque partie dessinée à la main qu'un module du kit couvre passe par ce module.
+
+- Barre d'actions : `Combobox` en mode `inline` (liste, surbrillance, `aria-activedescendant`) ; les touches propres à la barre (Tab, Shift+Tab, Retour arrière, ⌘K) restent dans son `keydown`.
+- Choix multiples avec recherche (lots, lieux, fournisseurs) : `Picker`/`MultiPicker` sur `Combobox` (`multiple`, puces) ; le filtrage maison et les champs `*Search` des Models disparaissent. Article d'une sortie de stock : `Picker` à recherche serveur (`remote`).
+- `CheckboxList` sans recherche : `CheckboxGroup` dans `field.group` et `field.legend`.
+- Onglets du lot : `Tabs`, portés par `Page` (option `tabs`) ; liens de vues du stock et barre latérale : `NavigationLinks` (`NavLinks`) ; `NavTabs` est retiré. Tableau/Liste des travaux : `Segmented`.
+- Boutons à état : `Toggle` (`ToggleButton`) ; jours de répétition : `ToggleGroup` multiple (`MultiSegmented`) ; « Ménages à valider » : `Collapsible`. `ActionButton` n'a plus d'option `pressed`.
+- Confirmations et dialogues `danger` : `AlertDialog`. Tiroir de navigation mobile : `Drawer` (glissement vers la gauche).
+- Quantités et durées entières : `NumberField` (`IntegerField`, `fr-FR`). Les dates restent des champs natifs.
+- `PeriodNav` et actions groupées du planning : `Toolbar`.

@@ -13,7 +13,6 @@ import { refetch } from '../../effect/queries.ts'
 import { paramsOf } from '../../effect/params.ts'
 import { resultError } from '../../effect/errors.ts'
 import { Me } from '../../../src/domain/accounts.ts'
-import { NavTabs } from '../../components/NavTabs.ts'
 import { Journal } from '../../components/Journal.ts'
 import { DataTable } from '../../components/Table.ts'
 import { SelectField } from '../../components/Fields.ts'
@@ -404,23 +403,21 @@ export const LotDetailNoDeps = Html.component({
                 })
               : null,
           ],
-          nav: canEdit
-            ? [
-                NavTabs(h, {
-                  label: 'Rubriques du lot',
-                  current: tab,
-                  tabs: [
-                    {
-                      id: 'overview',
-                      label: 'Vue d’ensemble',
-                      onPress: LotDetailMessage.ChangedTab({ tab: 'overview' }),
-                    },
-                    { id: 'stays', label: 'Occupations', onPress: LotDetailMessage.ChangedTab({ tab: 'stays' }) },
-                    { id: 'cleaning', label: 'Ménage', onPress: LotDetailMessage.ChangedTab({ tab: 'cleaning' }) },
-                    { id: 'history', label: 'Historique', onPress: LotDetailMessage.ChangedTab({ tab: 'history' }) },
-                  ],
-                }),
-              ]
+          tabs: canEdit
+            ? {
+                label: 'Rubriques du lot',
+                value: tab,
+                items: [
+                  { value: 'overview', label: 'Vue d’ensemble' },
+                  { value: 'stays', label: 'Occupations' },
+                  { value: 'cleaning', label: 'Ménage' },
+                  { value: 'history', label: 'Historique' },
+                ],
+                onSelect: value => {
+                  const next = Tab.literals.find(item => item === value)
+                  return next ? LotDetailMessage.ChangedTab({ tab: next }) : undefined
+                },
+              }
             : undefined,
           children: [
             Feedback(h, { error: model.error, success: model.success }),

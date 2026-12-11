@@ -1,6 +1,6 @@
 import { Html } from 'effect/ui/html'
-import { Dialog } from 'effect/ui/kit'
 import { Layer, Schema, Stream } from 'effect'
+import { Drawer, NavigationLinks } from 'effect/ui/kit'
 import { AsyncResult, Reactivity } from 'effect/reactivity'
 import { Command, Component, Subscription, UiSchema } from 'effect/ui'
 import { ArrowLeft, Menu, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide'
@@ -22,8 +22,8 @@ import { Banner, Loading } from '../components/Feedback.ts'
 import { ForgetSession, Session } from '../effect/session.ts'
 import { errorMessage, resultError } from '../effect/errors.ts'
 import { navGroups, sectionPages, sections } from './sections.ts'
-import { ActionButton, LinkButton } from '../components/Button.ts'
 import { dialog, shell } from '../../styled-system/recipes/index.js'
+import { ActionButton, LinkButton, ToggleButton } from '../components/Button.ts'
 import {
   ClearInvite,
   crumbChanges,
@@ -40,6 +40,8 @@ import {
   ThemeMode,
   windowEvents,
 } from '../effect/browser.ts'
+
+type NavLinksParts = Parameters<Parameters<typeof NavigationLinks>[1]['view']>[0]
 
 const Auth = Component.lazy('Auth', () => import('../features/auth/Auth.ts').then(module => module.Auth))
 const Studio = Component.lazy('Studio', () => import('../features/studio/Studio.ts').then(module => module.Studio))
@@ -187,53 +189,22 @@ export const App = Html.component({
         visible.some(item => item.id === section.id) &&
         !(section.id === 'cleaning' && id === 'fiches' && me.role === 'cleaner')
       const navItem = (
+        links: NavLinksParts,
         key: string,
         label: string,
         href: string,
         current: boolean,
         icon?: (typeof sections)[number]['icon'],
       ) => {
-        return h.a
+        return links
+          .link({
+            element: h.a.class(parts.item).attrs({ href, ...(icon ? {} : { 'data-sub': '' }) }),
+            active: current,
+          })
           .key(key)
-          .class(parts.item)
-          .attrs({ href, ...(current ? { 'aria-current': 'page' } : {}), ...(icon ? {} : { 'data-sub': '' }) })
           .children(icon ? Icon(h, icon) : null, h.span.class(parts.itemLabel).children(label))
       }
-      const navigation = (collapsed: boolean) => {
-        const groups = navGroups.flatMap(group => {
-          const items = visible.filter(item => item.group === group.id)
-          if (!items.length) return []
-          return [
-            h.div
-              .key(group.id)
-              .class(parts.group)
-              .attrs({ 'role': 'group', 'aria-label': group.title })
-              .children(
-                group.isHeaderHidden ? null : h.span.class(parts.groupTitle).children(group.title),
-                items.map(item => {
-                  const pages = (sectionPages[item.id] ?? []).filter(page => !page.managerOnly || me.role !== 'cleaner')
-                  if (pages.length < 2)
-                    return navItem(item.id, item.label, '#' + item.id, item.id === section.id, item.icon)
-                  return h.div.key(item.id).children(
-                    navItem(item.id, item.label, '#' + item.id, false, item.icon),
-                    h.div.class(parts.sub).children(
-                      pages.map(page => {
-                        const current =
-                          item.id === section.id &&
-                          (page.id ? id === page.id : !pages.some(other => other.id && other.id === id))
-                        return navItem(
-                          item.id + '/' + page.id,
-                          page.label,
-                          '#' + item.id + (page.id ? '/' + page.id : ''),
-                          current,
-                        )
-                      }),
-                    ),
-                  )
-                }),
-              ),
-          ]
-        })
+      const navigation = (place: 'sidebar' | 'drawer', collapsed: boolean) => {
         const feedback = visible.filter(item => item.group === 'feedback')
         return [
           h.a
@@ -243,10 +214,81 @@ export const App = Html.component({
               h.span.class(parts.brandTitle).children('GResidence'),
               h.span.class(parts.brandSub).children(me.residenceName),
             ),
-          h.nav.class(parts.nav).attr('aria-label', 'Navigation de la résidence').children(groups),
+          NavigationLinks(h, {
+            key: place + ':nav',
+            props: { orientation: 'vertical' },
+            view: links => {
+              return links.root(h.nav.class(parts.nav).attr('aria-label', 'Navigation de la résidence')).children(
+                navGroups.flatMap(group => {
+                  const items = visible.filter(item => item.group === group.id)
+                  if (!items.length) return []
+                  return [
+                    h.div
+                      .key(group.id)
+                      .class(parts.group)
+                      .children(
+                        group.isHeaderHidden ? null : h.span.class(parts.groupTitle).children(group.title),
+                        links.list(h.ul.class(parts.list).attr('aria-label', group.title)).children(
+                          items.map(item => {
+                            const pages = (sectionPages[item.id] ?? []).filter(
+                              page => !page.managerOnly || me.role !== 'cleaner',
+                            )
+                            const single = pages.length < 2
+                            const main = navItem(
+                              links,
+                              item.id,
+                              item.label,
+                              '#' + item.id,
+                              single && item.id === section.id,
+                              item.icon,
+                            )
+                            if (single) return links.item(h.li.key(item.id)).children(main)
+                            return links.item(h.li.key(item.id)).children(
+                              main,
+                              links.list(h.ul.class(parts.sub).attr('aria-label', item.label)).children(
+                                pages.map(page => {
+                                  const current =
+                                    item.id === section.id &&
+                                    (page.id ? id === page.id : !pages.some(other => other.id && other.id === id))
+                                  return links
+                                    .item(h.li.key(page.id || 'index'))
+                                    .children(
+                                      navItem(
+                                        links,
+                                        item.id + '/' + page.id,
+                                        page.label,
+                                        '#' + item.id + (page.id ? '/' + page.id : ''),
+                                        current,
+                                      ),
+                                    )
+                                }),
+                              ),
+                            )
+                          }),
+                        ),
+                      ),
+                  ]
+                }),
+              )
+            },
+          }),
           h.div.class(parts.sidebarFooter).children(
-            feedback.map(item => navItem(item.id, item.label, '#' + item.id, item.id === section.id, item.icon)),
-            model.narrow
+            NavigationLinks(h, {
+              key: place + ':feedback',
+              props: { orientation: 'vertical' },
+              view: links => {
+                return links.root(h.nav.attr('aria-label', 'Retours')).children(
+                  links.list(h.ul.class(parts.list)).children(
+                    feedback.map(item => {
+                      return links
+                        .item(h.li.key(item.id))
+                        .children(navItem(links, item.id, item.label, '#' + item.id, item.id === section.id, item.icon))
+                    }),
+                  ),
+                )
+              },
+            }),
+            place === 'drawer'
               ? null
               : h.button
                   .class(parts.item)
@@ -288,15 +330,16 @@ export const App = Html.component({
         h.aside
           .class(parts.sidebar)
           .attrs(model.navCollapsed && !model.narrow ? { 'data-collapsed': '' } : {})
-          .children(navigation(model.navCollapsed)),
+          .children(navigation('sidebar', model.navCollapsed)),
         model.narrow
-          ? Dialog(h, {
+          ? Drawer(h, {
               key: 'drawer',
-              props: { open: model.drawerOpen },
+              props: { open: model.drawerOpen, swipeDirection: 'left' },
               onEmit: {
                 RequestedOpen: () => AppMessage.ToggledDrawer({ open: true }),
                 RequestedClose: () => AppMessage.ToggledDrawer({ open: false }),
                 Settled: () => undefined,
+                Snapped: () => undefined,
               },
               view: d => {
                 return h.div.children(
@@ -306,7 +349,7 @@ export const App = Html.component({
                       d.backdrop(h.div.class(dialog().backdrop)),
                       d
                         .popup(h.div.class(parts.drawer))
-                        .children(d.title(h.h2.attr('hidden', '')).children('Navigation'), navigation(false)),
+                        .children(d.title(h.h2.attr('hidden', '')).children('Navigation'), navigation('drawer', false)),
                     ) ?? null,
                 )
               },
@@ -337,13 +380,13 @@ export const App = Html.component({
               h.div.class(parts.actions).children(
                 model.narrow
                   ? null
-                  : ActionButton(h, {
-                      label: model.studioOpen ? 'Fermer AI Studio' : 'Ouvrir AI Studio',
+                  : ToggleButton(h, {
+                      label: 'AI Studio',
                       icon: Sparkles,
                       iconOnly: true,
                       variant: model.studioOpen ? 'secondary' : 'ghost',
                       pressed: model.studioOpen,
-                      onPress: AppMessage.ToggledStudio(),
+                      onToggle: () => AppMessage.ToggledStudio(),
                     }),
                 model.narrow
                   ? null
