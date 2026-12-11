@@ -31,6 +31,7 @@ const fieldFrame = <M, C extends View.Content<M>>(
   h: Html.H<M>,
   options: FieldBaseOptions,
   control: (field: FieldParts) => C,
+  wide = false,
 ) => {
   const parts = field({ hiddenLabel: options.hiddenLabel === true })
   return Field(h, {
@@ -38,7 +39,7 @@ const fieldFrame = <M, C extends View.Content<M>>(
     props: fieldProps(options),
     view: f => {
       return f
-        .root(h.div.class(parts.root).attr('data-field', ''))
+        .root(h.div.class(parts.root).attr('data-field', wide ? 'wide' : ''))
         .children(
           f
             .label(h.label.class(parts.label))
@@ -90,13 +91,18 @@ const inputAttrs = <M>(options: TextFieldOptions<M>) => {
 }
 
 export const TextField = <M>(h: Html.H<M>, options: TextFieldOptions<M>) => {
-  return fieldFrame(h, options, f => {
-    return Input(h, {
-      element: f.control(h.input.class(input({ kind: 'text' })).attrs(inputAttrs(options))),
-      props: { value: options.value },
-      onUpdate: ({ value }) => options.onUpdate(value),
-    })
-  })
+  return fieldFrame(
+    h,
+    options,
+    f => {
+      return Input(h, {
+        element: f.control(h.input.class(input({ kind: 'text' })).attrs(inputAttrs(options))),
+        props: { value: options.value },
+        onUpdate: ({ value }) => options.onUpdate(value),
+      })
+    },
+    options.type === 'search',
+  )
 }
 
 export const TextAreaField = <M>(

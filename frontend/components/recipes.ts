@@ -237,6 +237,15 @@ export const recipes = {
     className: 'skeleton',
     base: { bg: 'bg.skeleton', borderRadius: 'control', height: '4', width: '100%' },
   }),
+  periodNav: defineRecipe({
+    className: 'period-nav',
+    base: {
+      display: 'flex',
+      flexWrap: 'wrap',
+      gap: '1',
+      mdDown: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', width: '100%' },
+    },
+  }),
   fieldRow: defineRecipe({
     className: 'field-row',
     base: {
@@ -247,7 +256,7 @@ export const recipes = {
       mdDown: {
         'display': 'grid',
         'gridTemplateColumns': 'repeat(2, minmax(0, 1fr))',
-        '& > :not([data-field])': { gridColumn: '1 / -1' },
+        '& > :not([data-field]), & > [data-field=wide]': { gridColumn: '1 / -1' },
       },
     },
     variants: {

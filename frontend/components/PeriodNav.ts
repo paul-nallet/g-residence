@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide'
 
 import { Icon } from './Icon.ts'
 import { ActionButton } from './Button.ts'
-import { hstack } from '../../styled-system/patterns/index.js'
+import { periodNav } from '../../styled-system/recipes/index.js'
 
 export interface PeriodNavOptions<M> {
   readonly label: string
@@ -17,7 +17,7 @@ export interface PeriodNavOptions<M> {
 
 export const PeriodNav = <M>(h: Html.H<M>, options: PeriodNavOptions<M>) => {
   return h.div
-    .class(hstack({ gap: '1', flexWrap: 'wrap' }))
+    .class(periodNav())
     .attrs({ 'role': 'group', 'aria-label': options.label })
     .children(
       ActionButton(h, { label: options.previous, icon: ChevronLeft, onPress: options.onPrevious }),

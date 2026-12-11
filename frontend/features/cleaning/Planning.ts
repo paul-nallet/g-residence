@@ -13,6 +13,7 @@ import { Badge, Token } from '../../components/Token.ts'
 import { List, ListItem } from '../../components/List.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { Segmented } from '../../components/Segmented.ts'
+import { PeriodNav } from '../../components/PeriodNav.ts'
 import { ConfirmDialog } from '../../components/Dialog.ts'
 import { ActionMenu } from '../../components/ActionMenu.ts'
 import { PriorityFilter } from '../technical/WorksTable.ts'
@@ -25,8 +26,8 @@ import { errorMessage, resultError } from '../../effect/errors.ts'
 import { Heading, Link, Span, Text } from '../../components/Text.ts'
 import { ArrivalToken, CleaningTypeToken, dayLabel } from './labels.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
-import { CheckboxField, SelectField, TextField } from '../../components/Fields.ts'
 import { deviceSettings, DeviceSettings, setHashParams } from '../../effect/browser.ts'
+import { CheckboxField, FieldRow, SelectField, TextField } from '../../components/Fields.ts'
 import { AGENT_SETTING, BulkEditor, BulkMode, OrderEditor, PlanEditor } from './planEditors.ts'
 import { CleaningReviewFilter, CleaningTask, CleaningType } from '../../../src/domain/cleaning.ts'
 import { CleaningOptions, CleaningReadiness, CleaningTasks, CleaningBulk } from '../../api/cleaning.ts'
@@ -436,33 +437,22 @@ export const CleaningPlanningNoDeps = Html.component({
       footer: footer ? [footer] : null,
       children: [
         h.div.class(stack({ gap: '3' })).children(
+          PeriodNav(h, {
+            label: 'Période du planning',
+            previous: week ? 'Semaine précédente' : 'Jour précédent',
+            current: week ? 'Cette semaine' : 'Aujourd’hui',
+            next: week ? 'Semaine suivante' : 'Jour suivant',
+            onPrevious: PlanningMessage.ChangedDate({ date: addDays(from, -step) }),
+            onCurrent: PlanningMessage.ChangedDate({ date: today }),
+            onNext: PlanningMessage.ChangedDate({ date: addDays(from, step) }),
+          }),
           h.div
-            .class(hstack({ gap: '2', flexWrap: 'wrap' }))
-            .attrs({ 'role': 'group', 'aria-label': 'Période du planning' })
+            .class(stack({ gap: '0' }))
             .children(
-              ActionButton(h, {
-                label: week ? 'Semaine précédente' : 'Jour précédent',
-                onPress: PlanningMessage.ChangedDate({ date: addDays(from, -step) }),
-              }),
-              ActionButton(h, {
-                label: week ? 'Cette semaine' : 'Aujourd’hui',
-                onPress: PlanningMessage.ChangedDate({ date: today }),
-              }),
-              ActionButton(h, {
-                label: week ? 'Semaine suivante' : 'Jour suivant',
-                onPress: PlanningMessage.ChangedDate({ date: addDays(from, step) }),
-              }),
-              h.div
-                .class(stack({ gap: '0' }))
-                .children(
-                  Text(h, { bold: true }).children(
-                    week ? dateLabel(from) + ' – ' + dateLabel(to) : dayLabel(model.date),
-                  ),
-                  summary ? Span(h, { tone: 'muted', size: 'xs' }).children(summary) : null,
-                ),
+              Text(h, { bold: true }).children(week ? dateLabel(from) + ' – ' + dateLabel(to) : dayLabel(model.date)),
+              summary ? Span(h, { tone: 'muted', size: 'xs' }).children(summary) : null,
             ),
-          h.div
-            .class(hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-end' }))
+          FieldRow(h, 'filters')
             .attrs({ 'role': 'group', 'aria-label': 'Filtres du planning' })
             .children(
               Segmented(h, {

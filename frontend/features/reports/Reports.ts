@@ -16,9 +16,9 @@ import { REPORT_PAGE_SIZE } from '../../../src/domain/agenda.ts'
 import { DataTable, Pagination } from '../../components/Table.ts'
 import { CopyText, setHashParams } from '../../effect/browser.ts'
 import { ReportsWeekly as WeeklyReport } from '../../api/reports.ts'
-import { TextAreaField, TextField } from '../../components/Fields.ts'
-import { hstack, stack } from '../../../styled-system/patterns/index.js'
+import { stack } from '../../../styled-system/patterns/index.js'
 import { addDays, isCivilDate, monday } from '../../../src/domain/rules.ts'
+import { FieldRow, TextAreaField, TextField } from '../../components/Fields.ts'
 
 export const ReportsMessage = UiSchema.TaggedEnum({
   ChangedWeek: { day: Schema.String },
@@ -84,7 +84,7 @@ export const ReportsNoDeps = Html.component({
       description:
         'Activité de la résidence : mouvements, ménage, technique, stocks, relevés, prestations, lots et retours de l’équipe. Les comptes créés sont visibles pour les administrateurs.',
       children: [
-        h.div.class(hstack({ gap: '3', flexWrap: 'wrap', alignItems: 'flex-end' })).children(
+        FieldRow(h, 'filters').children(
           PeriodNav(h, {
             label: 'Navigation par semaine',
             previous: 'Précédente',
