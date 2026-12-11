@@ -1,11 +1,8 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
-
-import { useQuery } from './data.ts'
 import { checkForChanges } from './sync.ts'
 import { call, isNetworkError } from './api.ts'
 import { isReachable, reportReachable, subscribeToNetwork } from './network.ts'
 import type { CleaningDay, CleaningTaskDetail } from '../../src/domain/cleaning.ts'
-import { applyOps, type CleaningOp, isSatisfied, type NewCleaningOp, type Outbox, pendingSince } from './cleaningOps.ts'
+import { type CleaningOp, isSatisfied, type NewCleaningOp, type Outbox } from './cleaningOps.ts'
 
 const PREFIX = 'gresidence:offline:'
 const KEPT_DAYS = 4
@@ -225,62 +222,6 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
-  }
-}
-
-export function useOutbox(userId: string) {
-  open(userId)
-  return useSyncExternalStore(subscribe, () => outbox)
-}
-
-function useReconnect(refresh: () => Promise<void>) {
-  useEffect(() => {
-    return subscribeToNetwork(() => {
-      if (isReachable()) void refresh()
-    })
-  }, [refresh])
-}
-
-const nothing = () => Promise.resolve(null)
-
-export function useCleaningDay(userId: string, author: string, date: string) {
-  const load = useCallback(() => loadDay(userId, date), [userId, date])
-  const result = useQuery<Loaded<CleaningDay> | null>(
-    date ? `cleaning-day:${userId}:${date}` : '',
-    date ? load : nothing,
-  )
-  const box = useOutbox(userId)
-  useReconnect(result.refresh)
-  const loaded = result.data
-  const ops = loaded ? pendingSince(box, loaded.loadedAt) : []
-  return {
-    ...result,
-    savedAt: loaded?.savedAt ?? null,
-    data: loaded ? { ...loaded.value, tasks: loaded.value.tasks.map(detail => applyOps(detail, ops, author)) } : null,
-  }
-}
-
-export function useCleaningTask(userId: string, author: string, id: string, online: boolean) {
-  const load = useCallback(async (): Promise<Loaded<CleaningTaskDetail>> => {
-    return online
-      ? {
-          value: await call(client => client.cleaning.task({ params: { id } })),
-          savedAt: null,
-          loadedAt: Date.now(),
-        }
-      : loadTask(userId, id)
-  }, [userId, id, online])
-  const result = useQuery('cleaning-task:' + id, load)
-  const box = useOutbox(userId)
-  useReconnect(result.refresh)
-  const loaded = result.data
-  const currentValue = ({ value, loadedAt }: Loaded<CleaningTaskDetail>) => {
-    return online ? value : applyOps(value, pendingSince(box, loadedAt), author)
-  }
-  return {
-    ...result,
-    savedAt: loaded?.savedAt ?? null,
-    data: loaded ? currentValue(loaded) : null,
   }
 }
 

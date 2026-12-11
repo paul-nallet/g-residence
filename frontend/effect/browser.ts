@@ -1,5 +1,5 @@
 import { Command } from 'effect/ui'
-import { Effect, Schema } from 'effect'
+import { Effect, Schema, Stream } from 'effect'
 
 import { publishCrumb } from '../app/crumb.ts'
 
@@ -65,3 +65,33 @@ export const SignedIn = Command.make('gresidence/SignedIn', {}, () => {
     window.dispatchEvent(new Event(SIGNED_IN))
   })
 })
+
+export const WriteSetting = Command.make(
+  'gresidence/WriteSetting',
+  { args: { key: Schema.String, value: Schema.String } },
+  ({ key, value }) => {
+    return Effect.sync(() => {
+      try {
+        localStorage.setItem(key, value)
+      } catch {
+        return
+      }
+    })
+  },
+)
+
+export const DeviceSettings = Schema.Struct({ narrow: Schema.Boolean, setting: Schema.String })
+
+export const deviceSettings = (key: string) => {
+  return Stream.fromEffect(
+    Effect.sync(() => {
+      let setting = ''
+      try {
+        setting = localStorage.getItem(key) ?? ''
+      } catch {
+        setting = ''
+      }
+      return DeviceSettings.make({ narrow: window.matchMedia('(max-width: 767px)').matches, setting })
+    }),
+  )
+}

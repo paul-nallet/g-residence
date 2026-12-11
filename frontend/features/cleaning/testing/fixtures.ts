@@ -1,4 +1,9 @@
-import type { CleaningItem, CleaningTask, CleaningTaskDetail } from '../../../../src/domain/cleaning.ts'
+import type {
+  CleaningItem,
+  CleaningOptions,
+  CleaningTask,
+  CleaningTaskDetail,
+} from '../../../../src/domain/cleaning.ts'
 
 export const task: CleaningTask = {
   priority: 'normal',
@@ -50,4 +55,23 @@ export const detail: CleaningTaskDetail = {
   items: [item('i1', 'task', 'Aspirer les sols'), item('i2', 'check', 'Ampoules fonctionnelles')],
   comments: [],
   supplies: [],
+}
+
+export const options: CleaningOptions = {
+  lots: [
+    { id: 'l1', number: 'A201', building_name: 'Bâtiment A', template_id: null, cleanliness: 'dirty', occupied: false },
+    { id: 'l2', number: 'A202', building_name: 'Bâtiment A', template_id: null, cleanliness: 'clean', occupied: true },
+  ],
+  places: [],
+  agents: [{ id: 'a1', name: 'Fatou Diallo', role: 'cleaner' }],
+  templates: [
+    {
+      id: 'tp1',
+      name: 'Départ',
+      is_default: true,
+      default_type: 'departure',
+      items: [{ kind: 'task', label: 'Aspirer les sols' }],
+      lot_ids: [],
+    },
+  ],
 }

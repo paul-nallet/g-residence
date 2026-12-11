@@ -1,18 +1,16 @@
 import { Text } from '@astryxdesign/core/Text'
-import { lazy, type ComponentType } from 'react'
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
 
 import { effectPage } from '../effect/EffectPage.tsx'
 
-const page = <M, K extends keyof M>(load: () => Promise<M>, name: K) => {
-  return lazy(async () => ({ default: (await load())[name] as ComponentType<any> })) as M[K]
-}
-
-const cleaning = () => import('../features/Cleaning.tsx')
-
 export const Auth = effectPage(() => import('../features/auth/Auth.ts').then(module => module.Auth))
 export const Calendar = effectPage(() => import('../features/calendar/Calendar.ts').then(module => module.Calendar))
-export const Cleaning = page(cleaning, 'Cleaning')
+export const CleaningMyDay = effectPage(() => {
+  return import('../features/cleaning/MyDay.ts').then(module => module.CleaningMyDay)
+})
+export const CleaningPlanning = effectPage(() => {
+  return import('../features/cleaning/Planning.ts').then(module => module.CleaningPlanning)
+})
 export const CleaningTaskDetail = effectPage(() => {
   return import('../features/cleaning/Task.ts').then(module => module.CleaningTaskDetail)
 })

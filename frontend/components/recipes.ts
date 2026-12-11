@@ -320,7 +320,7 @@ export const slotRecipes = {
   }),
   check: defineSlotRecipe({
     className: 'check',
-    slots: ['root', 'box', 'indicator', 'label', 'track', 'thumb'],
+    slots: ['root', 'box', 'indicator', 'label', 'hidden', 'track', 'thumb'],
     base: {
       root: { display: 'inline-flex', alignItems: 'center', gap: '2', cursor: 'pointer', fontSize: 'sm', color: 'fg' },
       box: {
@@ -344,6 +344,7 @@ export const slotRecipes = {
       },
       indicator: { 'display': 'inline-flex', '& svg': { width: '3.5', height: '3.5' } },
       label: {},
+      hidden: { srOnly: true },
       track: {
         'position': 'relative',
         'display': 'inline-flex',
@@ -1076,6 +1077,34 @@ export const slotRecipes = {
       tagline: { margin: '0', color: 'fg.muted' },
       card: { width: '100%' },
       form: { display: 'flex', flexDirection: 'column', gap: '4' },
+    },
+  }),
+  disclosure: defineSlotRecipe({
+    className: 'disclosure',
+    slots: ['root', 'trigger', 'chevron', 'panel'],
+    base: {
+      root: { display: 'flex', flexDirection: 'column', gap: '3' },
+      trigger: {
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '2',
+        alignSelf: 'flex-start',
+        padding: '0',
+        borderWidth: '0',
+        bg: 'transparent',
+        color: 'fg',
+        font: 'inherit',
+        cursor: 'pointer',
+        ...focusRing,
+      },
+      chevron: {
+        'display': 'inline-flex',
+        'transitionProperty': 'rotate',
+        'transitionDuration': 'fast',
+        '& svg': { width: '4', height: '4' },
+        '[data-panel-open] > &': { rotate: '90deg' },
+      },
+      panel: { display: 'block' },
     },
   }),
 }

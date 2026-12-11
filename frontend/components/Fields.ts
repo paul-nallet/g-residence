@@ -178,6 +178,7 @@ export interface CheckboxFieldOptions<M> {
   readonly label: string
   readonly checked: boolean
   readonly disabled?: boolean | undefined
+  readonly hiddenLabel?: boolean | undefined
   readonly onToggle: (checked: boolean) => M
 }
 
@@ -194,7 +195,7 @@ export const CheckboxField = <M>(h: Html.H<M>, options: CheckboxFieldOptions<M>)
           .children(box.indicator(h.span.class(parts.indicator))?.children(Icon(h, Check)) ?? null)
       },
     }),
-    h.span.class(parts.label).children(options.label),
+    h.span.class(options.hiddenLabel ? parts.hidden : parts.label).children(options.label),
   )
 }
 

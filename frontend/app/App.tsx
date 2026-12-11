@@ -28,7 +28,8 @@ import { Feedback, Loading, roleLabels } from '../features/status.tsx'
 import {
   Auth,
   Calendar,
-  Cleaning,
+  CleaningMyDay,
+  CleaningPlanning,
   CleaningTaskDetail,
   CleaningTemplateDetail,
   CleaningTemplates,
@@ -74,9 +75,14 @@ interface Route {
   me: Me
 }
 
-function cleaningContent({ id, sub, me }: Route) {
+function cleaningContent({ id, sub, me, query }: Route) {
   if (id === 'fiches') return sub ? <CleaningTemplateDetail key={sub} id={sub} /> : <CleaningTemplates />
-  return id ? <CleaningTaskDetail key={id} id={id} me={me} today={today()} /> : <Cleaning me={me} />
+  if (id) return <CleaningTaskDetail key={id} id={id} me={me} today={today()} />
+  return me.role === 'cleaner' ? (
+    <CleaningMyDay me={me} query={query} today={today()} />
+  ) : (
+    <CleaningPlanning query={query} today={today()} />
+  )
 }
 
 function revenueContent({ id, query }: Route) {

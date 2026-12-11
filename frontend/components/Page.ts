@@ -13,6 +13,7 @@ export interface PageOptions<
   readonly description?: string | undefined
   readonly actions?: A | undefined
   readonly nav?: N | undefined
+  readonly footer?: View.Children<M> | null | undefined
   readonly children: C
 }
 
@@ -40,5 +41,6 @@ export const Page = <M, C extends View.Children<M>, A extends View.Children<M> =
         options.nav ? h.nav.class(parts.nav).attr('aria-label', 'Vues de la rubrique').children(options.nav) : null,
       ),
     h.main.class(parts.content).children(options.children),
+    options.footer ? h.footer.class(parts.footer).children(options.footer) : null,
   )
 }
