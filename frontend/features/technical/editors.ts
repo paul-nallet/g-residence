@@ -7,6 +7,7 @@ import { navigate } from '../../effect/browser.ts'
 import { Span, Text } from '../../components/Text.ts'
 import { EditorEvents } from '../../effect/editor.ts'
 import { BuildingsList } from '../../api/buildings.ts'
+import { MultiPicker } from '../../components/Picker.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { EditorDialog } from '../../components/Dialog.ts'
 import { Banner, Loading } from '../../components/Feedback.ts'
@@ -16,7 +17,7 @@ import { Priority, priorityLabels } from '../../../src/domain/priority.ts'
 import { actionLabels, issueLabels, locationChoices, moveAction, workDestinations, workHref } from './shared.ts'
 import {
   CheckboxField,
-  CheckboxList,
+  IntegerField,
   SelectField,
   TextAreaField,
   TextField,
@@ -497,7 +498,7 @@ export const IssueEditor = Html.component({
     Component.provide(Layer.mergeAll(TechnicalOptions.layer, TechnicalCreateIssue.layer, TechnicalUpdateIssue.layer)),
   )
 
-const WorkField = Schema.Literals(['title', 'description', 'start', 'end', 'locationSearch', 'supplierSearch'])
+const WorkField = Schema.Literals(['title', 'description', 'start', 'end'])
 const WorkMessage = UiSchema.TaggedEnum({
   ...Common,
   Created: { id: Schema.String },
@@ -532,8 +533,6 @@ export const WorkEditor = Html.component({
     suppliers: Schema.Array(Schema.String),
     start: Schema.String,
     end: Schema.String,
-    locationSearch: Schema.String,
-    supplierSearch: Schema.String,
     created: CreatedOptions,
     nested: Nested,
     error: Schema.String,
@@ -553,8 +552,6 @@ export const WorkEditor = Html.component({
         suppliers: work ? work.suppliers.map(supplier => supplier.id) : [],
         start: work?.planned_start ?? '',
         end: work?.planned_end ?? '',
-        locationSearch: '',
-        supplierSearch: '',
         created: noneCreated,
         nested: null,
         error: '',
@@ -654,18 +651,14 @@ export const WorkEditor = Html.component({
               onUpdate: value => WorkMessage.Updated({ field: 'description', value }),
             }),
             PriorityField(h, model.priority, priority => WorkMessage.ChangedPriority({ priority })),
-            CheckboxList(h, {
+            MultiPicker(h, {
               key: 'locations',
               label: `Lieux concernés (${model.locations.length})`,
               description: 'Les lots actifs sont des lieux ; ajoutez une partie commune si elle manque.',
               empty: 'Aucun lieu trouvé.',
               options: locationChoices({ locations, suppliers: [] }, work?.locations ?? []),
               value: model.locations,
-              search: {
-                label: 'Rechercher un lot ou un lieu',
-                value: model.locationSearch,
-                onUpdate: value => WorkMessage.Updated({ field: 'locationSearch', value }),
-              },
+              placeholder: 'Rechercher un lot ou un lieu',
               onToggle: (ref, checked) => WorkMessage.ToggledLocation({ ref, checked }),
             }),
             h.div.children(
@@ -676,7 +669,7 @@ export const WorkEditor = Html.component({
                 onPress: WorkMessage.OpenedNested({ nested: 'place' }),
               }),
             ),
-            CheckboxList(h, {
+            MultiPicker(h, {
               key: 'suppliers',
               label: `Fournisseurs (${model.suppliers.length})`,
               optional: true,
@@ -689,11 +682,7 @@ export const WorkEditor = Html.component({
                 ...archivedSuppliers.map(item => ({ value: item.id, label: item.name + ' (archivé)' })),
               ],
               value: model.suppliers,
-              search: {
-                label: 'Rechercher un fournisseur',
-                value: model.supplierSearch,
-                onUpdate: value => WorkMessage.Updated({ field: 'supplierSearch', value }),
-              },
+              placeholder: 'Rechercher un fournisseur',
               onToggle: (id, checked) => WorkMessage.ToggledSupplier({ id, checked }),
             }),
             h.div.children(
@@ -1000,13 +989,11 @@ export const InterventionEditor = Html.component({
             value: model.start,
             onUpdate: value => InterventionMessage.Updated({ field: 'start', value }),
           }),
-          TextField(h, {
+          IntegerField(h, {
             key: 'duration',
             label: 'Durée en minutes',
-            type: 'number',
-            inputMode: 'numeric',
-            min: '5',
-            max: '720',
+            min: 5,
+            max: 720,
             required: true,
             value: model.duration,
             error: duration === null ? 'Entre 5 et 720 minutes.' : undefined,

@@ -9,8 +9,8 @@ import { Banner } from '../../components/Feedback.ts'
 import type { Outbox } from '../../lib/cleaningOps.ts'
 import { Badge, Token } from '../../components/Token.ts'
 import { parisTime } from '../../../src/domain/rules.ts'
-import { ActionButton } from '../../components/Button.ts'
 import { List, ListItem } from '../../components/List.ts'
+import { ActionButton, ToggleButton } from '../../components/Button.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
 import { itemTones, kindTitles, stateLabels, timeLabel } from './labels.ts'
 import type {
@@ -121,7 +121,7 @@ export const ItemList = <M>(h: Html.H<M>, options: ItemListOptions<M>) => {
   const controls = (item: CleaningItem) => {
     return h.div.class(hstack({ gap: '2', alignItems: 'stretch' })).children(
       h.div.class(stack({ flex: '1' })).children(
-        ActionButton(h, {
+        ToggleButton(h, {
           label: labels.done,
           icon: Check,
           full: true,
@@ -129,11 +129,11 @@ export const ItemList = <M>(h: Html.H<M>, options: ItemListOptions<M>) => {
           variant: item.state === 'done' ? 'primary' : 'secondary',
           pressed: item.state === 'done',
           element: h.button.attr('aria-label', labels.done + ' : ' + item.label),
-          onPress: options.onSet(item, item.state === 'done' ? 'todo' : 'done'),
+          onToggle: pressed => options.onSet(item, pressed ? 'done' : 'todo'),
         }),
       ),
       h.div.class(stack({ flex: '1' })).children(
-        ActionButton(h, {
+        ToggleButton(h, {
           label: labels.issue,
           icon: X,
           full: true,
@@ -141,7 +141,7 @@ export const ItemList = <M>(h: Html.H<M>, options: ItemListOptions<M>) => {
           variant: item.state === 'issue' ? 'danger' : 'secondary',
           pressed: item.state === 'issue',
           element: h.button.attr('aria-label', labels.issue + ' : ' + item.label),
-          onPress: item.state === 'issue' ? options.onSet(item, 'todo') : options.onReport(item),
+          onToggle: pressed => (pressed ? options.onReport(item) : options.onSet(item, 'todo')),
         }),
       ),
       options.action?.(item) ?? null,

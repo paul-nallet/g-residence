@@ -8,6 +8,7 @@ import { Banner } from '../../components/Feedback.ts'
 import { errorMessage } from '../../effect/errors.ts'
 import { WriteSetting } from '../../effect/browser.ts'
 import { addDays } from '../../../src/domain/rules.ts'
+import { MultiPicker } from '../../components/Picker.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { EditorDialog } from '../../components/Dialog.ts'
 import { List, ListItem } from '../../components/List.ts'
@@ -15,18 +16,12 @@ import { priorityOptions } from '../technical/editors.ts'
 import { Priority } from '../../../src/domain/priority.ts'
 import { ActionMenu } from '../../components/ActionMenu.ts'
 import { Checklist, Point, pointsOf } from './checklist.ts'
+import { MultiSegmented } from '../../components/Segmented.ts'
 import { Heading, Span, Text } from '../../components/Text.ts'
 import { PriorityToken, plural, taskTarget } from './status.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
+import { CheckboxField, SelectField, TextAreaField, TextField, FieldRow } from '../../components/Fields.ts'
 import { CleaningBulk, CleaningCreate, CleaningMovements, CleaningOrder, CleaningTasks } from '../../api/cleaning.ts'
-import {
-  CheckboxField,
-  CheckboxList,
-  SelectField,
-  TextAreaField,
-  TextField,
-  FieldRow,
-} from '../../components/Fields.ts'
 import {
   agentOptions,
   cleaningTypeOptions,
@@ -104,7 +99,7 @@ const takenTargets = (tasks: ReadonlyArray<CleaningTask>) => {
   return new Set(tasks.filter(task => task.status !== 'cancelled').map(task => task.lot_id ?? task.place_id ?? ''))
 }
 
-const PlanField = Schema.Literals(['agent', 'date', 'until', 'template', 'note', 'lotSearch', 'placeSearch'])
+const PlanField = Schema.Literals(['agent', 'date', 'until', 'template', 'note'])
 export const PlanMessage = UiSchema.TaggedEnum({
   Updated: { field: PlanField, value: Schema.String },
   ChangedType: { type: Schema.String },
@@ -114,7 +109,7 @@ export const PlanMessage = UiSchema.TaggedEnum({
   AddedLots: { ids: Schema.Array(Schema.String) },
   ClearedLots: {},
   ToggledRepeat: { repeat: Schema.Boolean },
-  ToggledWeekday: { day: Schema.Number },
+  ChangedWeekdays: { days: Schema.Array(Schema.Number) },
   ChangedPoints: { points: Schema.Array(Point) },
   RequestedClose: {},
   Submitted: {},
@@ -179,8 +174,6 @@ export const PlanEditor = Html.component({
     priority: Priority,
     note: Schema.String,
     points: Schema.Array(Point),
-    lotSearch: Schema.String,
-    placeSearch: Schema.String,
     error: Schema.String,
   }),
   message: PlanMessage,
@@ -211,8 +204,6 @@ export const PlanEditor = Html.component({
         priority: 'normal' as const,
         note: '',
         points: [],
-        lotSearch: '',
-        placeSearch: '',
         error: '',
       }
     },
@@ -230,14 +221,7 @@ export const PlanEditor = Html.component({
       },
       ClearedLots: $ => $.evolve({ lots: [] }),
       ToggledRepeat: ($, { repeat }) => $.evolve({ repeat }),
-      ToggledWeekday: ($, { day }) => {
-        const days = $.model.repeatDays
-        return $.evolve({
-          repeatDays: days.includes(day)
-            ? days.filter(value => value !== day)
-            : [...days, day].toSorted((a, b) => a - b),
-        })
-      },
+      ChangedWeekdays: ($, { days }) => $.evolve({ repeatDays: days.toSorted((a, b) => a - b) }),
       ChangedPoints: ($, { points }) => $.evolve({ points }),
       RequestedClose: $ => $.emit(PlanEditorEvents.Closed()),
       Submitted: $ => {
@@ -338,7 +322,7 @@ export const PlanEditor = Html.component({
                   })
                 : null,
             ),
-            CheckboxList(h, {
+            MultiPicker(h, {
               key: 'lots',
               label: 'Lots',
               description: model.lots.length
@@ -353,14 +337,10 @@ export const PlanEditor = Html.component({
               }),
               value: model.lots,
               onToggle: (id, checked) => PlanMessage.ToggledLot({ id, checked }),
-              search: {
-                label: 'Rechercher un lot',
-                value: model.lotSearch,
-                onUpdate: value => PlanMessage.Updated({ field: 'lotSearch', value }),
-              },
+              placeholder: 'Rechercher un lot',
             }),
             options.places.length
-              ? CheckboxList(h, {
+              ? MultiPicker(h, {
                   key: 'places',
                   label: 'Parties communes',
                   optional: true,
@@ -373,11 +353,7 @@ export const PlanEditor = Html.component({
                   }),
                   value: model.places,
                   onToggle: (id, checked) => PlanMessage.ToggledPlace({ id, checked }),
-                  search: {
-                    label: 'Rechercher un lieu',
-                    value: model.placeSearch,
-                    onUpdate: value => PlanMessage.Updated({ field: 'placeSearch', value }),
-                  },
+                  placeholder: 'Rechercher un lieu',
                 })
               : null,
             plan.blocked.length
@@ -427,21 +403,15 @@ export const PlanEditor = Html.component({
             }),
             model.repeat
               ? FieldRow(h).children(
-                  h.div
-                    .class(hstack({ gap: '1', flexWrap: 'wrap' }))
-                    .attrs({ 'role': 'group', 'aria-label': 'Jours de répétition' })
-                    .children(
-                      weekdays.map(weekday => {
-                        return ActionButton(h, {
-                          label: weekday.short,
-                          size: 'sm',
-                          pressed: model.repeatDays.includes(weekday.value),
-                          onPress: PlanMessage.ToggledWeekday({ day: weekday.value }),
-                        })
-                          .key(String(weekday.value))
-                          .attrs({ 'aria-label': weekday.label, 'title': weekday.label })
-                      }),
-                    ),
+                  MultiSegmented(h, {
+                    key: 'weekdays',
+                    label: 'Jours de répétition',
+                    value: model.repeatDays.map(String),
+                    options: weekdays.map(weekday => {
+                      return { value: String(weekday.value), label: weekday.short, title: weekday.label }
+                    }),
+                    onUpdate: days => PlanMessage.ChangedWeekdays({ days: days.map(Number) }),
+                  }),
                   TextField(h, {
                     key: 'until',
                     label: 'Jusqu’au',

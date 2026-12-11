@@ -7,7 +7,7 @@ import { StockList } from '../../api/stock.ts'
 import { Page } from '../../components/Page.ts'
 import { refetch } from '../../effect/queries.ts'
 import { resultError } from '../../effect/errors.ts'
-import { NavTabs } from '../../components/NavTabs.ts'
+import { NavLinks } from '../../components/NavLinks.ts'
 import { Segmented } from '../../components/Segmented.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { Link, Span, Text } from '../../components/Text.ts'
@@ -164,10 +164,10 @@ export const StockNoDeps = Html.component({
             h.div
               .class(hstack({ gap: '2', justify: 'space-between', flexWrap: 'wrap', alignItems: 'flex-end' }))
               .children(
-                NavTabs(h, {
+                NavLinks(h, {
                   label: 'Vues du stock',
                   current: model.view || 'all',
-                  tabs: [
+                  links: [
                     { id: 'all', label: 'Tous les articles', href: '#stock' },
                     ...views.map(item => {
                       return {

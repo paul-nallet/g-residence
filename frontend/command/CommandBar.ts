@@ -1,7 +1,7 @@
 import { Search } from 'lucide'
 import { Html } from 'effect/ui/html'
-import { Dialog } from 'effect/ui/kit'
 import { Effect, Schema, Stream } from 'effect'
+import { Combobox, Dialog } from 'effect/ui/kit'
 import { Command, Subscription, UiSchema } from 'effect/ui'
 
 import { messageOf } from '../lib/api.ts'
@@ -35,7 +35,7 @@ export const CommandBarMessage = UiSchema.TaggedEnum({
   Typed: { query: Schema.String },
   Found: { view: Schema.String, query: Schema.String, rows: Schema.Array(Row) },
   FailedSearch: { error: Schema.String },
-  Moved: { offset: Schema.Number },
+  Highlighted: { row: Schema.NullOr(Schema.String) },
   Activated: { row: Schema.String },
   ShowedSecondary: {},
   Popped: {},
@@ -92,6 +92,15 @@ const RunAction = Command.make('command/Run', { args: { row: Schema.String } }, 
 
 const search = (view: string, query: string) => SearchView.make({ view, query })
 
+// Le kit ne signale pas la surbrillance perdue quand la liste change : une ligne absente n'est plus surlignée.
+const highlightedRow = (rows: ReadonlyArray<Row>, highlighted: string | null) => {
+  return rows.find(row => row.id === highlighted)
+}
+
+const currentRow = (rows: ReadonlyArray<Row>, highlighted: string | null) => {
+  return highlightedRow(rows, highlighted) ?? rows[0]
+}
+
 const rootFor = (me: Me, destinations: ReadonlyArray<string>) => {
   const allowed = new Set(destinations)
   return register(rootView(plugins, { me, canOpen: section => allowed.has(section) }))
@@ -105,19 +114,24 @@ export const CommandBar = Html.component({
     frames: Schema.Array(Frame),
     query: Schema.String,
     rows: Schema.Array(Row),
-    highlighted: Schema.Number,
+    highlighted: Schema.NullOr(Schema.String),
     notice: Notice,
   }),
   message: CommandBarMessage,
 }).make({
-  init: () => ({ open: false, frames: [], query: '', rows: [], highlighted: 0, notice: null }),
+  init: () => ({ open: false, frames: [], query: '', rows: [], highlighted: null, notice: null }),
   update: {
     Opened: $ => {
       if ($.model.open) return $
       const root = rootFor($.props.me, $.props.destinations)
-      return $.evolve({ open: true, frames: [{ view: root, query: '' }], query: '', rows: [], notice: null }).run(
-        search(root, ''),
-      )
+      return $.evolve({
+        open: true,
+        frames: [{ view: root, query: '' }],
+        query: '',
+        rows: [],
+        highlighted: null,
+        notice: null,
+      }).run(search(root, ''))
     },
     RequestedClose: $ => {
       const frames = $.model.frames.slice(0, -1)
@@ -131,14 +145,10 @@ export const CommandBar = Html.component({
     },
     Found: ($, { view, query, rows }) => {
       if ($.model.frames.at(-1)?.view !== view || $.model.query !== query) return $
-      return $.evolve({ rows, highlighted: 0 })
+      return $.evolve({ rows })
     },
     FailedSearch: ($, { error }) => $.evolve({ rows: [], notice: { tone: 'error', text: error } }),
-    Moved: ($, { offset }) => {
-      const count = $.model.rows.length
-      if (!count) return $
-      return $.evolve({ highlighted: ((($.model.highlighted + offset) % count) + count) % count })
-    },
+    Highlighted: ($, { row }) => $.evolve({ highlighted: row }),
     Activated: ($, { row }) => {
       const item = items.get(row)
       if (!item) return $
@@ -159,7 +169,7 @@ export const CommandBar = Html.component({
       return $.evolve({ notice: null }).run(RunAction.make({ row }))
     },
     ShowedSecondary: $ => {
-      const row = $.model.rows[$.model.highlighted]
+      const row = currentRow($.model.rows, $.model.highlighted)
       const item = row ? items.get(row.id) : undefined
       const next = item ? secondaryView(item) : null
       if (!next) return $
@@ -195,10 +205,9 @@ export const CommandBar = Html.component({
       .slice(1)
       .map(item => views.get(item.view)?.title ?? '')
       .filter((title, index, titles) => title && title !== titles[index - 1])
-    const current = model.rows[model.highlighted]
+    const current = currentRow(model.rows, model.highlighted)
     const currentItem = current ? items.get(current.id) : undefined
     const busy = h.isRunning(RunAction)
-    const groups = [...new Set(model.rows.map(row => row.group))]
     const footer = () => {
       if (busy) return [h.span.attr('role', 'status').children('Enregistrement…')]
       if (model.notice) {
@@ -233,90 +242,105 @@ export const CommandBar = Html.component({
               d.backdrop(h.div.class(frame.backdrop)),
               d.popup(h.div.class(parts.popup)).children(
                 d.title(h.h2.class(frame.title).attr('hidden', '')).children('Barre d’actions'),
-                h.div.class(parts.search).children(
-                  Icon(h, top?.icon ?? Search),
-                  h.input
-                    .class(parts.input)
-                    .attrs({
-                      'type': 'text',
-                      'role': 'combobox',
-                      'aria-label': top?.placeholder ?? 'Rechercher',
-                      'aria-expanded': 'true',
-                      'aria-controls': 'command-results',
-                      'aria-autocomplete': 'list',
-                      'autocomplete': 'off',
-                      'placeholder': top?.placeholder ?? 'Rechercher',
-                      'autofocus': '',
-                      ...(current ? { 'aria-activedescendant': 'command-option-' + model.highlighted } : {}),
-                    })
-                    .prop('value', model.query)
-                    .on('input', ({ value }) => CommandBarMessage.Typed({ query: value }))
-                    .on(
-                      'keydown',
-                      ({ key, shift, meta, ctrl, composing }) => {
-                        if (composing) return undefined
-                        if (key === 'ArrowDown') return CommandBarMessage.Moved({ offset: 1 })
-                        if (key === 'ArrowUp') return CommandBarMessage.Moved({ offset: -1 })
-                        if (key === 'Enter')
-                          return current ? CommandBarMessage.Activated({ row: current.id }) : undefined
-                        if (key === 'Tab' && shift) {
-                          return model.frames.length > 1 ? CommandBarMessage.Popped() : undefined
-                        }
-                        if (key === 'Tab' || ((meta || ctrl) && key.toLowerCase() === 'k')) {
-                          return CommandBarMessage.ShowedSecondary()
-                        }
-                        if (key === 'Backspace' && !model.query && model.frames.length > 1) {
-                          return CommandBarMessage.Popped()
-                        }
-                        return undefined
-                      },
-                      { preventDefault: true },
-                    ),
-                  trail.length
-                    ? ActionButton(h, {
-                        label: trail.join(' › ') + ' · revenir',
-                        size: 'sm',
-                        variant: 'ghost',
-                        onPress: CommandBarMessage.Popped(),
-                      })
-                    : null,
-                ),
-                h.ul
-                  .class(parts.list)
-                  .attrs({ 'id': 'command-results', 'role': 'listbox', 'aria-label': 'Résultats' })
-                  .children(
-                    model.rows.length
-                      ? groups.flatMap(group => {
+                Combobox(h, {
+                  props: {
+                    open: false,
+                    inline: true,
+                    filter: 'none',
+                    inputValue: model.query,
+                    value: null,
+                    items: model.rows.map(row => ({ value: row.id, label: row.title, group: row.group })),
+                  },
+                  onEmit: {
+                    RequestedOpen: () => undefined,
+                    RequestedClose: () => undefined,
+                    Settled: () => undefined,
+                    RequestedInputValue: ({ inputValue, reason }) => {
+                      return reason === 'input-change' || reason === 'input-clear'
+                        ? CommandBarMessage.Typed({ query: inputValue })
+                        : undefined
+                    },
+                    Picked: ({ value }) => {
+                      return typeof value === 'string' ? CommandBarMessage.Activated({ row: value }) : undefined
+                    },
+                    Highlighted: ({ value }) => CommandBarMessage.Highlighted({ row: value }),
+                  },
+                  view: c => {
+                    const option = (row: Row) => {
+                      const item = items.get(row.id)
+                      return c
+                        .item({ element: h.div.class(parts.option), value: row.id })
+                        .children(
+                          item ? Icon(h, item.icon) : null,
+                          h.span.class(parts.title).children(row.title),
+                          row.subtitle ? h.span.class(parts.subtitle).children(row.subtitle) : null,
+                        )
+                    }
+                    const rows = new Map(model.rows.map(row => [row.id, row]))
+                    return h.div.class(parts.body).children(
+                      h.div.class(parts.search).children(
+                        Icon(h, top?.icon ?? Search),
+                        c.input(
+                          h.input
+                            .class(parts.input)
+                            .attrs({
+                              'aria-label': top?.placeholder ?? 'Rechercher',
+                              'placeholder': top?.placeholder ?? 'Rechercher',
+                              'autofocus': '',
+                            })
+                            .on(
+                              'keydown',
+                              ({ key, shift, meta, ctrl, composing }) => {
+                                if (composing) return undefined
+                                if (key === 'Enter' && !highlightedRow(model.rows, model.highlighted) && current) {
+                                  return CommandBarMessage.Activated({ row: current.id })
+                                }
+                                if (key === 'Tab' && shift) {
+                                  return model.frames.length > 1 ? CommandBarMessage.Popped() : undefined
+                                }
+                                if (key === 'Tab' || ((meta || ctrl) && key.toLowerCase() === 'k')) {
+                                  return CommandBarMessage.ShowedSecondary()
+                                }
+                                if (key === 'Backspace' && !model.query && model.frames.length > 1) {
+                                  return CommandBarMessage.Popped()
+                                }
+                                return undefined
+                              },
+                              { preventDefault: true },
+                            ),
+                        ),
+                        trail.length
+                          ? ActionButton(h, {
+                              label: trail.join(' › ') + ' · revenir',
+                              size: 'sm',
+                              variant: 'ghost',
+                              onPress: CommandBarMessage.Popped(),
+                            })
+                          : null,
+                      ),
+                      c.list(h.div.class(parts.list).attr('aria-label', 'Résultats')).children(
+                        c.groups.flatMap(group => {
+                          const options = group.items.flatMap(item => {
+                            const row = rows.get(item.value)
+                            return row ? [option(row)] : []
+                          })
+                          if (group.key === undefined) return options
                           return [
-                            h.li
-                              .key('group:' + group)
-                              .class(parts.group)
-                              .attr('role', 'presentation')
-                              .children(group),
-                            ...model.rows
-                              .map((row, index) => ({ row, index }))
-                              .filter(({ row }) => row.group === group)
-                              .map(({ row, index }) => {
-                                const item = items.get(row.id)
-                                return h.li
-                                  .key(row.id)
-                                  .class(parts.option)
-                                  .attrs({
-                                    'id': 'command-option-' + index,
-                                    'role': 'option',
-                                    'aria-selected': index === model.highlighted ? 'true' : 'false',
-                                  })
-                                  .on('click', CommandBarMessage.Activated({ row: row.id }))
-                                  .children(
-                                    item ? Icon(h, item.icon) : null,
-                                    h.span.class(parts.title).children(row.title),
-                                    row.subtitle ? h.span.class(parts.subtitle).children(row.subtitle) : null,
-                                  )
-                              }),
+                            c
+                              .group({ element: h.div.key('group:' + group.key), group: group.key })
+                              .children(
+                                c
+                                  .groupLabel({ element: h.div.class(parts.group), group: group.key })
+                                  .children(group.key),
+                                options,
+                              ),
                           ]
-                        })
-                      : [h.li.class(parts.empty).attr('role', 'presentation').children('Aucun résultat.')],
-                  ),
+                        }),
+                      ),
+                      c.empty(h.div.class(parts.empty)).children('Aucun résultat.'),
+                    )
+                  },
+                }),
                 h.div.class(parts.footer).children(footer()),
               ),
             ) ?? null,

@@ -11,7 +11,7 @@ import { type Tone, Token } from '../../components/Token.ts'
 import { EditorEvents, savedOr } from '../../effect/editor.ts'
 import { hstack } from '../../../styled-system/patterns/index.js'
 import { ConfirmDialog, EditorDialog } from '../../components/Dialog.ts'
-import { CheckboxList, TextField, FieldRow } from '../../components/Fields.ts'
+import { CheckboxList, FieldRow, IntegerField, TextField } from '../../components/Fields.ts'
 import {
   MAX_ITEM_CATEGORIES,
   MovementKind,
@@ -203,27 +203,23 @@ export const ItemEditor = Html.component({
             value: model.unit,
             onUpdate: value => ItemEditorMessage.Updated({ field: 'unit', value }),
           }),
-          TextField(h, {
+          IntegerField(h, {
             key: 'threshold',
             label: 'Seuil d’alerte',
             description: 'L’article est signalé en stock faible lorsque la quantité atteint ce seuil.',
-            type: 'number',
-            inputMode: 'numeric',
-            min: '0',
-            max: String(MAX_QUANTITY),
+            min: 0,
+            max: MAX_QUANTITY,
             value: model.threshold,
             error: threshold === null ? 'Saisissez un nombre entier positif ou nul.' : undefined,
             onUpdate: value => ItemEditorMessage.Updated({ field: 'threshold', value }),
           }),
           item
             ? null
-            : TextField(h, {
+            : IntegerField(h, {
                 key: 'initial',
                 label: 'Quantité en stock aujourd’hui',
-                type: 'number',
-                inputMode: 'numeric',
-                min: '0',
-                max: String(MAX_QUANTITY),
+                min: 0,
+                max: MAX_QUANTITY,
                 value: model.initial,
                 error: initial === null ? 'Saisissez un nombre entier positif ou nul.' : undefined,
                 onUpdate: value => ItemEditorMessage.Updated({ field: 'initial', value }),
@@ -328,13 +324,11 @@ export const MovementEditor = Html.component({
             ],
             onUpdate: kind => MovementEditorMessage.ChangedKind({ kind }),
           }),
-          TextField(h, {
+          IntegerField(h, {
             key: 'quantity',
             label: quantityLabels[model.kind] + (item.unit ? ` (${item.unit})` : ''),
-            type: 'number',
-            inputMode: 'numeric',
-            min: model.kind === 'count' ? '0' : '1',
-            max: String(MAX_QUANTITY),
+            min: model.kind === 'count' ? 0 : 1,
+            max: MAX_QUANTITY,
             required: true,
             autoFocus: true,
             value: model.quantity,
@@ -416,14 +410,12 @@ export const ThresholdEditor = Html.component({
         onClose: ThresholdMessage.RequestedClose(),
         onSubmit: ThresholdMessage.Submitted(),
         children: [
-          TextField(h, {
+          IntegerField(h, {
             key: 'threshold',
             label: 'Seuil d’alerte' + (item.unit ? ` (${item.unit})` : ''),
             description: 'L’article est signalé en stock faible lorsque la quantité atteint ce seuil.',
-            type: 'number',
-            inputMode: 'numeric',
-            min: '0',
-            max: String(MAX_QUANTITY),
+            min: 0,
+            max: MAX_QUANTITY,
             autoFocus: true,
             value: model.threshold,
             onUpdate: value => ThresholdMessage.Updated({ value }),

@@ -9,11 +9,11 @@ import { Board } from '../../components/Board.ts'
 import { paramsOf } from '../../effect/params.ts'
 import { priorityFilterOptions } from './Issues.ts'
 import { resultError } from '../../effect/errors.ts'
-import { NavTabs } from '../../components/NavTabs.ts'
 import { PriorityToken } from '../cleaning/status.ts'
 import { Link, Span } from '../../components/Text.ts'
 import { setHashParams } from '../../effect/browser.ts'
 import { Badge, Token } from '../../components/Token.ts'
+import { Segmented } from '../../components/Segmented.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { WorkEditor, WorkMoveEditor } from './editors.ts'
 import { instantLabel } from '../../components/Journal.ts'
@@ -309,13 +309,15 @@ export const WorksNoDeps = Html.component({
           }),
         ),
         Feedback(h, { error: model.error, success: model.success }),
-        NavTabs(h, {
+        Segmented(h, {
+          key: 'view',
           label: 'Affichage des travaux',
-          current: model.view,
-          tabs: [
-            { id: 'tableau', label: 'Tableau', onPress: WorksMessage.ChangedView({ view: 'tableau' }) },
-            { id: 'liste', label: 'Liste', onPress: WorksMessage.ChangedView({ view: 'liste' }) },
+          value: model.view,
+          options: [
+            { value: 'tableau', label: 'Tableau' },
+            { value: 'liste', label: 'Liste' },
           ],
+          onUpdate: view => WorksMessage.ChangedView({ view }),
         }),
         model.view === 'liste'
           ? WorksTable(h, {

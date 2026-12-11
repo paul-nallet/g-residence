@@ -4,12 +4,12 @@ import { Html, HtmlCommand } from 'effect/ui/html'
 import { ChevronsDownUp, ChevronsUpDown, Plus, Trash2 } from 'lucide'
 
 import { Badge } from '../../components/Token.ts'
-import { ActionButton } from '../../components/Button.ts'
 import { examples, kinds, kindTitles } from './labels.ts'
 import { ActionMenu } from '../../components/ActionMenu.ts'
 import { Heading, Span, Text } from '../../components/Text.ts'
 import { input } from '../../../styled-system/recipes/index.js'
 import { CleaningItemKind } from '../../../src/domain/cleaning.ts'
+import { ActionButton, ToggleButton } from '../../components/Button.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
 
 export const Point = Schema.Struct({
@@ -187,14 +187,14 @@ export const Checklist = Html.component({
         .class(hstack({ gap: '1', alignItems: 'center' }))
         .children(
           h.div.class(stack({ flex: '1', minWidth: '0' })).children(field(row, index, list)),
-          ActionButton(h, {
-            label: (open ? 'Replier : ' : 'Déplier : ') + name,
+          ToggleButton(h, {
+            label: 'Saisie sur plusieurs lignes : ' + name,
             icon: open ? ChevronsDownUp : ChevronsUpDown,
             iconOnly: true,
             variant: 'ghost',
             size: 'sm',
             pressed: open,
-            onPress: ChecklistMessage.Folded({ key: row.key }),
+            onToggle: () => ChecklistMessage.Folded({ key: row.key }),
           }),
           ActionButton(h, {
             label: 'Supprimer : ' + name,

@@ -79,11 +79,13 @@ export const MonthPicker = Html.component({
                       label: monthLabel(value, 'short'),
                       variant: date.startsWith(value) ? 'primary' : 'ghost',
                       size: 'sm',
-                      pressed: date.startsWith(value),
                       onPress: MonthPickerMessage.PickedMonth({ month: value }),
                     })
                       .key(month)
-                      .attr('title', monthYearLabel(value))
+                      .attrs({
+                        title: monthYearLabel(value),
+                        ...(date.startsWith(value) ? { 'aria-current': 'date' } : {}),
+                      })
                   }),
                 ),
               ),

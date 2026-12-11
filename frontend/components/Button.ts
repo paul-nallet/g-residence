@@ -1,5 +1,5 @@
 import type { Html } from 'effect/ui/html'
-import { Button as KitButton, type ButtonElement } from 'effect/ui/kit'
+import { Button as KitButton, type ButtonElement, Toggle, type ToggleElement } from 'effect/ui/kit'
 
 import { Icon, type IconNode } from './Icon.ts'
 import { button } from '../../styled-system/recipes/index.js'
@@ -19,7 +19,6 @@ export interface ButtonOptions<M> extends ButtonLookOptions {
   readonly onPress?: M | undefined
   readonly disabled?: boolean | undefined
   readonly busy?: boolean | undefined
-  readonly pressed?: boolean | undefined
   readonly type?: 'button' | 'submit' | undefined
   readonly element?: ButtonElement<M> | undefined
 }
@@ -40,13 +39,31 @@ const content = <M>(h: Html.H<M>, options: ButtonOptions<M> | (ButtonLookOptions
 export const ActionButton = <M>(h: Html.H<M>, options: ButtonOptions<M>) => {
   const element = (options.element ?? h.button).class(buttonClass(options)).attrs({
     ...(options.iconOnly ? { 'aria-label': options.label, 'title': options.label } : {}),
-    ...(options.pressed === undefined ? {} : { 'aria-pressed': options.pressed ? 'true' : 'false' }),
     ...(options.busy ? { 'aria-busy': 'true' } : {}),
   })
   return KitButton(h, {
     element,
     props: { disabled: options.disabled === true || options.busy === true, type: options.type ?? 'button' },
     ...(options.onPress === undefined ? {} : { onPress: options.onPress }),
+  }).children(content(h, options))
+}
+
+export interface ToggleButtonOptions<M> extends ButtonLookOptions {
+  readonly label: string
+  readonly pressed: boolean
+  readonly disabled?: boolean | undefined
+  readonly onToggle: (pressed: boolean) => M
+  readonly element?: ToggleElement<M> | undefined
+}
+
+export const ToggleButton = <M>(h: Html.H<M>, options: ToggleButtonOptions<M>) => {
+  const element = (options.element ?? h.button)
+    .class(buttonClass(options))
+    .attrs(options.iconOnly ? { 'aria-label': options.label, 'title': options.label } : {})
+  return Toggle(h, {
+    element,
+    props: { pressed: options.pressed, disabled: options.disabled === true },
+    onToggle: ({ pressed }) => options.onToggle(pressed),
   }).children(content(h, options))
 }
 

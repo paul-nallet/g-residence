@@ -1,6 +1,6 @@
 import type { View } from 'effect/ui'
 import type { Html } from 'effect/ui/html'
-import { Dialog, Form } from 'effect/ui/kit'
+import { AlertDialog, Dialog, Form } from 'effect/ui/kit'
 
 import { Banner } from './Feedback.ts'
 import { ActionButton } from './Button.ts'
@@ -17,6 +17,7 @@ export interface EditorDialogOptions<M, C extends View.Children<M>> {
   readonly disabled?: boolean | undefined
   readonly danger?: boolean | undefined
   readonly wide?: boolean | undefined
+  readonly alert?: boolean | undefined
   readonly error?: string | undefined
   readonly onClose: M
   readonly onSubmit: M
@@ -25,7 +26,7 @@ export interface EditorDialogOptions<M, C extends View.Children<M>> {
 
 export const EditorDialog = <M, C extends View.Children<M>>(h: Html.H<M>, options: EditorDialogOptions<M, C>) => {
   const parts = dialog({ wide: options.wide === true })
-  return Dialog(h, {
+  return ((options.alert ?? options.danger) ? AlertDialog : Dialog)(h, {
     ...(options.key === undefined ? {} : { key: options.key }),
     props: { open: options.open },
     onEmit: {
@@ -87,6 +88,7 @@ export const ConfirmDialog = <M>(
 ) => {
   return EditorDialog(h, {
     ...options,
+    alert: true,
     ...(options.message ? { description: options.message } : {}),
     children: [],
   })
