@@ -1,9 +1,9 @@
 import { Form } from 'effect/ui/kit'
 import { Html } from 'effect/ui/html'
-import { Layer, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { ArrowUp, RotateCcw, Sparkles, X } from 'lucide'
 import { Command, Component, UiSchema } from 'effect/ui'
+import { Cause, Effect, Layer, Schema, Stream } from 'effect'
 
 import { Icon } from '../../components/Icon.ts'
 import { Card } from '../../components/Card.ts'
@@ -12,8 +12,10 @@ import { workHref } from '../technical/shared.ts'
 import { refetch } from '../../effect/queries.ts'
 import { Token } from '../../components/Token.ts'
 import { MetersRecord } from '../../api/meters.ts'
+import { StudioStatus } from '../../api/studio.ts'
 import { Loader } from '../../components/Loader.ts'
 import { errorMessage } from '../../effect/errors.ts'
+import { ApiClient } from '../../effect/ApiClient.ts'
 import { Banner } from '../../components/Feedback.ts'
 import { CleaningStatus } from '../../api/cleaning.ts'
 import { Markdown } from '../../components/Markdown.ts'
@@ -21,7 +23,6 @@ import { LotIssuesCard } from '../technical/LotIssues.ts'
 import { instantLabel } from '../../components/Journal.ts'
 import { TextAreaField } from '../../components/Fields.ts'
 import { Link, Span, Text } from '../../components/Text.ts'
-import { StudioAsk, StudioStatus } from '../../api/studio.ts'
 import { StockDecide, StockPending } from '../../api/stock.ts'
 import { chat } from '../../../styled-system/recipes/index.js'
 import { DraftUpdate, StockDrafts } from '../stock/StockDrafts.ts'
@@ -35,6 +36,7 @@ import {
   StudioStep,
   StudioStatus as StudioStatusValue,
   StockContext,
+  StudioInput,
   stockNavigation,
   StockSource,
 } from '../../../src/domain/studio.ts'
@@ -62,6 +64,7 @@ export const StudioMessage = UiSchema.TaggedEnum({
   Submitted: {},
   Suggested: { content: Schema.String },
   ReadRoute: { route: Schema.String },
+  Streamed: { text: Schema.String },
   Answered: {
     context: Schema.optionalKey(StockContext),
     content: Schema.String,
@@ -77,6 +80,44 @@ export const StudioMessage = UiSchema.TaggedEnum({
   RequestedReset: {},
   RequestedClose: {},
 })
+
+export class StudioAskStream extends Command.Service<StudioAskStream>()('studio/AskStream', {
+  args: { payload: StudioInput },
+  success: StudioMessage,
+  stream: true,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* ApiClient
+      return ({ payload }) => {
+        return Stream.unwrap(
+          client.studioEvents.stream({ payload }).pipe(
+            Effect.map(events => {
+              return events.pipe(
+                Stream.map(event => {
+                  if (event._tag === 'TextDelta') return StudioMessage.Streamed({ text: event.text })
+                  if (event._tag === 'Failed') return StudioMessage.Failed({ error: event.error })
+                  return StudioMessage.Answered({
+                    ...(event.reply.context ? { context: event.reply.context } : {}),
+                    content: event.reply.text,
+                    steps: event.reply.steps,
+                    proposals: event.reply.proposals,
+                  })
+                }),
+                Stream.catchCause(cause => {
+                  return Stream.succeed(StudioMessage.Failed({ error: errorMessage(Cause.squash(cause)) }))
+                }),
+              )
+            }),
+            Effect.catch(error => {
+              return Effect.succeed(Stream.succeed(StudioMessage.Failed({ error: errorMessage(error) })))
+            }),
+          ),
+        )
+      }
+    }),
+  )
+}
 
 const applyProposal = (key: string, proposal: StudioProposal) => {
   const outcome = Command.match({
@@ -152,6 +193,7 @@ export const StudioNoDeps = Html.component({
     error: Schema.String,
     states: Schema.Record(Schema.String, ProposalState),
     applying: Schema.NullOr(Schema.String),
+    streaming: Schema.Boolean,
   }),
   message: StudioMessage,
   queries: {
@@ -170,6 +212,7 @@ export const StudioNoDeps = Html.component({
       error: '',
       states: {},
       applying: null,
+      streaming: false,
     }
   },
   update: {
@@ -196,6 +239,7 @@ export const StudioNoDeps = Html.component({
         draft: '',
         error: '',
         pendingStocks: false,
+        streaming: false,
       }).run(CurrentRoute.make().pipe(Command.map(route => StudioMessage.ReadRoute({ route }))))
     },
     Suggested: ($, { content: value }) => {
@@ -206,6 +250,7 @@ export const StudioNoDeps = Html.component({
         draft: '',
         error: '',
         pendingStocks: false,
+        streaming: false,
       }).run(CurrentRoute.make().pipe(Command.map(route => StudioMessage.ReadRoute({ route }))))
     },
     ReadRoute: ($, { route }) => {
@@ -216,24 +261,28 @@ export const StudioNoDeps = Html.component({
       const messages = conversation(entries.slice(historyStart)).slice(-40)
       const mode = focused ? { skill: 'stocks' as const } : {}
       const context = stock && $.props.canManage ? { stock } : {}
-      return $.run(
-        StudioAsk.make({ payload: { messages, route: page.slice(0, 200), ...mode, ...context } }).pipe(
-          Command.match({
-            onSuccess: reply => {
-              return StudioMessage.Answered({
-                ...(reply.context ? { context: reply.context } : {}),
-                content: reply.text,
-                steps: reply.steps,
-                proposals: reply.proposals,
-              })
-            },
-            onFailure: error => StudioMessage.Failed({ error: errorMessage(error) }),
-          }),
-        ),
-      )
+      return $.run(StudioAskStream.make({ payload: { messages, route: page.slice(0, 200), ...mode, ...context } }))
+    },
+    Streamed: ($, { text }) => {
+      const last = $.model.entries.at(-1)
+      if ($.model.streaming && last?._tag === 'Assistant') {
+        return $.evolve({
+          entries: [...$.model.entries.slice(0, -1), { ...last, content: last.content + text }],
+        })
+      }
+      return $.evolve({
+        streaming: true,
+        entries: [...$.model.entries, { _tag: 'Assistant', content: text, steps: [], proposals: [] }],
+      })
     },
     Answered: ($, entry) => {
-      const updated = $.evolve({ entries: [...$.model.entries, { ...entry, _tag: 'Assistant' }] })
+      const last = $.model.entries.at(-1)
+      const answer = { ...entry, _tag: 'Assistant' as const }
+      const entries =
+        $.model.streaming && last?._tag === 'Assistant'
+          ? [...$.model.entries.slice(0, -1), answer]
+          : [...$.model.entries, answer]
+      const updated = $.evolve({ streaming: false, entries })
       if (entry.proposals.some(proposal => proposal.kind === 'stock_movement'))
         return updated.run(RefreshStocks.make().pipe(Command.asNoop))
       if (entry.steps.some(step => step.lot)) return updated.run(RefreshLots.make().pipe(Command.asNoop))
@@ -241,7 +290,7 @@ export const StudioNoDeps = Html.component({
         ? updated.run(RefreshWork.make().pipe(Command.asNoop)).run(RefreshPending.make().pipe(Command.asNoop))
         : updated
     },
-    Failed: ($, { error }) => $.evolve({ error }),
+    Failed: ($, { error }) => $.evolve({ streaming: false, error }),
     RequestedApply: ($, { key, proposal }) => {
       return $.evolve({ applying: key }).run(applyProposal(key, proposal))
     },
@@ -276,6 +325,7 @@ export const StudioNoDeps = Html.component({
         error: '',
         states: {},
         applying: null,
+        streaming: false,
       })
     },
     RequestedClose: $ => $.run(CloseStudio.make().pipe(Command.asNoop)),
@@ -285,7 +335,7 @@ export const StudioNoDeps = Html.component({
     const pending = AsyncResult.getOrElse(h.queries.pending, () => [])
     const status = AsyncResult.getOrElse(h.queries.status, () => null)
     const available = status?.available ?? false
-    const busy = h.isRunning(StudioAsk) || h.isRunning(CurrentRoute)
+    const busy = h.isRunning(StudioAskStream) || h.isRunning(CurrentRoute)
     const page = h.props.page ?? ''
     const selected = model.selection?.page === page ? model.selection : null
     const onItem = page.startsWith('stock/')
@@ -572,7 +622,7 @@ export const StudioNoDeps = Html.component({
                       : null,
                   )
                 : null,
-              busy ? Loader(h, { key: 'loader', label: 'Analyse en cours…' }) : null,
+              busy && !model.streaming ? Loader(h, { key: 'loader', label: 'Analyse en cours…' }) : null,
             ),
           ),
         h.div.class(parts.footer).children(
@@ -626,7 +676,7 @@ export const Studio = StudioNoDeps.pipe(
     Layer.mergeAll(
       TechnicalPendingInterventions.layer,
       StudioStatus.layer,
-      StudioAsk.layer,
+      StudioAskStream.layer,
       StockDecide.layer,
       MetersRecord.layer,
       CleaningStatus.layer,

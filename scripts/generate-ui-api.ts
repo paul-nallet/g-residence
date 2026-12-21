@@ -8,7 +8,7 @@ const clientImport = (withKeys: boolean) => {
     ? "import { ApiClient, residenceKeys } from '../effect/ApiClient.ts'"
     : "import { ApiClient } from '../effect/ApiClient.ts'"
 }
-const skipped = new Set(['system', 'sync'])
+const skipped = new Set(['system', 'sync', 'studioEvents'])
 mkdirSync('frontend/api', { recursive: true })
 for (const [, group, body] of groups) {
   if (!group || !body || skipped.has(group)) continue

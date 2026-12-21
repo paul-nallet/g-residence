@@ -133,6 +133,12 @@ export const StudioReply = Schema.Struct({
   proposals: Schema.Array(StudioProposal),
 })
 export type StudioReply = typeof StudioReply.Type
+export const StudioStreamEvent = Schema.Union([
+  Schema.TaggedStruct('TextDelta', { text: Schema.String }),
+  Schema.TaggedStruct('Finished', { reply: StudioReply }),
+  Schema.TaggedStruct('Failed', { error: Schema.String }),
+])
+export type StudioStreamEvent = typeof StudioStreamEvent.Type
 export const StudioStatus = Schema.Struct({ available: Schema.Boolean, provider: Schema.String, model: Schema.String })
 
 export class AiUnavailable extends Schema.TaggedError<AiUnavailable>()('AiUnavailable', {}) {}

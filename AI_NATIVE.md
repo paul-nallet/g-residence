@@ -49,7 +49,9 @@ Le [service de la compétence](src/services/StockSkill.ts) relit la sélection d
 
 Dans le Studio, demander « Quels articles sont en rupture ? » ou « Montre les mouvements de couettes cette année ». Les outils `stocks` et `evolution_stock` renvoient les chiffres vérifiés et l’heure de consultation. Le panneau affiche au maximum cinq articles par résultat et un lien vers la sélection complète. La fiche liée à une courbe reprend l’année et le type de graphique. Les commentaires des mouvements et les noms des auteurs sont exclus des lectures du modèle.
 
-Si plusieurs articles correspondent, cliquer sur **Choisir** dans les résultats ou ouvrir une fiche. **Retirer la sélection** rend la main au contexte de la page. Les raccourcis préremplissent le message et laissent le gestionnaire le compléter. Par exemple, sélectionner **Préparer une sortie**, saisir la quantité et envoyer. Le serveur exige une fiche vérifiée ou un résultat unique pendant ce tour. Il bloque une substitution d’article ou plusieurs propositions de mouvement simultanées.
+Si plusieurs articles correspondent, cliquer sur **Choisir** dans les résultats ou ouvrir une fiche. **Retirer la sélection** rend la main au contexte de la page. Les raccourcis envoient directement leur demande dans la conversation. Par exemple, **Préparer une sortie** demande au modèle la quantité avant de préparer le mouvement. Le serveur exige une fiche vérifiée ou un résultat unique pendant ce tour. Il bloque une substitution d’article ou plusieurs propositions de mouvement simultanées.
+
+Le Studio affiche le texte au fil du flux du fournisseur, puis remplace le message en cours par la réponse vérifiée avec ses étapes et propositions. En cas de panne après une lecture, les résultats déjà vérifiés restent affichés.
 
 ### Reprendre un mouvement
 

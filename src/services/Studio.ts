@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Predicate, Schema } from 'effect'
+import { Context, Effect, Layer, Predicate, Queue, Schema, Stream } from 'effect'
 
 import { Lots } from './Lots.ts'
 import { Dates } from './Dates.ts'
@@ -7,6 +7,7 @@ import { Meters } from './Meters.ts'
 import { Cleaning } from './Cleaning.ts'
 import { Technical } from './Technical.ts'
 import { toJson } from '../domain/json.ts'
+import type { Me } from '../domain/accounts.ts'
 import { tool, type Tool } from './StudioTool.ts'
 import { ReadingInput } from '../domain/meters.ts'
 import { soul, stockProcedure } from './soul.gen.ts'
@@ -31,7 +32,9 @@ import {
   type StudioInput,
   stockNavigation,
   StockTrendSource,
+  AiUnavailable,
   AiTooManySteps,
+  StudioStreamEvent,
   MAX_STUDIO_STEPS,
   MAX_TOOL_RESULT,
   MAX_STUDIO_CALLS,
@@ -41,6 +44,16 @@ import {
 } from '../domain/studio.ts'
 
 const blocked = (text: string) => ({ text, steps: [], proposals: [] })
+const streamFailure = (error: unknown) => {
+  if (Predicate.isTagged(error, 'AiFailed') && Predicate.hasProperty(error, 'reason')) {
+    return 'Le fournisseur IA n’a pas répondu : ' + error.reason
+  }
+  if (Predicate.isTagged(error, 'AiUnavailable')) return 'Aucun fournisseur IA n’est configuré pour cette installation.'
+  if (Predicate.isTagged(error, 'AiTooManySteps')) {
+    return 'La demande nécessite trop d’étapes. Reformulez-la plus précisément.'
+  }
+  return 'Erreur pendant la réponse du studio.'
+}
 const describe = (description: string) => ({ description })
 const awaiting = 'Proposition affichée à l’utilisateur : elle ne sera appliquée qu’après sa confirmation.'
 
@@ -240,13 +253,14 @@ const make = Effect.gen(function* () {
   const status = Effect.succeed({ available: ai.available, provider: ai.name, model: ai.model })
 
   const run = Effect.fn('Studio.run')(function* (
+    me: Me,
     messages: readonly StudioMessage[],
     page: string,
     context: StockContext | undefined,
     navigation: StockNavigation | undefined,
     focused: boolean,
+    onText?: (delta: string) => void,
   ) {
-    const me = yield* CurrentUser
     const steps: StudioStep[] = []
     const today = yield* dates.today
     const stockTools = stockSkill.toolsFor(navigation, context, steps, today)
@@ -302,15 +316,12 @@ const make = Effect.gen(function* () {
     const propose = (proposal: StudioProposal) => void proposals.push(proposal)
     for (let round = 0; round < MAX_STUDIO_STEPS; round++) {
       const activateStock = !context && steps.some(step => step.stock || step.trend)
-      const completion = yield* ai
-        .complete({ system: activateStock ? system + '\n' + stockProcedure : system, turns, tools: specs })
-        .pipe(
-          Effect.catch(error => {
-            return steps.some(step => step.issues || step.stock || step.trend)
-              ? Effect.succeed(null)
-              : Effect.fail(error)
-          }),
-        )
+      const request = { system: activateStock ? system + '\n' + stockProcedure : system, turns, tools: specs }
+      const completion = yield* (onText ? ai.stream(request, onText) : ai.complete(request)).pipe(
+        Effect.catch(error => {
+          return steps.some(step => step.issues || step.stock || step.trend) ? Effect.succeed(null) : Effect.fail(error)
+        }),
+      )
       if (!completion) {
         return {
           text: 'Le modèle est indisponible. Voici les résultats déjà vérifiés. Aucune action appliquée.',
@@ -419,31 +430,105 @@ const make = Effect.gen(function* () {
     return yield* new AiTooManySteps()
   })
 
-  const ask = Effect.fn('Studio.ask')(function* (input: typeof StudioInput.Type) {
-    const me = yield* CurrentUser
+  const prepare = Effect.fn('Studio.prepare')(function* (me: Me, input: typeof StudioInput.Type) {
     const route = input.route ?? ''
     const page = route.split('?')[0] ?? ''
     const focused = input.skill === 'stocks'
     const navigation = input.stock ?? stockNavigation(route)
-    if (focused && me.role === 'cleaner') return blocked('La gestion des stocks est réservée aux gestionnaires.')
+    if (focused && me.role === 'cleaner')
+      return { kind: 'blocked' as const, reply: blocked('La gestion des stocks est réservée aux gestionnaires.') }
     if (navigation && !Schema.is(StockNavigation)(navigation))
-      return blocked('Vérifiez la sélection de stock puis réessayez.')
+      return { kind: 'blocked' as const, reply: blocked('Vérifiez la sélection de stock puis réessayez.') }
     const relevant =
       focused ||
       !!navigation ||
       /\b(stocks?|ruptures?|inventaires?|réapprovisionner|réapprovisionnement)\b/iu.test(
         input.messages.at(-1)?.content ?? '',
       )
-    if (!relevant || me.role === 'cleaner') return yield* run(input.messages, page, undefined, undefined, false)
+    if (!relevant || me.role === 'cleaner')
+      return {
+        kind: 'run' as const,
+        messages: input.messages,
+        page,
+        context: undefined,
+        navigation: undefined,
+        focused: false,
+      }
     const context = yield* stockSkill.resolve(navigation).pipe(Effect.catch(() => Effect.succeed(null)))
     if (!context)
-      return blocked(
-        'Impossible de vérifier cette sélection. Rouvrez l’article ou la vue dans Stocks. Aucun mouvement préparé.',
-      )
-    const result = yield* run(input.messages, focused ? 'stock' : page, context, navigation, focused)
-    return { ...result, context }
+      return {
+        kind: 'blocked' as const,
+        reply: blocked(
+          'Impossible de vérifier cette sélection. Rouvrez l’article ou la vue dans Stocks. Aucun mouvement préparé.',
+        ),
+      }
+    return {
+      kind: 'run' as const,
+      messages: input.messages,
+      page: focused ? 'stock' : page,
+      context,
+      navigation,
+      focused,
+    }
   })
-  return { status, ask }
+
+  const ask = Effect.fn('Studio.ask')(function* (input: typeof StudioInput.Type) {
+    const me = yield* CurrentUser
+    const prepared = yield* prepare(me, input)
+    if (prepared.kind === 'blocked') return prepared.reply
+    const result = yield* run(
+      me,
+      prepared.messages,
+      prepared.page,
+      prepared.context,
+      prepared.navigation,
+      prepared.focused,
+    )
+    return prepared.context ? { ...result, context: prepared.context } : result
+  })
+
+  const stream = (
+    input: typeof StudioInput.Type,
+  ): Effect.Effect<Stream.Stream<StudioStreamEvent>, AiUnavailable, CurrentUser> => {
+    return Effect.gen(function* () {
+      const me = yield* CurrentUser
+      const prepared = yield* prepare(me, input)
+      if (prepared.kind === 'blocked') {
+        const finished: StudioStreamEvent = { _tag: 'Finished', reply: prepared.reply }
+        return Stream.make(finished)
+      }
+      if (!ai.available) return yield* new AiUnavailable()
+      return Stream.callback<StudioStreamEvent>(queue => {
+        return Effect.gen(function* () {
+          const event = yield* run(
+            me,
+            prepared.messages,
+            prepared.page,
+            prepared.context,
+            prepared.navigation,
+            prepared.focused,
+            text => Queue.offerUnsafe(queue, { _tag: 'TextDelta', text }),
+          ).pipe(
+            Effect.map(reply => {
+              const finished: StudioStreamEvent = {
+                _tag: 'Finished',
+                reply: prepared.context ? { ...reply, context: prepared.context } : reply,
+              }
+              return finished
+            }),
+            Effect.catch(error => {
+              const failed: StudioStreamEvent = { _tag: 'Failed', error: streamFailure(error) }
+              return Effect.succeed(failed)
+            }),
+            Effect.provideService(CurrentUser, me),
+          )
+          Queue.offerUnsafe(queue, event)
+          yield* Queue.end(queue)
+        })
+      })
+    })
+  }
+  return { status, ask, stream }
 })
 
 export class Studio extends Context.Service<Studio, Effect.Success<typeof make>>()('gresidence/Studio') {

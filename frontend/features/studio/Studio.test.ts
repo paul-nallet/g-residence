@@ -6,10 +6,9 @@ import { Locator, Story } from 'effect/ui/testing'
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
 
 import { StockDecide } from '../../api/stock.ts'
-import { StudioAsk } from '../../api/studio.ts'
 import { scenario } from '../../testing/run.ts'
 import { CurrentRoute } from '../../effect/browser.ts'
-import { RefreshStocks, StudioMessage, StudioNoDeps } from './Studio.ts'
+import { RefreshStocks, StudioAskStream, StudioMessage, StudioNoDeps } from './Studio.ts'
 
 const status = { available: true, provider: 'anthropic', model: 'claude-sonnet-5-5' }
 const proposal = {
@@ -43,11 +42,23 @@ describe('AI Studio', () => {
       s.loaded('status', status)
       s.send(StudioMessage.ChangedDraft({ draft: 'Quels articles manquent ?' }))
       s.send(StudioMessage.Submitted()).expectExact(CurrentRoute)
-      s.resolve(CurrentRoute, '/stocks').expectExact(StudioAsk)
-      s.resolve(StudioAsk, { text: 'Le papier manque.', steps: [], proposals: [proposal] })
+      s.resolve(CurrentRoute, '/stocks').expectExact(StudioAskStream)
+      s.next(StudioAskStream, StudioMessage.Streamed({ text: 'Le ' }))
+      s.next(StudioAskStream, StudioMessage.Streamed({ text: 'papier manque.' }))
+      assert.equal(s.model.entries.at(-1)?._tag, 'Assistant')
+      assert.equal(
+        s.model.entries.at(-1)?._tag === 'Assistant' ? s.model.entries.at(-1)?.content : '',
+        'Le papier manque.',
+      )
+      s.next(
+        StudioAskStream,
+        StudioMessage.Answered({ content: 'Le papier manque.', steps: [], proposals: [proposal] }),
+      )
+      s.end(StudioAskStream)
       s.resolve(RefreshStocks, undefined)
       assert.equal(s.model.draft, '')
       assert.equal(s.model.entries.length, 2)
+      assert.equal(s.model.streaming, false)
       s.send(StudioMessage.RequestedApply({ key: '1:0', proposal })).expectExact(StockDecide)
       s.resolve(StockDecide, { movement_id: 'm1' })
       assert.equal(s.model.states['1:0'], 'applied')
@@ -72,8 +83,17 @@ describe('AI Studio', () => {
       s.keydown(textbox, 'Enter')
       assert.equal(s.defaultPrevented, true)
       s.expectExact(CurrentRoute).resolve(CurrentRoute, 'stock')
-      s.resolve(StudioAsk, { text: 'Le papier manque.', steps: [], proposals: [] })
-      s.expect(Locator.text('Le papier manque.')).toExist()
+      s.expectExact(StudioAskStream)
+        .next(StudioAskStream, StudioMessage.Streamed({ text: 'Le papier ' }))
+        .expect(Locator.text('Le papier'))
+        .toExist()
+        .next(StudioAskStream, StudioMessage.Streamed({ text: 'manque.' }))
+        .expect(Locator.text('Le papier manque.'))
+        .toExist()
+        .next(StudioAskStream, StudioMessage.Answered({ content: 'Le papier manque.', steps: [], proposals: [] }))
+        .end(StudioAskStream)
+        .expect(Locator.text('Le papier manque.'))
+        .toExist()
     }),
   )
 
@@ -100,11 +120,16 @@ describe('AI Studio', () => {
         .type(HtmlLocator.role('textbox', { name: 'Message' }), 'Y a-t-il déjà des travaux ?')
         .childEmit(Form, '', FormEvents.Submitted({ fields: {}, entries: [] }))
         .resolve(CurrentRoute, 'lots/l1')
-        .resolve(StudioAsk, {
-          text: 'Des travaux sont associés.',
-          steps: [{ tool: 'signalements_lot', label: 'Signalements ouverts du lot', ok: true, issues }],
-          proposals: [],
-        })
+        .next(StudioAskStream, StudioMessage.Streamed({ text: 'Des travaux sont associés.' }))
+        .next(
+          StudioAskStream,
+          StudioMessage.Answered({
+            content: 'Des travaux sont associés.',
+            steps: [{ tool: 'signalements_lot', label: 'Signalements ouverts du lot', ok: true, issues }],
+            proposals: [],
+          }),
+        )
+        .end(StudioAskStream)
         .expect(Locator.text('Signalements ouverts · Lot 101'))
         .toExist()
         .expect(Locator.text('Fuite au plafond'))
@@ -157,7 +182,9 @@ test(
       .expect(Locator.text('Analyse en cours…'))
       .toExist()
       .resolve(CurrentRoute, 'stock/c')
-      .resolve(StudioAsk, { text: 'Voici les mouvements.', steps: [], proposals: [] })
+      .next(StudioAskStream, StudioMessage.Streamed({ text: 'Voici les mouvements.' }))
+      .next(StudioAskStream, StudioMessage.Answered({ content: 'Voici les mouvements.', steps: [], proposals: [] }))
+      .end(StudioAskStream)
       .expect(Locator.text('Voici les mouvements.'))
       .toExist()
   }),

@@ -29,3 +29,20 @@ export const StudioLive = HttpApiBuilder.group(
       })
   }),
 )
+
+export const StudioEventsLive = HttpApiBuilder.group(
+  Api,
+  'studioEvents',
+  Effect.fn(function* (handlers) {
+    const studio = yield* Studio
+    return handlers.handle('stream', ({ payload }) => {
+      return studio.stream(payload).pipe(
+        Effect.catchTags({
+          AiUnavailable: () => {
+            return Effect.fail(serviceUnavailable('Aucun fournisseur IA n’est configuré pour cette installation.')())
+          },
+        }),
+      )
+    })
+  }),
+)

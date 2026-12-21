@@ -10,6 +10,8 @@ Un panneau latéral de conversation, ouvert depuis la barre supérieure, pour qu
 
 Le service `Studio` mène la boucle d’outils (huit tours au plus). Les outils de lecture appellent les services existants sous l’utilisateur courant : périmètre de résidence et permissions inchangés, un refus est rendu au modèle comme résultat d’erreur. Les schémas d’outils dérivent des schémas Effect du domaine.
 
+L’endpoint `/studio/events` diffuse les événements en NDJSON : morceaux de texte du modèle, réponse finale vérifiée ou erreur. La conversation est recalculée dans la même requête, sans tâche de fond. Le panneau remplace le texte diffusé par la réponse finale sourcée.
+
 ## Garde-fous
 
 Le modèle ne modifie rien. Les outils `proposer_*` valident l’entrée et la cible, puis renvoient une proposition typée ; le front l’applique par l’endpoint métier habituel, après clic de l’utilisateur. La conversation n’est pas stockée : l’historique est renvoyé par le client à chaque message, borné à 40 messages.

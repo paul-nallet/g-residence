@@ -12,7 +12,6 @@ import { VisitsLive } from './VisitsHttp.ts'
 import { Stays } from '../services/Stays.ts'
 import { Stock } from '../services/Stock.ts'
 import { MetersLive } from './MetersHttp.ts'
-import { StudioLive } from './StudioHttp.ts'
 import { Dates } from '../services/Dates.ts'
 import { Visits } from '../services/Visits.ts'
 import { Agenda } from '../services/Agenda.ts'
@@ -28,6 +27,7 @@ import { Feedback } from '../services/Feedback.ts'
 import { TechnicalLive } from './TechnicalHttp.ts'
 import { Technical } from '../services/Technical.ts'
 import { schemaErrorsAsBadRequest } from './errors.ts'
+import { StudioEventsLive, StudioLive } from './StudioHttp.ts'
 import { memoryReadCache, withReadCache } from './ReadCache.ts'
 import { anthropicProvider } from '../services/anthropicProvider.ts'
 import { Database, d1Database, Sql, type DatabasePort } from '../services/Database.ts'
@@ -98,6 +98,7 @@ export const createApiHandler = (
       VisitsLive,
       FeedbackLive,
       StudioLive,
+      StudioEventsLive,
       SyncLive,
     ]),
     Layer.provide([AuthorizationLive, ManagementLive, SameOriginLive]),

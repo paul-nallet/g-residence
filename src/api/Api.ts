@@ -1,12 +1,19 @@
 import { Schema, SchemaIssue } from 'effect'
-import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSecurity } from 'effect/http-api'
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSchema,
+  HttpApiSecurity,
+} from 'effect/http-api'
 
 import { SyncState } from '../domain/sync.ts'
 import { Event, Report } from '../domain/agenda.ts'
 import { CurrentUser } from '../domain/CurrentUser.ts'
-import { StudioInput, StudioReply, StudioStatus } from '../domain/studio.ts'
 import { FeedbackInput, FeedbackPage, FeedbackQuery } from '../domain/feedback.ts'
 import { InspectionInput, NoticeInput, StayAction, StayInput } from '../domain/stays.ts'
+import { StudioInput, StudioReply, StudioStatus, StudioStreamEvent } from '../domain/studio.ts'
 import { CivilDate, CivilMonth, Health, Ok, PageNumber, ProposalDecision } from '../domain/shared.ts'
 import { ConsumptionYear, Meter, MeterInput, MeterPage, ReadingInput, ReadingPage } from '../domain/meters.ts'
 import {
@@ -776,6 +783,15 @@ export class StudioGroup extends HttpApiGroup.make('studio')
     }),
   )
   .middleware(Authorization) {}
+export class StudioEventsGroup extends HttpApiGroup.make('studioEvents')
+  .add(
+    HttpApiEndpoint.post('stream', '/studio/events', {
+      payload: StudioInput,
+      success: HttpApiSchema.StreamNdjson({ schema: StudioStreamEvent }),
+      error: [...errors, ServiceUnavailable],
+    }),
+  )
+  .middleware(Authorization) {}
 export class Api extends HttpApi.make('gresidence')
   .add(SystemGroup)
   .add(AuthGroup)
@@ -795,5 +811,6 @@ export class Api extends HttpApi.make('gresidence')
   .add(TechnicalGroup)
   .add(FeedbackGroup)
   .add(StudioGroup)
+  .add(StudioEventsGroup)
   .add(SyncGroup)
   .prefix('/api') {}

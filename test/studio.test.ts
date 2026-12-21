@@ -7,7 +7,7 @@ import { LotProposal, LotProposalPage, LotDecisionResult } from '../src/domain/l
 import { Ids } from '../src/services/Ids.ts'
 import { Dates } from '../src/services/Dates.ts'
 import { StockProposal, StockDraftPage, StockDecisionResult, StockPage } from '../src/domain/stock.ts'
-import { StudioReply } from '../src/domain/studio.ts'
+import { StudioReply, StudioStreamEvent } from '../src/domain/studio.ts'
 import {
   IssuePage,
   InterventionProposal,
@@ -17,18 +17,18 @@ import {
 } from '../src/domain/technical.ts'
 import { database } from './helpers/database.ts'
 import { createApiHandler } from '../src/server/Http.ts'
-import type { AiCompletion, AiProviderPort, AiRequest } from '../src/services/AiProvider.ts'
+import type { AiCompletion, AiProviderPort, AiRequest, AiStreamOptions } from '../src/services/AiProvider.ts'
 
-const scripted = (...replies: ((request: AiRequest) => AiCompletion)[]) => {
+const scripted = (...replies: ((request: AiRequest, options?: AiStreamOptions) => AiCompletion)[]) => {
   const requests: AiRequest[] = []
   const port: AiProviderPort = {
     name: 'test',
     model: 'scripted',
-    complete: async request => {
+    complete: async (request, options) => {
       requests.push(structuredClone(request))
       const next = replies.shift()
       if (!next) throw new Error('Plus de réponse prévue.')
-      return next(request)
+      return next(request, options)
     },
   }
   return { port, requests }
@@ -68,6 +68,33 @@ test('le studio signale l’absence de fournisseur', async () => {
   assert.deepEqual(await status.json(), { available: false, provider: 'aucun', model: '' })
   const ask = await request('/studio/messages', 'POST', { messages: [{ role: 'user', content: 'Bonjour' }] })
   assert.equal(ask.status, 503)
+  const stream = await request('/studio/events', 'POST', { messages: [{ role: 'user', content: 'Bonjour' }] })
+  assert.equal(stream.status, 503)
+})
+
+test('le studio diffuse les morceaux de texte en NDJSON', async () => {
+  const ai = scripted((_request, options) => {
+    options?.onText?.('Bon')
+    options?.onText?.('jour.')
+    return { text: 'Bonjour.', calls: [] }
+  })
+  const { request } = await environment(ai.port)
+  const response = await request('/studio/events', 'POST', {
+    messages: [{ role: 'user', content: 'Bonjour' }],
+  })
+  assert.equal(response.status, 200, await response.clone().text())
+  assert.match(response.headers.get('content-type') ?? '', /application\/x-ndjson/)
+  const events = (await response.text())
+    .trim()
+    .split('\n')
+    .map(line => Schema.decodeUnknownSync(StudioStreamEvent)(JSON.parse(line)))
+  assert.deepEqual(events.slice(0, 2), [
+    { _tag: 'TextDelta', text: 'Bon' },
+    { _tag: 'TextDelta', text: 'jour.' },
+  ])
+  const finished = events.at(-1)
+  assert.equal(finished?._tag, 'Finished')
+  assert.equal(finished?._tag === 'Finished' ? finished.reply.text : '', 'Bonjour.')
 })
 
 test('le studio interroge l’état avec des outils et propose une action sans l’appliquer', async () => {
