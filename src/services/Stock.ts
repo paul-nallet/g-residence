@@ -11,6 +11,7 @@ import { parseStringList, toJson } from '../domain/json.ts'
 import { folded, onViolation, searchPattern, sql, Sql } from './Database.ts'
 import {
   MAX_ITEM_CATEGORIES,
+  MAX_QUANTITY,
   MAX_VIEW_CATEGORIES,
   MAX_VIEWS,
   type Movement,
@@ -23,6 +24,7 @@ import {
   StockInsufficient,
   type StockItem,
   type StockPlan,
+  quantityAfter,
   type StockItemCreate,
   type StockItemInput,
   StockItemNameTaken,
@@ -127,9 +129,15 @@ const make = Effect.gen(function* () {
 
   const find = Effect.fn('Stock.find')(function* (id: string) {
     const me = yield* manager
-    const item = yield* db.first<{ name: string; categories: string; unit: string; threshold: number }>(
+    const item = yield* db.first<{
+      name: string
+      categories: string
+      unit: string
+      threshold: number
+      quantity: number
+    }>(
       sql(
-        `SELECT i.name,${categoryNames} AS categories,i.unit,i.threshold FROM stock_items i WHERE i.id=? AND i.residence_id=?`,
+        `SELECT i.name,${categoryNames} AS categories,i.unit,i.threshold,i.quantity FROM stock_items i WHERE i.id=? AND i.residence_id=?`,
         id,
         me.residenceId,
       ),
@@ -359,6 +367,14 @@ const make = Effect.gen(function* () {
   const remove = Effect.fn('Stock.remove')(function* (id: string) {
     const { me } = yield* find(id)
     yield* db.batch([
+      sql(
+        `DELETE FROM stock_notifications WHERE residence_id=? AND proposal_id IN (
+          SELECT id FROM stock_proposals WHERE item_id=? AND residence_id=?
+        )`,
+        me.residenceId,
+        id,
+        me.residenceId,
+      ),
       sql('DELETE FROM stock_movements WHERE item_id=? AND residence_id=?', id, me.residenceId),
       sql('DELETE FROM stock_item_categories WHERE item_id=? AND residence_id=?', id, me.residenceId),
       sql('DELETE FROM stock_item_changes WHERE item_id=? AND residence_id=?', id, me.residenceId),
@@ -417,7 +433,10 @@ const make = Effect.gen(function* () {
     id: string,
     input: typeof MovementInput.Type,
   ) {
-    const { me } = yield* find(id)
+    const { me, before } = yield* find(id)
+    const after = quantityAfter(before.quantity, input.kind, input.quantity)
+    if (after > MAX_QUANTITY) return yield* new InvalidInput({ message: 'Le stock ne peut pas dépasser 1 000 000.' })
+    if (after < 0) return yield* new StockInsufficient()
     if (input.occurred_on > (yield* dates.today))
       return yield* new InvalidInput({ message: 'La date du mouvement ne peut pas être dans le futur.' })
     if (input.kind !== 'count' && input.quantity < 1)
@@ -459,10 +478,12 @@ const make = Effect.gen(function* () {
   })
   const move = Effect.fn('Stock.move')(function* (id: string, input: typeof MovementInput.Type) {
     const me = yield* validateMovement(id, input)
+    const at = yield* dates.now
+    const observation = skills.statement(me, { action: 'recorded', kind: input.kind, comment: input.comment }, at)
     yield* db
-      .batch(movementStatements(ids.uuid, me, yield* dates.now, id, input))
+      .batch([...movementStatements(ids.uuid, me, at, id, input), observation])
       .pipe(onViolation('stock_not_negative', () => new StockInsufficient()))
-    yield* skills.observe(me, { action: 'recorded', kind: input.kind, comment: input.comment })
+    yield* skills.refreshSafely(me, at)
     return { ok: true }
   })
 

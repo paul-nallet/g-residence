@@ -10,7 +10,7 @@ Il n’y a **aucun e-mail** et aucun service externe. Les notifications sont vis
 
 ## Exécution
 
-Cloudflare reçoit deux déclencheurs UTC, à 04 h et 05 h. Le handler ne fait le travail que lorsque l’heure de Paris est 6 h : une seule exécution effective par jour, y compris aux changements d’heure. La date traitée est la veille civile à Paris.
+Cloudflare reçoit deux déclencheurs UTC, à 04 h et 05 h. Le handler utilise `scheduledTime` pour vérifier que le déclencheur programmé est bien à 6 h Paris, même si son exécution réelle est retardée : une seule exécution effective par jour, y compris aux changements d’heure. La date traitée est la veille civile à Paris.
 
 La génération est idempotente : `UNIQUE(user_id, proposal_id)` empêche une notification en double si le handler est rejoué. Les notifications sont bornées à 20 lignes dans l’API et la lecture d’une notification est réservée à son destinataire.
 

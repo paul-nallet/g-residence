@@ -29,6 +29,7 @@ export const SkillObservation = Schema.Struct({
   action: SkillObservationAction,
   kind: MovementKind,
   comment: Schema.String,
+  proposal_id: Schema.optionalKey(Schema.String),
 })
 export type SkillObservation = typeof SkillObservation.Type
 
@@ -54,14 +55,15 @@ export const normalizeSkillComment = (value: string) => {
 }
 
 const kindLabels = { in: 'entrée', out: 'sortie', count: 'inventaire' } as const
-const kindOrder = ['in', 'out', 'count'] as const
+export const skillKinds = ['in', 'out', 'count'] as const
 
 export const rulesFromObservations = (observations: ReadonlyArray<SkillObservation>) => {
   const rules: string[] = []
-  for (const kind of kindOrder) {
-    const recent = observations.filter(row => row.action !== 'rejected' && row.kind === kind && row.comment).slice(0, 3)
+  for (const kind of skillKinds) {
+    const recent = observations.filter(row => row.action !== 'rejected' && row.kind === kind).slice(0, 3)
     if (recent.length < 3) continue
     const comment = recent[0]?.comment ?? ''
+    if (!comment) continue
     if (!recent.every(row => row.comment.toLocaleLowerCase('fr-FR') === comment.toLocaleLowerCase('fr-FR'))) {
       continue
     }

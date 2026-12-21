@@ -337,3 +337,41 @@ test(
       .toExist()
   }),
 )
+
+test(
+  'la requête exacte d’une action générique reste visible avant confirmation',
+  scenario(function* () {
+    const action = {
+      kind: 'action',
+      summary: 'Créer · Bâtiments',
+      group: 'buildings',
+      endpoint: 'create',
+      request: { payload: { name: 'Bâtiment C' } },
+    } as const
+    const scene = yield* HtmlScene.make(StudioNoDeps, { canManage: true })
+    scene.loaded('pending', [])
+    scene.loaded('skill', skill)
+    scene.loaded('status', status)
+    scene
+      .type(HtmlLocator.role('textbox', { name: 'Message' }), 'Ajoute le bâtiment C.')
+      .childEmit(Form, '', FormEvents.Submitted({ fields: {}, entries: [] }))
+      .resolve(CurrentRoute, 'overview')
+      .next(StudioAskStream, StudioMessage.Answered({ content: 'Proposition prête.', steps: [], proposals: [action] }))
+      .end(StudioAskStream)
+      .expect(Locator.text('{"payload":{"name":"Bâtiment C"}}'))
+      .toExist()
+  }),
+)
+
+test(
+  'les interventions en attente restent visibles depuis Stocks',
+  scenario(function* () {
+    const scene = yield* HtmlScene.make(StudioNoDeps, { canManage: true, page: 'stock' })
+    scene.loaded('pending', [
+      { id: 'p1', work_id: 'w1', work_title: 'Chaudière', starts_at: '2026-12-11T09:00:00.000Z' },
+    ])
+    scene.loaded('skill', skill)
+    scene.loaded('status', status)
+    scene.expect(Locator.text('Interventions à reprendre')).toExist()
+  }),
+)

@@ -315,6 +315,11 @@ test('le studio interroge l’état avec des outils et propose une action sans l
   const actions = (lotsTool.parameters.properties as { action: { enum: string[] } }).action.enum
   assert.ok(actions.includes('create'))
   assert.equal(actions.includes('list'), false)
+  const stockTool = ai.requests[0]!.tools.find(tool => tool.name === 'donnees_stock')
+  assert.ok(stockTool)
+  const stockActions = (stockTool.parameters.properties as { action: { enum: string[] } }).action.enum
+  assert.equal(stockActions.includes('decide'), false)
+  assert.equal(stockActions.includes('remove'), false)
   assert.deepEqual(ai.requests[0]!.tools[0]?.parameters, {
     type: 'object',
     properties: {},
@@ -983,4 +988,138 @@ test('la compétence arrête une sortie impossible et les propositions multiples
     assert.equal(reply.proposals.length, 0)
     assert.equal((await pending()).total, 0)
   }
+})
+
+test('une confirmation répétée ou concurrente ne duplique pas l’apprentissage', async () => {
+  const ai = scripted()
+  const { request, sqlite } = await environment(ai.port)
+  const created = await request('/stock', 'POST', {
+    name: 'Draps',
+    categories: ['Linge'],
+    unit: 'jeu',
+    threshold: 2,
+    initial: 10,
+  })
+  assert.equal(created.status, 200, await created.clone().text())
+  const item = sqlite.prepare('SELECT id FROM stock_items LIMIT 1').get() as { id: string }
+  const prepared = await request(`/stock/${item.id}/proposals`, 'POST', {
+    kind: 'out',
+    quantity: 1,
+    occurred_on: '2026-12-10',
+    comment: 'Ménage',
+  })
+  assert.equal(prepared.status, 200, await prepared.clone().text())
+  const draft = Schema.decodeUnknownSync(StockProposal)(await prepared.json())
+  const approve = () => request(`/stock-proposals/${draft.id}/decision`, 'POST', { decision: 'approve' })
+  assert.equal((await approve()).status, 200)
+  const concurrent = await Promise.all([approve(), approve()])
+  assert.deepEqual(
+    concurrent.map(response => response.status),
+    [200, 200],
+  )
+  assert.equal(
+    (
+      sqlite.prepare('SELECT COUNT(*) AS n FROM skill_observations WHERE proposal_id IS NOT NULL').get() as {
+        n: number
+      }
+    ).n,
+    1,
+  )
+  assert.equal((sqlite.prepare('SELECT COUNT(*) AS n FROM stock_movements').get() as { n: number }).n, 2)
+  assert.equal(
+    (
+      sqlite.prepare('SELECT COUNT(*) AS n FROM stock_movements WHERE id=?').get(`movement-${draft.id}`) as {
+        n: number
+      }
+    ).n,
+    1,
+  )
+})
+
+test('les règles de compétences suivent les trois dernières actions de chaque type', async () => {
+  const ai = scripted()
+  const { request, sqlite } = await environment(ai.port)
+  const created = await request('/stock', 'POST', {
+    name: 'Draps',
+    categories: ['Linge'],
+    unit: 'jeu',
+    threshold: 2,
+    initial: 20,
+  })
+  assert.equal(created.status, 200, await created.clone().text())
+  const item = sqlite.prepare('SELECT id FROM stock_items LIMIT 1').get() as { id: string }
+  const identity = sqlite.prepare('SELECT id,residence_id FROM users LIMIT 1').get() as {
+    id: string
+    residence_id: string
+  }
+  for (let index = 0; index < 3; index++) {
+    const moved = await request(`/stock/${item.id}/movements`, 'POST', {
+      kind: 'out',
+      quantity: 1,
+      occurred_on: '2026-12-10',
+      comment: 'Ménage',
+    })
+    assert.equal(moved.status, 200, await moved.clone().text())
+  }
+  const before = await request('/skills/stocks')
+  const beforeState = Schema.decodeUnknownSync(SkillState)(await before.json())
+  assert.ok(beforeState.pending)
+  assert.match(beforeState.pending.content, /Ménage/)
+  const insert = sqlite.prepare(
+    'INSERT INTO skill_observations(id,residence_id,skill,actor_id,action,kind,comment,created_at) VALUES (?,?,?,?,?,?,?,?)',
+  )
+  for (let index = 0; index < 65; index++) {
+    insert.run(
+      `other-${index}`,
+      identity.residence_id,
+      'stocks',
+      identity.id,
+      'recorded',
+      'in',
+      `Autre ${index}`,
+      '2026-12-10T11:00:00.000Z',
+    )
+  }
+  const other = await request(`/stock/${item.id}/movements`, 'POST', {
+    kind: 'in',
+    quantity: 1,
+    occurred_on: '2026-12-10',
+    comment: 'Autre',
+  })
+  assert.equal(other.status, 200, await other.clone().text())
+  const after = await request('/skills/stocks')
+  const afterState = Schema.decodeUnknownSync(SkillState)(await after.json())
+  assert.ok(afterState.pending)
+  assert.match(afterState.pending.content, /Ménage/)
+  const empty = await request(`/stock/${item.id}/movements`, 'POST', {
+    kind: 'out',
+    quantity: 1,
+    occurred_on: '2026-12-10',
+    comment: '',
+  })
+  assert.equal(empty.status, 200, await empty.clone().text())
+  const emptyState = Schema.decodeUnknownSync(SkillState)(await (await request('/skills/stocks')).json())
+  assert.equal(emptyState.pending, null)
+})
+
+test('le mouvement direct refuse un stock au-dessus du maximum', async () => {
+  const ai = scripted()
+  const { request, sqlite } = await environment(ai.port)
+  const created = await request('/stock', 'POST', {
+    name: 'Stock maximum',
+    categories: [],
+    unit: 'pièce',
+    threshold: 1,
+    initial: 1_000_000,
+  })
+  assert.equal(created.status, 200, await created.clone().text())
+  const item = sqlite.prepare('SELECT id FROM stock_items LIMIT 1').get() as { id: string }
+  const moved = await request(`/stock/${item.id}/movements`, 'POST', {
+    kind: 'in',
+    quantity: 1,
+    occurred_on: '2026-12-10',
+    comment: '',
+  })
+  assert.equal(moved.status, 400)
+  assert.match(((await moved.json()) as { error: string }).error, /1 000 000/)
 })

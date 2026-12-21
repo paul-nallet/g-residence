@@ -125,6 +125,32 @@ const verbs: Readonly<Record<string, string>> = {
   remove: 'Supprimer',
 }
 
+const modelActions = new Set([
+  'create',
+  'update',
+  'createView',
+  'updateView',
+  'createTemplate',
+  'updateTemplate',
+  'createPlace',
+  'updatePlace',
+  'createSupplier',
+  'updateSupplier',
+  'createIssue',
+  'updateIssue',
+  'createWork',
+  'updateWork',
+  'addNote',
+  'prepare',
+  'prepareIntervention',
+  'createIntervention',
+  'updateIntervention',
+  'createDirect',
+  'record',
+  'correct',
+  'move',
+])
+
 const awaiting = 'Action proposée. Elle sera appliquée après confirmation du gestionnaire.'
 
 const groups = Api.groups as unknown as Readonly<Record<string, RuntimeGroup>>
@@ -175,7 +201,9 @@ export const studioActionInfos: ReadonlyArray<StudioActionInfo> = descriptors.ma
 
 export const studioActionTools = (): ReadonlyArray<Tool> => {
   return groupDefinitions.flatMap(([group, groupLabel]) => {
-    const entries = descriptors.filter(descriptor => descriptor.group === group && descriptor.method !== 'GET')
+    const entries = descriptors.filter(
+      descriptor => descriptor.group === group && descriptor.method !== 'GET' && modelActions.has(descriptor.endpoint),
+    )
     if (!entries.length) return []
     const byEndpoint = new Map(entries.map(descriptor => [descriptor.endpoint, descriptor]))
     const parameters: Record<string, unknown> = {

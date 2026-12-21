@@ -1,3 +1,4 @@
+import * as Console from 'effect/Console'
 import { Context, Effect, Layer } from 'effect'
 
 import { Ids } from './Ids.ts'
@@ -14,10 +15,10 @@ import {
   SkillProposalNotFound,
   SkillState,
   extractLearnedRules,
-  MAX_SKILL_OBSERVATIONS,
   normalizeSkillComment,
   renderSkillVersion,
   rulesFromObservations,
+  skillKinds,
   summarizeSkillRules,
 } from '../domain/skills.ts'
 
@@ -60,33 +61,68 @@ const make = Effect.gen(function* () {
     } satisfies typeof SkillState.Type
   })
 
-  const observe = Effect.fn('Skills.observe')(function* (me: Me, observation: typeof SkillObservation.Type) {
-    const comment = normalizeSkillComment(observation.comment)
-    const now = yield* dates.now
-    yield* db.batch([
-      sql(
-        `INSERT INTO skill_observations(id,residence_id,skill,actor_id,action,kind,comment,created_at)
-        VALUES (?,?,?,?,?,?,?,?)`,
-        ids.uuid(),
-        me.residenceId,
-        skill,
-        me.id,
-        observation.action,
-        observation.kind,
-        comment,
-        now,
-      ),
-    ])
-    const recent = yield* db.all<typeof SkillObservation.Type>(
-      sql(
-        `SELECT action,kind,comment FROM skill_observations
-        WHERE residence_id=? AND skill=? ORDER BY rowid DESC LIMIT ?`,
-        me.residenceId,
-        skill,
-        MAX_SKILL_OBSERVATIONS,
-      ),
+  const statement = (me: Me, observation: typeof SkillObservation.Type, at: string) => {
+    return sql(
+      `INSERT OR IGNORE INTO skill_observations(id,residence_id,skill,actor_id,action,kind,comment,created_at,proposal_id)
+      VALUES (?,?,?,?,?,?,?,?,?)`,
+      ids.uuid(),
+      me.residenceId,
+      skill,
+      me.id,
+      observation.action,
+      observation.kind,
+      normalizeSkillComment(observation.comment),
+      at,
+      observation.proposal_id ?? null,
     )
-    const rules = rulesFromObservations(recent)
+  }
+
+  const decisionStatement = (
+    me: Me,
+    observation: typeof SkillObservation.Type,
+    at: string,
+    proposalId: string,
+    decision: 'approved' | 'rejected',
+  ) => {
+    return sql(
+      `INSERT OR IGNORE INTO skill_observations(id,residence_id,skill,actor_id,action,kind,comment,created_at,proposal_id)
+      SELECT ?,?,?,?,?,?,?,?,?
+      WHERE EXISTS(
+        SELECT 1 FROM stock_proposals
+        WHERE id=? AND residence_id=? AND state=? AND decided_at=?
+      )`,
+      ids.uuid(),
+      me.residenceId,
+      skill,
+      me.id,
+      observation.action,
+      observation.kind,
+      normalizeSkillComment(observation.comment),
+      at,
+      proposalId,
+      proposalId,
+      me.residenceId,
+      decision,
+      at,
+    )
+  }
+
+  const refresh = Effect.fn('Skills.refresh')(function* (me: Me, at: string) {
+    const recent = yield* Effect.all(
+      skillKinds.map(kind => {
+        return db.all<typeof SkillObservation.Type>(
+          sql(
+            `SELECT action,kind,comment FROM skill_observations
+            WHERE residence_id=? AND skill=? AND kind=? AND action<>'rejected'
+            ORDER BY rowid DESC LIMIT 3`,
+            me.residenceId,
+            skill,
+            kind,
+          ),
+        )
+      }),
+    )
+    const rules = rulesFromObservations(recent.flat())
     const current = yield* published(me.residenceId)
     const currentRules = extractLearnedRules(current.content)
     const pending = yield* db.first<{ id: string; version: number }>(
@@ -130,7 +166,7 @@ const make = Effect.gen(function* () {
           content,
           summary,
           current.version,
-          now,
+          at,
           pending.id,
           me.residenceId,
           skill,
@@ -151,9 +187,19 @@ const make = Effect.gen(function* () {
         summary,
         current.version,
         me.id,
-        now,
+        at,
       ),
     ])
+  })
+
+  const refreshSafely = (me: Me, at: string) => {
+    return refresh(me, at).pipe(Effect.catch(() => Console.warn('Apprentissage des compétences non appliqué.')))
+  }
+
+  const observe = Effect.fn('Skills.observe')(function* (me: Me, observation: typeof SkillObservation.Type) {
+    const at = yield* dates.now
+    yield* db.batch([statement(me, observation, at)])
+    yield* refreshSafely(me, at)
   })
 
   const decide = Effect.fn('Skills.decide')(function* (id: string, input: typeof SkillDecisionInput.Type) {
@@ -180,7 +226,7 @@ const make = Effect.gen(function* () {
     return yield* state()
   })
 
-  return { state, published, observe, decide }
+  return { state, published, observe, decide, statement, decisionStatement, refresh, refreshSafely }
 })
 
 export class Skills extends Context.Service<Skills, Effect.Success<typeof make>>()('gresidence/Skills') {

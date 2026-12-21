@@ -131,13 +131,25 @@ export const makeStockProposals = Effect.gen(function* () {
     const pendingScope = `${scope} AND id=? AND state='pending' AND EXISTS(
       SELECT 1 FROM users u WHERE u.id=author_id AND u.residence_id=stock_proposals.residence_id
       AND u.disabled=0 AND u.role IN ('manager','admin'))`
+    const draft = yield* db.first<{ kind: MovementKind; comment: string }>(
+      sql(`SELECT kind,comment FROM stock_proposals WHERE ${scope} AND id=?`, ...args),
+    )
+    if (!draft) return yield* new StockDraftConflict()
+    const observation = {
+      action: state,
+      kind: draft.kind,
+      comment: draft.comment,
+      proposal_id: id,
+    } as const
+    const decision = skills.decisionStatement(me, observation, now, id, state)
     if (state === 'rejected') {
       yield* db.batch([
         sql(`UPDATE stock_proposals SET state='rejected',decided_at=? WHERE ${pendingScope}`, now, ...args),
+        decision,
       ])
     } else {
-      const movement = ids.uuid()
-      const reserved = `FROM stock_proposals WHERE ${scope} AND id=? AND movement_id=?`
+      const movement = `movement-${id}`
+      const reserved = `FROM stock_proposals WHERE ${scope} AND id=? AND movement_id=? AND state='approved' AND decided_at=?`
       yield* db.batch([
         sql(
           `UPDATE stock_proposals SET state='approved',decided_at=?,movement_id=? WHERE ${pendingScope}
@@ -150,30 +162,30 @@ export const makeStockProposals = Effect.gen(function* () {
           now,
         ),
         sql(
-          `INSERT INTO stock_movements(id,residence_id,item_id,kind,delta,quantity_after,occurred_on,comment,actor_id,created_at)
+          `INSERT OR IGNORE INTO stock_movements(id,residence_id,item_id,kind,delta,quantity_after,occurred_on,comment,actor_id,created_at)
           SELECT movement_id,residence_id,item_id,kind,quantity_after-quantity_before,quantity_after,occurred_on,comment,author_id,decided_at ${reserved}`,
           ...args,
           movement,
+          now,
         ),
         sql(
-          `UPDATE stock_items SET quantity=(SELECT quantity_after ${reserved}) WHERE residence_id=? AND id=(SELECT item_id ${reserved})`,
+          `UPDATE stock_items SET quantity=COALESCE((SELECT quantity_after ${reserved}),quantity) WHERE residence_id=? AND id=(SELECT item_id ${reserved})`,
           ...args,
           movement,
+          now,
           me.residenceId,
           ...args,
           movement,
+          now,
         ),
+        decision,
       ])
     }
     const result = yield* db.first<typeof Outcome.Type>(
       sql(`SELECT state,movement_id,kind,comment FROM stock_proposals WHERE ${scope} AND id=?`, ...args),
     )
     if (!result || result.state !== state) return yield* new StockDraftConflict()
-    yield* skills.observe(me, {
-      action: state === 'approved' ? 'approved' : 'rejected',
-      kind: result.kind,
-      comment: result.comment,
-    })
+    yield* skills.refreshSafely(me, now)
     return { movement_id: result.movement_id }
   })
   return { pending, prepare, decide }

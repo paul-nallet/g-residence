@@ -476,12 +476,7 @@ export const StudioNoDeps = Html.component({
           muted: true,
           children: [
             Text(h).children(item.summary),
-            item.kind === 'action'
-              ? h.details.children(
-                  h.summary.children('Voir la demande'),
-                  h.pre.class(parts.payload).children(toJson(item.request)),
-                )
-              : null,
+            item.kind === 'action' ? h.pre.class(parts.payload).children(toJson(item.request)) : null,
             item.kind === 'stock_movement' && item.draft.comment ? Text(h).children(item.draft.comment) : null,
             item.kind === 'stock_movement'
               ? Link(h, '#stock/' + item.draft.item_id, [
@@ -745,7 +740,7 @@ export const StudioNoDeps = Html.component({
             model.dataOpen && h.props.canManage
               ? dataPanel
               : h.div.class(parts.messages).children(
-                  !showStocks && !model.entries.length && pending.length
+                  !model.entries.length && pending.length
                     ? h.div.class(stack({ gap: '2' })).children(
                         Text(h, { bold: true }).children('Interventions à reprendre'),
                         pending.map(item => {

@@ -46,7 +46,7 @@ const setup = async () => {
   return { request, sqlite, web, port, cookie: () => cookie }
 }
 
-const runAt = async (db: ReturnType<typeof database>['port'], instant: string) => {
+const runAt = async (db: ReturnType<typeof database>['port'], instant: string, scheduledAt = instant) => {
   const sql = Sql.layer.pipe(Layer.provide(Layer.succeed(Database, db)))
   const layer = Layer.mergeAll(
     Notifications.layer.pipe(Layer.provide([sql, Ids.sequence(), Dates.fixed(instant)])),
@@ -54,7 +54,7 @@ const runAt = async (db: ReturnType<typeof database>['port'], instant: string) =
     Dates.fixed(instant),
     sql,
   )
-  return Effect.runPromise(runScheduled.pipe(Effect.provide(layer)))
+  return Effect.runPromise(runScheduled(scheduledAt).pipe(Effect.provide(layer)))
 }
 
 test('la cron notifie les gestionnaires une fois par proposition refusée et permet de la lire', async () => {
@@ -83,11 +83,11 @@ test('la cron notifie les gestionnaires une fois par proposition refusée et per
   assert.equal(wrongHour.run, false)
   assert.equal((sqlite.prepare('SELECT COUNT(*) AS n FROM stock_notifications').get() as { n: number }).n, 0)
 
-  const scheduled = await runAt(port, '2026-12-11T05:00:00.000Z')
+  const scheduled = await runAt(port, '2026-12-11T05:01:00.000Z', '2026-12-11T05:00:30.000Z')
   assert.equal(scheduled.run, true)
   assert.equal(scheduled.day, '2026-12-10')
   assert.equal(scheduled.proposals, 1)
-  await runAt(port, '2026-12-11T05:00:00.000Z')
+  await runAt(port, '2026-12-11T05:01:00.000Z', '2026-12-11T05:00:30.000Z')
   assert.equal((sqlite.prepare('SELECT COUNT(*) AS n FROM stock_notifications').get() as { n: number }).n, 1)
 
   const listed = await request('/notifications')
@@ -103,6 +103,45 @@ test('la cron notifie les gestionnaires une fois par proposition refusée et per
   assert.equal(read.status, 200, await read.clone().text())
   const empty = await request('/notifications')
   assert.equal(Schema.decodeUnknownSync(NotificationPage)(await empty.json()).total, 0)
+  await web.dispose()
+  sqlite.close()
+})
+
+test('la suppression d’un article supprime aussi ses notifications lues et non lues', async () => {
+  const { request, sqlite, port, web } = await setup()
+  const created = await request('/stock', 'POST', {
+    name: 'Draps',
+    categories: ['Linge'],
+    unit: 'jeu',
+    threshold: 2,
+    initial: 10,
+  })
+  assert.equal(created.status, 200, await created.clone().text())
+  const item = sqlite.prepare('SELECT id FROM stock_items LIMIT 1').get() as { id: string }
+  for (const comment of ['Premier', 'Second']) {
+    const prepared = await request(`/stock/${item.id}/proposals`, 'POST', {
+      kind: 'out',
+      quantity: 1,
+      occurred_on: '2026-12-10',
+      comment,
+    })
+    assert.equal(prepared.status, 200, await prepared.clone().text())
+    const draft = Schema.decodeUnknownSync(StockProposal)(await prepared.json())
+    const rejected = await request(`/stock-proposals/${draft.id}/decision`, 'POST', { decision: 'reject' })
+    assert.equal(rejected.status, 200, await rejected.clone().text())
+  }
+  await runAt(port, '2026-12-11T05:00:00.000Z')
+  assert.equal((sqlite.prepare('SELECT COUNT(*) AS n FROM stock_notifications').get() as { n: number }).n, 2)
+  const listed = await request('/notifications')
+  const page = Schema.decodeUnknownSync(NotificationPage)(await listed.json())
+  const first = page.items[0]
+  assert.ok(first)
+  const read = await request(`/notifications/${first.id}/read`, 'POST')
+  assert.equal(read.status, 200, await read.clone().text())
+  const removed = await request(`/stock/${item.id}`, 'DELETE')
+  assert.equal(removed.status, 200, await removed.clone().text())
+  assert.equal((sqlite.prepare('SELECT COUNT(*) AS n FROM stock_notifications').get() as { n: number }).n, 0)
+  assert.equal((sqlite.prepare('SELECT COUNT(*) AS n FROM stock_items').get() as { n: number }).n, 0)
   await web.dispose()
   sqlite.close()
 })
