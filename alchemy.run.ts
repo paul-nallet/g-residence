@@ -30,7 +30,7 @@ export default Alchemy.Stack(
       return yield* Effect.die(`Compte Cloudflare ${credentials.accountId} refusé : attendu ${accountId}.`)
 
     if (!production) yield* Effect.promise(writePreviewFixtures)
-    const previewAiKey = !production && process.env.AI_API_KEY ? Redacted.make(process.env.AI_API_KEY) : undefined
+    const aiKey = process.env.AI_API_KEY ? Redacted.make(process.env.AI_API_KEY) : undefined
 
     const db = yield* Cloudflare.D1.Database('DB', {
       ...(production && { name: 'gresidence-production' }),
@@ -55,9 +55,9 @@ export default Alchemy.Stack(
       env: {
         DB: db,
         ADMIN_EMAIL: 'nalletpaul@icloud.com',
-        AI_PROVIDER: previewAiKey ? 'anthropic' : '',
+        AI_PROVIDER: aiKey ? 'anthropic' : '',
         AI_MODEL: '',
-        ...(previewAiKey && { AI_API_KEY: previewAiKey }),
+        ...(aiKey && { AI_API_KEY: aiKey }),
       },
     }).pipe(AdoptPolicy.adopt(production))
 

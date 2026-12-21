@@ -77,6 +77,7 @@ export const createApiHandler = (
     Layer.provide(AiProvider.layer.pipe(Layer.provide(Layer.succeed(AiPort, ai)))),
     Layer.provide(platform),
     Layer.provideMerge(domain),
+    Layer.provide(sql),
   )
   const api = HttpApiBuilder.layer(Api).pipe(
     Layer.provide([

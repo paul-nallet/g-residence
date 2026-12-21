@@ -63,7 +63,7 @@ AI_API_KEY=...
 AI_MODEL=claude-sonnet-5-5
 ```
 
-`AI_MODEL` est facultatif. Le fournisseur est un port (`src/services/AiProvider.ts`) : un autre fournisseur s’ajoute par un adaptateur, sans toucher au studio. Pour activer le modèle sur les aperçus de PR, créer le secret GitHub `AI_API_KEY` ; la clé n’est jamais utilisée en production.
+`AI_MODEL` est facultatif. Le fournisseur est un port (`src/services/AiProvider.ts`) : un autre fournisseur s’ajoute par un adaptateur, sans toucher au studio. Pour activer le modèle en production et sur les aperçus de PR, créer le secret GitHub `AI_API_KEY` ; sans ce secret, le fournisseur reste désactivé. Le Studio limite chaque utilisateur à 30 demandes par jour.
 
 ## Vérifier
 

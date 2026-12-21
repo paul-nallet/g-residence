@@ -144,8 +144,10 @@ export const StudioStatus = Schema.Struct({ available: Schema.Boolean, provider:
 export class AiUnavailable extends Schema.TaggedError<AiUnavailable>()('AiUnavailable', {}) {}
 export class AiFailed extends Schema.TaggedError<AiFailed>()('AiFailed', { reason: Schema.String }) {}
 export class AiTooManySteps extends Schema.TaggedError<AiTooManySteps>()('AiTooManySteps', {}) {}
-export type StudioError = AiUnavailable | AiFailed | AiTooManySteps
+export class StudioQuotaExceeded extends Schema.TaggedError<StudioQuotaExceeded>()('StudioQuotaExceeded', {}) {}
+export type StudioError = AiUnavailable | AiFailed | AiTooManySteps | StudioQuotaExceeded
 
 export const MAX_STUDIO_CALLS = 12
 export const MAX_STUDIO_STEPS = 8
 export const MAX_TOOL_RESULT = 12000
+export const MAX_STUDIO_REQUESTS_PER_DAY = 30

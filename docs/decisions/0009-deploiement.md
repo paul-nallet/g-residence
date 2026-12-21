@@ -8,7 +8,7 @@ Statut : proposé, 23 octobre 2026. Outil, connexion, procédure et refus de la 
 - Le déploiement est lancé par Paul depuis son poste, connecté par `wrangler login`. Aucun déploiement depuis une session d’agent ni depuis la CI.
 - Plan Workers Paid (5 $/mois) avec alerte de budget : le hachage PBKDF2 de la connexion dépasse les 10 ms de CPU du plan gratuit (décision 0006).
 - Traces échantillonnées à 5 % (`head_sampling_rate`), logs conservés à 100 %.
-- AI Studio désactivé : `AI_PROVIDER` vide, aucun secret `AI_API_KEY`. Activation après quota par utilisateur et validation de la transmission des données (décisions 0003 et 0006).
+- AI Studio activé en production le 21 décembre 2026 avec un quota par utilisateur et par jour ; le secret GitHub `AI_API_KEY` est lié au Worker par Alchemy (décisions 0003, 0006 et 0012).
 - Adresse `*.workers.dev` au départ ; un domaine personnalisé s’ajoute ensuite sans changement de code (cookie `Secure` dès https, contrôle d’origine sur l’hôte de la requête).
 
 ## Prérequis

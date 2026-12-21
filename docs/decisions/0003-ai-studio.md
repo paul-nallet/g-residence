@@ -14,6 +14,6 @@ L’endpoint `/studio/events` diffuse les événements en NDJSON : morceaux de t
 
 ## Garde-fous
 
-Le modèle ne modifie rien. Les outils `proposer_*` valident l’entrée et la cible, puis renvoient une proposition typée ; le front l’applique par l’endpoint métier habituel, après clic de l’utilisateur. La conversation n’est pas stockée : l’historique est renvoyé par le client à chaque message, borné à 40 messages.
+Le modèle ne modifie rien. Les outils `proposer_*` valident l’entrée et la cible, puis renvoient une proposition typée ; le front l’applique par l’endpoint métier habituel, après clic de l’utilisateur. La conversation n’est pas stockée : l’historique est renvoyé par le client à chaque message, borné à 40 messages. Chaque utilisateur dispose de 30 demandes par jour, réservées atomiquement dans `studio_usage` avant le modèle.
 
 Les données lues par les outils sont transmises au fournisseur configuré : à valider avant tout usage hors local.

@@ -7,7 +7,7 @@ import { LotProposal, LotProposalPage, LotDecisionResult } from '../src/domain/l
 import { Ids } from '../src/services/Ids.ts'
 import { Dates } from '../src/services/Dates.ts'
 import { StockProposal, StockDraftPage, StockDecisionResult, StockPage } from '../src/domain/stock.ts'
-import { StudioReply, StudioStreamEvent } from '../src/domain/studio.ts'
+import { MAX_STUDIO_REQUESTS_PER_DAY, StudioReply, StudioStreamEvent } from '../src/domain/studio.ts'
 import {
   IssuePage,
   InterventionProposal,
@@ -78,7 +78,7 @@ test('le studio diffuse les morceaux de texte en NDJSON', async () => {
     options?.onText?.('jour.')
     return { text: 'Bonjour.', calls: [] }
   })
-  const { request } = await environment(ai.port)
+  const { request, sqlite } = await environment(ai.port)
   const response = await request('/studio/events', 'POST', {
     messages: [{ role: 'user', content: 'Bonjour' }],
   })
@@ -95,6 +95,22 @@ test('le studio diffuse les morceaux de texte en NDJSON', async () => {
   const finished = events.at(-1)
   assert.equal(finished?._tag, 'Finished')
   assert.equal(finished?._tag === 'Finished' ? finished.reply.text : '', 'Bonjour.')
+  assert.equal((sqlite.prepare('SELECT requests FROM studio_usage').get() as { requests: number }).requests, 1)
+})
+
+test('le quota quotidien par utilisateur bloque avant le modèle', async () => {
+  const ai = scripted(() => ({ text: 'Ne doit pas être appelé.', calls: [] }))
+  const { request, sqlite } = await environment(ai.port)
+  const user = sqlite.prepare('SELECT id FROM users LIMIT 1').get() as { id: string }
+  sqlite
+    .prepare("INSERT INTO studio_usage(user_id,day,requests) VALUES (?,'2026-12-10',?)")
+    .run(user.id, MAX_STUDIO_REQUESTS_PER_DAY)
+  for (const path of ['/studio/messages', '/studio/events']) {
+    const response = await request(path, 'POST', { messages: [{ role: 'user', content: 'Bonjour' }] })
+    assert.equal(response.status, 429)
+    assert.match(((await response.json()) as { error?: string }).error ?? '', /Limite quotidienne/)
+  }
+  assert.equal(ai.requests.length, 0)
 })
 
 test('le studio interroge l’état avec des outils et propose une action sans l’appliquer', async () => {

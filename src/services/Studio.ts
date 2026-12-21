@@ -12,6 +12,7 @@ import { tool, type Tool } from './StudioTool.ts'
 import { ReadingInput } from '../domain/meters.ts'
 import { soul, stockProcedure } from './soul.gen.ts'
 import { CurrentUser } from '../domain/CurrentUser.ts'
+import { sql, Sql, type SqlError } from './Database.ts'
 import { AiProvider, type AiTurn } from './AiProvider.ts'
 import { CleaningStatusInput } from '../domain/cleaning.ts'
 import { CivilDate, CivilMonth } from '../domain/shared.ts'
@@ -34,6 +35,8 @@ import {
   StockTrendSource,
   AiUnavailable,
   AiTooManySteps,
+  MAX_STUDIO_REQUESTS_PER_DAY,
+  StudioQuotaExceeded,
   StudioStreamEvent,
   MAX_STUDIO_STEPS,
   MAX_TOOL_RESULT,
@@ -78,6 +81,7 @@ const roles = { admin: 'administrateur', manager: 'gestionnaire', cleaner: 'agen
 
 const make = Effect.gen(function* () {
   const dates = yield* Dates
+  const db = yield* Sql
   const ai = yield* AiProvider
   const lots = yield* Lots
   const technical = yield* Technical
@@ -251,6 +255,21 @@ const make = Effect.gen(function* () {
   ]
 
   const status = Effect.succeed({ available: ai.available, provider: ai.name, model: ai.model })
+
+  const reserve = (me: Me) => {
+    return Effect.gen(function* () {
+      const today = yield* dates.today
+      const row = yield* db.first<{ requests: number }>(
+        sql(
+          'INSERT INTO studio_usage(user_id,day,requests) VALUES (?,?,1) ON CONFLICT(user_id,day) DO UPDATE SET requests=requests+1 WHERE requests<? RETURNING requests',
+          me.id,
+          today,
+          MAX_STUDIO_REQUESTS_PER_DAY,
+        ),
+      )
+      if (!row) return yield* new StudioQuotaExceeded()
+    })
+  }
 
   const run = Effect.fn('Studio.run')(function* (
     me: Me,
@@ -476,6 +495,8 @@ const make = Effect.gen(function* () {
     const me = yield* CurrentUser
     const prepared = yield* prepare(me, input)
     if (prepared.kind === 'blocked') return prepared.reply
+    if (!ai.available) return yield* new AiUnavailable()
+    yield* reserve(me)
     const result = yield* run(
       me,
       prepared.messages,
@@ -489,7 +510,7 @@ const make = Effect.gen(function* () {
 
   const stream = (
     input: typeof StudioInput.Type,
-  ): Effect.Effect<Stream.Stream<StudioStreamEvent>, AiUnavailable, CurrentUser> => {
+  ): Effect.Effect<Stream.Stream<StudioStreamEvent>, AiUnavailable | StudioQuotaExceeded | SqlError, CurrentUser> => {
     return Effect.gen(function* () {
       const me = yield* CurrentUser
       const prepared = yield* prepare(me, input)
@@ -498,6 +519,7 @@ const make = Effect.gen(function* () {
         return Stream.make(finished)
       }
       if (!ai.available) return yield* new AiUnavailable()
+      yield* reserve(me)
       return Stream.callback<StudioStreamEvent>(queue => {
         return Effect.gen(function* () {
           const event = yield* run(
