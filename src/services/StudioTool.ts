@@ -10,6 +10,11 @@ export type Tool = AiToolSpec & {
   run: (input: unknown, propose: (proposal: StudioProposal) => void) => Run
 }
 
+const parametersSchema = (parameters: Schema.Codec<unknown, unknown>) => {
+  const schema = Schema.toJsonSchemaDocument(parameters).schema as Record<string, unknown>
+  return schema.type === 'object' ? schema : { type: 'object', properties: {}, additionalProperties: false }
+}
+
 export const tool = <S extends Schema.Codec<unknown, unknown>>(
   name: string,
   label: string,
@@ -21,7 +26,7 @@ export const tool = <S extends Schema.Codec<unknown, unknown>>(
     name,
     label,
     description,
-    parameters: Schema.toJsonSchemaDocument(parameters).schema as Record<string, unknown>,
+    parameters: parametersSchema(parameters),
     run: (input, propose) => {
       return Effect.flatMap(Schema.decodeUnknownEffect(parameters)(input), decoded => run(decoded, propose))
     },

@@ -125,6 +125,12 @@ test('le studio interroge l’état avec des outils et propose une action sans l
   assert.match(reply.proposals[0]!.summary, /Entrée de 12 rouleaux · Papier toilette/)
   assert.match(ai.requests[0]!.system, /Résidence test/)
   assert.match(ai.requests[0]!.system, /#stock/)
+  assert.ok(ai.requests[0]!.tools.every(tool => tool.parameters.type === 'object'))
+  assert.deepEqual(ai.requests[0]!.tools[0]?.parameters, {
+    type: 'object',
+    properties: {},
+    additionalProperties: false,
+  })
   const quantity = sqlite.prepare('SELECT quantity FROM stock_items').get() as { quantity: number }
   assert.equal(quantity.quantity, 2)
 })
