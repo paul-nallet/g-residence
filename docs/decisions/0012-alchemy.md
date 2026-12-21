@@ -44,5 +44,5 @@ Au 10 décembre 2026, la production tourne déjà : Worker `g-residence` déploy
 - Les aperçus sont publics en `*.workers.dev`, préremplis avec des données fictives aux identifiants connus (`*.test`), et `ADMIN_EMAIL` figure dans le dépôt public : n’importe qui peut y accéder. Ils ne contiennent aucune donnée réelle ; ne jamais y en saisir. L’import des fixtures est idempotent pour supporter les redéploiements.
 - Toute personne ayant les droits d’écriture sur le dépôt peut déployer en production en modifiant le workflow ou la pile.
 - Alchemy ajoute le drapeau de compatibilité `new_module_registry`. À surveiller à la première vérification ; `legacy_module_registry` le retire.
-- Un secret futur (`AI_API_KEY`) se déclare dans `alchemy.run.ts` par `effect/Config` et un secret GitHub, et non par `wrangler secret put` : un secret absent de la pile risque d’être retiré au déploiement suivant.
+- `AI_API_KEY` (secret GitHub, lu par `alchemy.run.ts` et transmis par le workflow) active Anthropic sur les aperçus uniquement ; la production reste sans fournisseur. Ne jamais le poser par `wrangler secret put` : un secret absent de la pile est retiré au déploiement suivant. Les aperçus étant publics avec des comptes de démonstration connus, utiliser une clé à budget plafonné.
 - Retour arrière du code : revert sur `main`, qui redéploie. Données : Time Travel D1, inchangé.
