@@ -5,6 +5,7 @@ import { Dates } from './Dates.ts'
 import type { Me } from '../domain/accounts.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
+import { makeStockProposals } from './StockProposals.ts'
 import { parseStringList, toJson } from '../domain/json.ts'
 import { folded, onViolation, searchPattern, sql, Sql } from './Database.ts'
 import {
@@ -20,11 +21,13 @@ import {
   StockCategoryNotFound,
   StockInsufficient,
   type StockItem,
+  type StockPlan,
   type StockItemCreate,
   type StockItemInput,
   StockItemNameTaken,
   StockItemNotFound,
   StockListQuery,
+  type StockLevels,
   type StockViewInput,
   StockViewNameTaken,
   StockViewNotFound,
@@ -33,7 +36,7 @@ import {
 
 type ItemRow = Omit<StockItem, 'categories'> & { categories: string }
 const level = `CASE WHEN i.quantity=0 THEN 'out' WHEN i.quantity<=i.threshold THEN 'low' ELSE 'ok' END`
-const categoryNames = `(SELECT json_group_array(name) FROM (SELECT c.name FROM stock_item_categories l JOIN stock_categories c ON c.id=l.category_id
+const categoryNames = `(SELECT json_group_array(name) FROM (SELECT c.name FROM stock_item_categories l JOIN stock_categories c ON c.id=l.category_id AND c.residence_id=l.residence_id
   WHERE l.item_id=i.id AND l.residence_id=i.residence_id ORDER BY c.name COLLATE NOCASE))`
 const parseCategories = <A extends { categories: string }>(row: A) => {
   return {
@@ -139,6 +142,27 @@ const make = Effect.gen(function* () {
     if (!view) return yield* new StockViewNotFound()
   })
 
+  const selection = Effect.fn('Stock.selection')(function* (view: string, category: string) {
+    const me = yield* manager
+    const names = yield* db.first<{ viewName: string | null; categoryName: string | null }>(
+      sql(
+        `SELECT v.name AS viewName,c.name AS categoryName FROM (SELECT ? AS residence_id) r
+       LEFT JOIN stock_views v ON v.residence_id=r.residence_id AND v.id=?
+       LEFT JOIN stock_categories c ON c.residence_id=r.residence_id AND c.id=?
+       WHERE v.id IS NULL OR c.id IS NULL OR EXISTS(
+         SELECT 1 FROM stock_view_categories l WHERE l.residence_id=r.residence_id AND l.view_id=v.id AND l.category_id=c.id)`,
+        me.residenceId,
+        view,
+        category,
+      ),
+    )
+    if (view && !names?.viewName) return yield* new StockViewNotFound()
+    if (category && !names?.categoryName) return yield* new StockCategoryNotFound()
+    return {
+      ...(names?.viewName ? { viewName: names.viewName } : {}),
+      ...(names?.categoryName ? { categoryName: names.categoryName } : {}),
+    }
+  })
   const list = Effect.fn('Stock.list')(function* (input: ListQuery) {
     const me = yield* manager
     const start = ((input.page ?? 1) - 1) * PAGE_SIZE
@@ -150,45 +174,58 @@ const make = Effect.gen(function* () {
         WHERE l.item_id=i.id AND l.residence_id=i.residence_id AND v.view_id=?))`
     const scope = `i.residence_id=? AND ${inView} AND ${inCategory}`
     const scopeValues = [me.residenceId, view, view, category, category]
-    const filter = `${scope} AND (${folded('i.name')} LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM stock_item_categories l JOIN stock_categories c ON c.id=l.category_id
-        WHERE l.item_id=i.id AND l.residence_id=i.residence_id AND ${folded('c.name')} LIKE ? ESCAPE '\\')) AND (?='all' OR ${level}<>'ok')`
-    const values = [...scopeValues, search, search, input.level ?? 'all']
-    const [rows, count, low, categories, views] = yield* Effect.all([
+    const matching = `${scope} AND (${folded('i.name')} LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM stock_item_categories l JOIN stock_categories c ON c.id=l.category_id AND c.residence_id=l.residence_id
+        WHERE l.item_id=i.id AND l.residence_id=i.residence_id AND ${folded('c.name')} LIKE ? ESCAPE '\\'))`
+    const values = [...scopeValues, search, search]
+    const selected = input.level ?? 'all'
+    const filter = `${matching} AND (?='all' OR (?='alert' AND i.quantity<=i.threshold) OR ${level}=?)`
+    const [rows, levels, categories, views] = yield* Effect.all([
       db.all<ItemRow>(
         sql(
           `SELECT i.id,i.name,${categoryNames} AS categories,i.unit,i.threshold,i.quantity,${level} AS level FROM stock_items i WHERE ${filter}
           ORDER BY CASE ${level} WHEN 'out' THEN 0 WHEN 'low' THEN 1 ELSE 2 END,i.name COLLATE NOCASE,i.id LIMIT ? OFFSET ?`,
           ...values,
+          selected,
+          selected,
+          selected,
           PAGE_SIZE,
           start,
         ),
       ),
-      db.first<{ total: number }>(sql(`SELECT COUNT(*) AS total FROM stock_items i WHERE ${filter}`, ...values)),
-      db.first<{ total: number }>(
-        sql(`SELECT COUNT(*) AS total FROM stock_items i WHERE ${scope} AND ${level}<>'ok'`, ...scopeValues),
+      db.first<StockLevels>(
+        sql(
+          `SELECT COUNT(*) FILTER(WHERE quantity=0) AS out,
+        COUNT(*) FILTER(WHERE quantity>0 AND quantity<=threshold) AS low,
+        COUNT(*) FILTER(WHERE quantity>threshold) AS ok FROM stock_items i WHERE ${matching}`,
+          ...values,
+        ),
       ),
       db.all<{ id: string; name: string }>(
         sql(
           `SELECT c.id,c.name FROM stock_categories c WHERE c.residence_id=?
-          AND (EXISTS(SELECT 1 FROM stock_item_categories l WHERE l.category_id=c.id) OR EXISTS(SELECT 1 FROM stock_view_categories v WHERE v.category_id=c.id))
+          AND (EXISTS(SELECT 1 FROM stock_item_categories l WHERE l.residence_id=c.residence_id AND l.category_id=c.id) OR EXISTS(SELECT 1 FROM stock_view_categories v WHERE v.residence_id=c.residence_id AND v.category_id=c.id))
           ORDER BY c.name COLLATE NOCASE`,
           me.residenceId,
         ),
       ),
       db.all<{ id: string; name: string; categories: string; low: number }>(
         sql(
-          `SELECT s.id,s.name,(SELECT json_group_array(category_id) FROM stock_view_categories v WHERE v.view_id=s.id) AS categories,
+          `SELECT s.id,s.name,(SELECT json_group_array(category_id) FROM stock_view_categories v WHERE v.residence_id=s.residence_id AND v.view_id=s.id) AS categories,
           (SELECT COUNT(*) FROM stock_items i WHERE i.residence_id=s.residence_id AND ${level}<>'ok' AND EXISTS(SELECT 1 FROM stock_item_categories l
-            JOIN stock_view_categories v ON v.category_id=l.category_id WHERE l.item_id=i.id AND v.view_id=s.id)) AS low
+            JOIN stock_view_categories v ON v.category_id=l.category_id AND v.residence_id=l.residence_id WHERE l.residence_id=i.residence_id AND l.item_id=i.id AND v.view_id=s.id)) AS low
           FROM stock_views s WHERE s.residence_id=? ORDER BY s.name COLLATE NOCASE`,
           me.residenceId,
         ),
       ),
     ])
+    const counts = levels ?? { ok: 0, out: 0, low: 0 }
+    const low = counts.low + counts.out
+    const totals = { ...counts, alert: low, all: low + counts.ok }
     return {
       items: rows.map(parseCategories),
-      total: count?.total ?? 0,
-      low: low?.total ?? 0,
+      total: totals[selected],
+      levels: counts,
+      low,
       categories,
       views: views.map(parseCategories),
     }
@@ -374,7 +411,10 @@ const make = Effect.gen(function* () {
     return movementYear(year, opening?.total ?? 0, totals, yield* dates.today)
   })
 
-  const move = Effect.fn('Stock.move')(function* (id: string, input: typeof MovementInput.Type) {
+  const validateMovement = Effect.fn('Stock.validateMovement')(function* (
+    id: string,
+    input: typeof MovementInput.Type,
+  ) {
     const { me } = yield* find(id)
     if (input.occurred_on > (yield* dates.today))
       return yield* new InvalidInput({ message: 'La date du mouvement ne peut pas être dans le futur.' })
@@ -408,13 +448,38 @@ const make = Effect.gen(function* () {
             '.',
         })
     }
+    return me
+  })
+  const { pending, decide, prepare: savePlan } = yield* makeStockProposals
+  const prepare = Effect.fn('Stock.prepareMovement')(function* (id: string, input: typeof StockPlan.Type) {
+    yield* validateMovement(id, input)
+    return yield* savePlan(id, input)
+  })
+  const move = Effect.fn('Stock.move')(function* (id: string, input: typeof MovementInput.Type) {
+    const me = yield* validateMovement(id, input)
     yield* db
       .batch(movementStatements(ids.uuid, me, yield* dates.now, id, input))
       .pipe(onViolation('stock_not_negative', () => new StockInsufficient()))
     return { ok: true }
   })
 
-  return { list, saveView, removeView, item, create, update, setThreshold, remove, movements, trend, move }
+  return {
+    prepare,
+    pending,
+    decide,
+    list,
+    selection,
+    saveView,
+    removeView,
+    item,
+    create,
+    update,
+    setThreshold,
+    remove,
+    movements,
+    trend,
+    move,
+  }
 })
 
 export class Stock extends Context.Service<Stock, Effect.Success<typeof make>>()('gresidence/Stock') {

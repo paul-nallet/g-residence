@@ -13,23 +13,27 @@ import { hstack } from '../../../styled-system/patterns/index.js'
 import { ConfirmDialog, EditorDialog } from '../../components/Dialog.ts'
 import { CheckboxList, FieldRow, IntegerField, TextField } from '../../components/Fields.ts'
 import {
-  MAX_ITEM_CATEGORIES,
-  MovementKind,
-  StockCategory,
-  StockItem,
-  type StockLevel,
-  StockView,
-} from '../../../src/domain/stock.ts'
-import {
   StockCreate,
   StockCreateView,
   StockMove,
+  StockPrepare,
   StockRemove,
   StockRemoveView,
   StockThreshold,
   StockUpdate,
   StockUpdateView,
 } from '../../api/stock.ts'
+import {
+  MAX_ITEM_CATEGORIES,
+  MAX_QUANTITY,
+  MovementKind,
+  quantityAfter,
+  StockProposal,
+  StockCategory,
+  StockItem,
+  type StockLevel,
+  StockView,
+} from '../../../src/domain/stock.ts'
 
 export const movementLabels: Record<MovementKind, string> = { in: 'Entrée', out: 'Sortie', count: 'Inventaire' }
 const quantityLabels: Record<MovementKind, string> = {
@@ -42,7 +46,6 @@ const commentPlaceholders: Record<MovementKind, string> = {
   out: 'Lot 204, remplacement…',
   count: '',
 }
-const MAX_QUANTITY = 1_000_000
 
 export const amount = (value: number, unit: string) => numberLabel(value, 0) + (unit ? ' ' + unit : '')
 export const levelOf = (quantity: number, threshold: number): StockLevel => {
@@ -235,21 +238,24 @@ const MovementEditorMessage = UiSchema.TaggedEnum({
   ...Common,
   Updated: { field: MovementField, value: Schema.String },
   ChangedKind: { kind: MovementKind },
+  Submitted: { draft: Schema.Boolean },
+  Prepared: {},
 })
 
-const quantityAfter = (item: StockItem, kind: MovementKind, quantity: number) => {
-  if (kind === 'count') return quantity
-  return kind === 'in' ? item.quantity + quantity : item.quantity - quantity
-}
-
 const isValidMovement = (kind: MovementKind, quantity: number | null, after: number | null) => {
-  if (quantity === null || after === null || quantity > MAX_QUANTITY || after < 0) return false
+  if (quantity === null || after === null) return false
+  if (quantity > MAX_QUANTITY || after > MAX_QUANTITY || after < 0) return false
   return kind === 'count' || quantity >= 1
 }
 
 export const MovementEditor = Html.component({
   name: 'StockMovementEditor',
-  props: Schema.Struct({ item: StockItem, kind: MovementKind, today: Schema.String }),
+  props: Schema.Struct({
+    item: StockItem.mapFields(({ id, name, unit, quantity }) => ({ id, name, unit, quantity })),
+    kind: MovementKind,
+    today: Schema.String,
+    draft: Schema.optionalKey(StockProposal),
+  }),
   model: Schema.Struct({
     kind: MovementKind,
     quantity: Schema.String,
@@ -261,7 +267,15 @@ export const MovementEditor = Html.component({
   events: EditorEvents,
 })
   .make({
-    init: ({ props: { item, kind, today } }) => {
+    init: ({ props: { item, kind, today, draft } }) => {
+      if (draft)
+        return {
+          kind: draft.kind,
+          quantity: String(draft.quantity),
+          date: draft.occurred_on,
+          comment: draft.comment,
+          error: '',
+        }
       return { kind, quantity: String(kind === 'count' ? item.quantity : 1), date: today, comment: '', error: '' }
     },
     update: {
@@ -270,14 +284,27 @@ export const MovementEditor = Html.component({
         return $.evolve({ kind, quantity: String(kind === 'count' ? $.props.item.quantity : 1) })
       },
       RequestedClose: $ => $.emit(EditorEvents.Closed()),
-      Submitted: $ => {
+      Prepared: $ => $.emit(EditorEvents.Saved({ message: 'Mouvement préparé. Le stock reste inchangé.' })),
+      Submitted: ($, { draft }) => {
         const quantity = parseQuantity($.model.quantity)
         if (quantity === null) return $
         const { kind, date, comment } = $.model
+        const payload = { kind, quantity, occurred_on: date, comment }
+        if (draft || $.props.draft) {
+          const replaces = $.props.draft ? { replaces: $.props.draft.id } : {}
+          return $.evolve({ error: '' }).run(
+            StockPrepare.make({ params: { id: $.props.item.id }, payload: { ...payload, ...replaces } }).pipe(
+              savedOr(
+                () => MovementEditorMessage.Prepared(),
+                error => MovementEditorMessage.Failed({ error }),
+              ),
+            ),
+          )
+        }
         return $.evolve({ error: '' }).run(
           StockMove.make({
             params: { id: $.props.item.id },
-            payload: { kind, quantity, occurred_on: date, comment },
+            payload,
           }).pipe(
             savedOr(
               () => MovementEditorMessage.Succeeded(),
@@ -296,7 +323,7 @@ export const MovementEditor = Html.component({
     view: (h, model) => {
       const { item, today } = h.props
       const quantity = parseQuantity(model.quantity)
-      const after = quantity === null ? null : quantityAfter(item, model.kind, quantity)
+      const after = quantity === null ? null : quantityAfter(item.quantity, model.kind, quantity)
       const invalid = !isValidMovement(model.kind, quantity, after)
       const gap = after !== null && model.kind === 'count' && after !== item.quantity
       return EditorDialog(h, {
@@ -305,12 +332,12 @@ export const MovementEditor = Html.component({
           model.kind === 'count'
             ? 'Mettre à jour le stock'
             : 'Enregistrer une ' + movementLabels[model.kind].toLowerCase(),
-        submitLabel: 'Enregistrer',
-        busy: h.isRunning(StockMove),
+        submitLabel: h.props.draft ? 'Mettre à jour la proposition' : 'Enregistrer',
+        busy: h.isRunning(StockMove) || h.isRunning(StockPrepare),
         disabled: invalid || !model.date,
         error: model.error,
         onClose: MovementEditorMessage.RequestedClose(),
-        onSubmit: MovementEditorMessage.Submitted(),
+        onSubmit: MovementEditorMessage.Submitted({ draft: !!h.props.draft }),
         children: [
           Text(h).children(`${item.name} · en stock : ${amount(item.quantity, item.unit)}`),
           Segmented(h, {
@@ -334,6 +361,9 @@ export const MovementEditor = Html.component({
             value: model.quantity,
             onUpdate: value => MovementEditorMessage.Updated({ field: 'quantity', value }),
           }),
+          after !== null && after > MAX_QUANTITY
+            ? Banner(h, 'error', 'Le stock ne peut pas dépasser 1 000 000.')
+            : null,
           after !== null && after < 0
             ? Banner(h, 'error', 'Stock insuffisant : ' + amount(item.quantity, item.unit) + ' disponible(s).')
             : Text(h, { tone: 'muted' }).children(
@@ -360,11 +390,18 @@ export const MovementEditor = Html.component({
             value: model.comment,
             onUpdate: value => MovementEditorMessage.Updated({ field: 'comment', value }),
           }),
+          h.props.draft
+            ? null
+            : ActionButton(h, {
+                label: 'Préparer sans appliquer',
+                disabled: invalid || !model.date || h.isRunning(StockMove) || h.isRunning(StockPrepare),
+                onPress: MovementEditorMessage.Submitted({ draft: true }),
+              }),
         ],
       })
     },
   })
-  .pipe(Component.provide(StockMove.layer))
+  .pipe(Component.provide(StockMove.layer), Component.provide(StockPrepare.layer))
 
 const ThresholdMessage = UiSchema.TaggedEnum({ ...Common, Updated: { value: Schema.String } })
 

@@ -3,6 +3,7 @@ import { Html } from 'effect/ui/html'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiSchema } from 'effect/ui'
 
+import { LotDrafts } from './LotDrafts.ts'
 import { LotsList } from '../../api/lots.ts'
 import { Page } from '../../components/Page.ts'
 import { dateLabel } from '../../lib/format.ts'
@@ -172,6 +173,7 @@ export const LotsNoDeps = Html.component({
       return manager ? 'Ajoutez votre premier appartement.' : 'Les lots seront ajoutés par la gestion.'
     }
     const filter = (field: typeof FilterField.Type) => (value: string) => LotsMessage.ChangedFilter({ field, value })
+    const focus = paramsOf(h.props.query).get('proposition') ?? ''
     return Page(h, {
       title: 'Lots et mouvements',
       description: 'Les appartements et leurs occupations successives.',
@@ -187,6 +189,7 @@ export const LotsNoDeps = Html.component({
           ]
         : [],
       children: [
+        manager ? LotDrafts(h, { key: 'lot-drafts:' + focus, props: { focus } }) : null,
         FieldRow(h, 'filters').children(
           TextField(h, {
             key: 'q',

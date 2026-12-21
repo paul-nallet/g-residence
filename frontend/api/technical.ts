@@ -55,6 +55,16 @@ export class TechnicalWork extends UiHttpApi.QueryService<TechnicalWork>()('tech
   reactivityKeys: () => residenceKeys,
 }) {}
 
+export class TechnicalPendingInterventions extends UiHttpApi.QueryService<TechnicalPendingInterventions>()(
+  'technical/pendingInterventions',
+  {
+    ...target,
+    endpoint: 'pendingInterventions',
+    staleTime: '30 seconds',
+    reactivityKeys: () => residenceKeys,
+  },
+) {}
+
 export class TechnicalCreatePlace extends UiHttpApi.CommandService<TechnicalCreatePlace>()('technical/createPlace', {
   ...target,
   endpoint: 'createPlace',
@@ -67,6 +77,7 @@ export class TechnicalCreatePlace extends UiHttpApi.CommandService<TechnicalCrea
       TechnicalIssues,
       TechnicalWorks,
       TechnicalWork,
+      TechnicalPendingInterventions,
     ]
   },
 }) {}
@@ -83,6 +94,7 @@ export class TechnicalUpdatePlace extends UiHttpApi.CommandService<TechnicalUpda
       TechnicalIssues,
       TechnicalWorks,
       TechnicalWork,
+      TechnicalPendingInterventions,
     ]
   },
 }) {}
@@ -101,6 +113,7 @@ export class TechnicalCreateSupplier extends UiHttpApi.CommandService<TechnicalC
         TechnicalIssues,
         TechnicalWorks,
         TechnicalWork,
+        TechnicalPendingInterventions,
       ]
     },
   },
@@ -120,6 +133,7 @@ export class TechnicalUpdateSupplier extends UiHttpApi.CommandService<TechnicalU
         TechnicalIssues,
         TechnicalWorks,
         TechnicalWork,
+        TechnicalPendingInterventions,
       ]
     },
   },
@@ -137,6 +151,7 @@ export class TechnicalCreateIssue extends UiHttpApi.CommandService<TechnicalCrea
       TechnicalIssues,
       TechnicalWorks,
       TechnicalWork,
+      TechnicalPendingInterventions,
     ]
   },
 }) {}
@@ -153,6 +168,7 @@ export class TechnicalUpdateIssue extends UiHttpApi.CommandService<TechnicalUpda
       TechnicalIssues,
       TechnicalWorks,
       TechnicalWork,
+      TechnicalPendingInterventions,
     ]
   },
 }) {}
@@ -169,6 +185,7 @@ export class TechnicalCreateWork extends UiHttpApi.CommandService<TechnicalCreat
       TechnicalIssues,
       TechnicalWorks,
       TechnicalWork,
+      TechnicalPendingInterventions,
     ]
   },
 }) {}
@@ -185,6 +202,7 @@ export class TechnicalUpdateWork extends UiHttpApi.CommandService<TechnicalUpdat
       TechnicalIssues,
       TechnicalWorks,
       TechnicalWork,
+      TechnicalPendingInterventions,
     ]
   },
 }) {}
@@ -201,6 +219,7 @@ export class TechnicalActWork extends UiHttpApi.CommandService<TechnicalActWork>
       TechnicalIssues,
       TechnicalWorks,
       TechnicalWork,
+      TechnicalPendingInterventions,
     ]
   },
 }) {}
@@ -217,9 +236,70 @@ export class TechnicalAddNote extends UiHttpApi.CommandService<TechnicalAddNote>
       TechnicalIssues,
       TechnicalWorks,
       TechnicalWork,
+      TechnicalPendingInterventions,
     ]
   },
 }) {}
+
+export class TechnicalPrepareIntervention extends UiHttpApi.CommandService<TechnicalPrepareIntervention>()(
+  'technical/prepareIntervention',
+  {
+    ...target,
+    endpoint: 'prepareIntervention',
+    invalidates: () => {
+      return [
+        TechnicalOptions,
+        TechnicalPlaces,
+        TechnicalSuppliers,
+        TechnicalSupplier,
+        TechnicalIssues,
+        TechnicalWorks,
+        TechnicalWork,
+        TechnicalPendingInterventions,
+      ]
+    },
+  },
+) {}
+
+export class TechnicalDecideIntervention extends UiHttpApi.CommandService<TechnicalDecideIntervention>()(
+  'technical/decideIntervention',
+  {
+    ...target,
+    endpoint: 'decideIntervention',
+    invalidates: () => {
+      return [
+        TechnicalOptions,
+        TechnicalPlaces,
+        TechnicalSuppliers,
+        TechnicalSupplier,
+        TechnicalIssues,
+        TechnicalWorks,
+        TechnicalWork,
+        TechnicalPendingInterventions,
+      ]
+    },
+  },
+) {}
+
+export class TechnicalForgetInterventionDefaults extends UiHttpApi.CommandService<TechnicalForgetInterventionDefaults>()(
+  'technical/forgetInterventionDefaults',
+  {
+    ...target,
+    endpoint: 'forgetInterventionDefaults',
+    invalidates: () => {
+      return [
+        TechnicalOptions,
+        TechnicalPlaces,
+        TechnicalSuppliers,
+        TechnicalSupplier,
+        TechnicalIssues,
+        TechnicalWorks,
+        TechnicalWork,
+        TechnicalPendingInterventions,
+      ]
+    },
+  },
+) {}
 
 export class TechnicalCreateIntervention extends UiHttpApi.CommandService<TechnicalCreateIntervention>()(
   'technical/createIntervention',
@@ -235,6 +315,7 @@ export class TechnicalCreateIntervention extends UiHttpApi.CommandService<Techni
         TechnicalIssues,
         TechnicalWorks,
         TechnicalWork,
+        TechnicalPendingInterventions,
       ]
     },
   },
@@ -254,6 +335,7 @@ export class TechnicalUpdateIntervention extends UiHttpApi.CommandService<Techni
         TechnicalIssues,
         TechnicalWorks,
         TechnicalWork,
+        TechnicalPendingInterventions,
       ]
     },
   },

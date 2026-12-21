@@ -7,6 +7,10 @@ import type { TechnicalError } from '../domain/technical.ts'
 import { badRequest, conflict, httpErrors, notFound } from './errors.ts'
 
 const toHttp = httpErrors<TechnicalError>({
+  ProposalNotFound: notFound('Proposition introuvable.'),
+  ProposalConflict: conflict(
+    'Proposition expirée, modifiée ou déjà traitée, ou créneau déjà pris. Rechargez le chantier avant de poursuivre.',
+  ),
   PlaceNotFound: notFound('Lieu introuvable.'),
   PlaceNameTaken: conflict('Un lieu porte déjà ce nom.'),
   SupplierNotFound: notFound('Fournisseur introuvable.'),
@@ -43,6 +47,10 @@ export const TechnicalLive = HttpApiBuilder.group(
       .handle('updateWork', ({ params, payload }) => toHttp(technical.updateWork(params.id, payload)))
       .handle('actWork', ({ params, payload }) => toHttp(technical.actWork(params.id, payload)))
       .handle('addNote', ({ params, payload }) => toHttp(technical.addNote(params.id, payload)))
+      .handle('pendingInterventions', () => toHttp(technical.pendingInterventions()))
+      .handle('prepareIntervention', ({ params, payload }) => toHttp(technical.prepareIntervention(params.id, payload)))
+      .handle('decideIntervention', ({ params, payload }) => toHttp(technical.decideIntervention(params.id, payload)))
+      .handle('forgetInterventionDefaults', () => toHttp(technical.forgetInterventionDefaults()))
       .handle('createIntervention', ({ params, payload }) => {
         return toHttp(technical.saveIntervention({ work: params.id }, payload))
       })

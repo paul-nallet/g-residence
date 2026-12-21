@@ -1,27 +1,30 @@
 import { Html } from 'effect/ui/html'
-import { Option, Schema } from 'effect'
+import { Layer, Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiSchema } from 'effect/ui'
 
+import { Card } from '../../components/Card.ts'
 import { Page } from '../../components/Page.ts'
+import { savedOr } from '../../effect/editor.ts'
 import { StateToken } from '../agenda/events.ts'
 import { refetch } from '../../effect/queries.ts'
 import { Token } from '../../components/Token.ts'
 import { setCrumb } from '../../effect/browser.ts'
-import { resultError } from '../../effect/errors.ts'
 import { PriorityToken } from '../cleaning/status.ts'
 import { DataTable } from '../../components/Table.ts'
-import { TechnicalWork } from '../../api/technical.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { List, ListItem } from '../../components/List.ts'
 import { ActionMenu } from '../../components/ActionMenu.ts'
 import { Heading, Span, Text } from '../../components/Text.ts'
+import { ProposalDecision } from '../../../src/domain/shared.ts'
 import { Feedback, Loading } from '../../components/Feedback.ts'
+import { resultError, errorMessage } from '../../effect/errors.ts'
 import { instantLabel, Journal } from '../../components/Journal.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
-import { Intervention, WorkActionKind } from '../../../src/domain/technical.ts'
 import { IssueToken, noteLabels, noteTones, periodLabel, WorkToken } from './shared.ts'
 import { InterventionEditor, NoteEditor, WorkActionEditor, WorkEditor } from './editors.ts'
+import { Intervention, WorkActionKind, InterventionResult } from '../../../src/domain/technical.ts'
+import { TechnicalWork, TechnicalDecideIntervention, TechnicalForgetInterventionDefaults } from '../../api/technical.ts'
 
 const Editing = Schema.Union([
   Schema.TaggedStruct('Edit', {}),
@@ -32,6 +35,10 @@ const Editing = Schema.Union([
 type Editing = typeof Editing.Type
 
 export const WorkDetailMessage = UiSchema.TaggedEnum({
+  RequestedDecision: { id: Schema.String, ...ProposalDecision.fields },
+  Decided: InterventionResult.fields,
+  Failed: { error: Schema.String },
+  RequestedForget: {},
   LoadedWork: { title: Schema.String },
   RequestedEdit: { editing: Editing },
   PickedMenu: { value: Schema.String },
@@ -51,7 +58,12 @@ const menuEditing = (value: string): Editing => {
 export const WorkDetailNoDeps = Html.component({
   name: 'TechnicalWork',
   props: Schema.Struct({ id: Schema.String, today: Schema.String }),
-  model: Schema.Struct({ editing: Schema.NullOr(Editing), success: Schema.String }),
+  model: Schema.Struct({
+    editing: Schema.NullOr(Editing),
+    success: Schema.String,
+    error: Schema.String,
+    deciding: Schema.Boolean,
+  }),
   message: WorkDetailMessage,
   queries: {
     work: {
@@ -66,10 +78,44 @@ export const WorkDetailNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ editing: null, success: '' }),
+  init: () => ({ editing: null, success: '', error: '', deciding: false }),
   update: {
+    RequestedDecision: ($, { id, decision }) => {
+      if ($.model.deciding) return $
+      return $.evolve({ deciding: true, error: '', success: '' }).run(
+        TechnicalDecideIntervention.make({ params: { id }, payload: { decision } }).pipe(
+          Command.match({
+            onSuccess: result => WorkDetailMessage.Decided(result),
+            onFailure: error => WorkDetailMessage.Failed({ error: errorMessage(error) }),
+          }),
+        ),
+      )
+    },
+    Decided: ($, { intervention_id }) => {
+      return $.evolve({
+        deciding: false,
+        success: intervention_id
+          ? 'Intervention planifiée · Référence ' + intervention_id
+          : 'Proposition refusée. Aucune intervention créée.',
+      })
+    },
+    Failed: ($, { error }) => $.evolve({ deciding: false, error }).run(RetryWork.make().pipe(Command.asNoop)),
+    RequestedForget: $ => {
+      return $.evolve({ error: '', success: '' }).run(
+        TechnicalForgetInterventionDefaults.make({}).pipe(
+          savedOr(
+            () => {
+              return WorkDetailMessage.SavedEditor({
+                message: 'Habitudes oubliées. Seules vos prochaines interventions seront prises en compte.',
+              })
+            },
+            error => WorkDetailMessage.Failed({ error }),
+          ),
+        ),
+      )
+    },
     LoadedWork: ($, { title }) => $.run(setCrumb(title)),
-    RequestedEdit: ($, { editing }) => $.evolve({ editing, success: '' }),
+    RequestedEdit: ($, { editing }) => $.evolve({ editing, success: '', error: '' }),
     PickedMenu: ($, { value }) => $.evolve({ editing: menuEditing(value), success: '' }),
     ClosedEditor: $ => $.evolve({ editing: null }),
     SavedEditor: ($, { message }) => $.evolve({ editing: null, success: message }),
@@ -84,6 +130,12 @@ export const WorkDetailNoDeps = Html.component({
       onSuccess: ({ value: work }) => {
         const closed = work.status === 'done' || work.status === 'cancelled'
         const editing = model.editing
+        const draft = work.proposal
+        const usualSupplier = work.suppliers.find(item => item.id === work.usual_supplier_id)
+        const habits = [work.usual_duration && work.usual_duration + ' min', usualSupplier?.name]
+          .filter(Boolean)
+          .join(' · ')
+        const prepare = edit({ _tag: 'Intervention', intervention: null })
         const onEmit = {
           Closed: () => WorkDetailMessage.ClosedEditor(),
           Saved: ({ message }: { readonly message: string }) => WorkDetailMessage.SavedEditor({ message }),
@@ -120,7 +172,52 @@ export const WorkDetailNoDeps = Html.component({
             h.div
               .class(hstack({ gap: '2', flexWrap: 'wrap' }))
               .children(WorkToken(h, work.status), PriorityToken(h, work.priority)),
-            Feedback(h, { success: model.success }),
+            Feedback(h, { success: model.success, error: model.error }),
+            draft
+              ? Card(h, {
+                  title: 'Intervention à confirmer',
+                  description: draft.work_title,
+                  children: [
+                    Text(h, { bold: true }).children(
+                      instantLabel(draft.starts_at) + ' (Paris) · ' + draft.duration + ' min',
+                    ),
+                    Text(h).children(draft.supplier ?? 'Sans fournisseur'),
+                    draft.report ? Text(h).children('Compte rendu · ' + draft.report) : null,
+                    draft.stale || closed
+                      ? Text(h, { tone: 'warning' }).children(
+                          'Proposition expirée ou dossier modifié. Vérifiez les données avant de préparer une nouvelle proposition.',
+                        )
+                      : Text(h, { tone: 'muted' }).children(
+                          'À confirmer avant le ' +
+                            instantLabel(draft.expires_at) +
+                            ' (Paris). Le rendez-vous sera ajouté au calendrier interne. Aucun message ne sera envoyé.',
+                        ),
+                    h.div.class(hstack({ gap: '2', flexWrap: 'wrap' })).children(
+                      !draft.stale && !closed
+                        ? ActionButton(h, {
+                            label: 'Confirmer l’intervention',
+                            variant: 'primary',
+                            disabled: model.deciding,
+                            onPress: WorkDetailMessage.RequestedDecision({ id: draft.id, decision: 'approve' }),
+                          })
+                        : null,
+                      !closed
+                        ? ActionButton(h, {
+                            label: 'Modifier la proposition',
+                            disabled: model.deciding,
+                            onPress: prepare,
+                          })
+                        : null,
+                      ActionButton(h, {
+                        label: 'Refuser',
+                        variant: 'ghost',
+                        disabled: model.deciding,
+                        onPress: WorkDetailMessage.RequestedDecision({ id: draft.id, decision: 'reject' }),
+                      }),
+                    ),
+                  ],
+                })
+              : null,
             h.section.class(stack({ gap: '2' })).children(
               Heading(h, 2).children('Informations'),
               List(h, {
@@ -179,17 +276,30 @@ export const WorkDetailNoDeps = Html.component({
               }),
             ),
             h.section.class(stack({ gap: '2' })).children(
-              h.div.class(hstack({ gap: '3', flexWrap: 'wrap', justify: 'space-between' })).children(
-                Heading(h, 2).children('Interventions'),
-                closed
-                  ? Span(h, { tone: 'muted', size: 'sm' }).children(
-                      'Rouvrez le chantier pour planifier une intervention.',
-                    )
-                  : ActionButton(h, {
-                      label: 'Planifier une intervention',
-                      onPress: edit({ _tag: 'Intervention', intervention: null }),
+              h.div
+                .class(hstack({ gap: '3', flexWrap: 'wrap', justify: 'space-between' }))
+                .children(
+                  Heading(h, 2).children('Interventions'),
+                  closed
+                    ? Span(h, { tone: 'muted', size: 'sm' }).children(
+                        'Rouvrez le chantier pour planifier une intervention.',
+                      )
+                    : null,
+                  !closed && draft ? Token(h, 'Proposition en attente') : null,
+                  !closed && !draft ? ActionButton(h, { label: 'Planifier une intervention', onPress: prepare }) : null,
+                ),
+              habits
+                ? h.div.class(hstack({ gap: '2', flexWrap: 'wrap' })).children(
+                    Span(h, { tone: 'muted' }).children('Vos trois dernières interventions · ' + habits),
+                    ActionButton(h, {
+                      label: 'Oublier ces habitudes',
+                      variant: 'ghost',
+                      size: 'sm',
+                      busy: h.isRunning(TechnicalForgetInterventionDefaults),
+                      onPress: WorkDetailMessage.RequestedForget(),
                     }),
-              ),
+                  )
+                : null,
               work.interventions.length
                 ? DataTable(h, {
                     label: 'Interventions',
@@ -224,9 +334,12 @@ export const WorkDetailNoDeps = Html.component({
                       },
                     ],
                   })
-                : Text(h).children(
+                : null,
+              !draft && !work.interventions.length && !closed
+                ? Text(h).children(
                     'Aucune intervention. Planifiez un rendez-vous technique pour qu’il apparaisse au calendrier.',
-                  ),
+                  )
+                : null,
             ),
             Journal(h, {
               entries: work.notes.map(note => {
@@ -263,4 +376,8 @@ export const WorkDetailNoDeps = Html.component({
   },
 })
 
-export const WorkDetail = WorkDetailNoDeps.pipe(Component.provide(TechnicalWork.layer))
+export const WorkDetail = WorkDetailNoDeps.pipe(
+  Component.provide(
+    Layer.mergeAll(TechnicalWork.layer, TechnicalDecideIntervention.layer, TechnicalForgetInterventionDefaults.layer),
+  ),
+)

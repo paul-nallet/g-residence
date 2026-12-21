@@ -4,15 +4,17 @@ import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiSchema } from 'effect/ui'
 
 import { StockList } from '../../api/stock.ts'
+import { StockDrafts } from './StockDrafts.ts'
 import { Page } from '../../components/Page.ts'
 import { refetch } from '../../effect/queries.ts'
+import { paramsOf } from '../../effect/params.ts'
 import { resultError } from '../../effect/errors.ts'
+import { StockDistribution } from './StockCharts.ts'
 import { NavLinks } from '../../components/NavLinks.ts'
-import { Segmented } from '../../components/Segmented.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { Link, Span, Text } from '../../components/Text.ts'
 import { ActionMenu } from '../../components/ActionMenu.ts'
-import { pageParam, paramsOf } from '../../effect/params.ts'
+import { stockFilters } from '../../../src/domain/studio.ts'
 import { DataTable, Pagination } from '../../components/Table.ts'
 import { Banner, Feedback, Loading } from '../../components/Feedback.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
@@ -89,11 +91,7 @@ export const StockNoDeps = Html.component({
   init: ({ props }) => {
     const params = paramsOf(props.query)
     return {
-      view: params.get('vue') ?? '',
-      q: params.get('q') ?? '',
-      category: params.get('categorie') ?? '',
-      level: params.get('niveau') === 'alert' ? 'alert' : 'all',
-      page: pageParam(params),
+      ...stockFilters(params),
       editing: null,
       success: '',
     }
@@ -197,24 +195,23 @@ export const StockNoDeps = Html.component({
           ]
         : undefined,
       children: [
+        StockDrafts(h, {
+          key: 'drafts',
+          onEmit: { Changed: () => undefined },
+          props: { today: h.props.today, itemId: '' },
+        }),
         model.view && value && !current
           ? Banner(h, 'error', 'Cette vue n’existe plus. Revenez à tous les articles.')
           : null,
-        low > 0 && model.level === 'all'
-          ? h.div.class(stack({ gap: '2' })).children(
-              Banner(
-                h,
-                'warning',
-                (low === 1 ? '1 article à réapprovisionner' : low + ' articles à réapprovisionner') +
-                  ' : en rupture ou au seuil d’alerte, affichés en premier.',
-              ),
-              h.div.children(
-                ActionButton(h, {
-                  label: 'Afficher uniquement ceux-ci',
-                  size: 'sm',
-                  onPress: StockMessage.ChangedLevel({ level: 'alert' }),
-                }),
-              ),
+        value
+          ? h.div.class(hstack({ justify: 'space-between', gap: '3', flexWrap: 'wrap' })).children(
+              StockDistribution(h, value.levels),
+              low > 0 && model.level !== 'alert'
+                ? ActionButton(h, {
+                    label: 'À réapprovisionner (' + low + ')',
+                    onPress: StockMessage.ChangedLevel({ level: 'alert' }),
+                  })
+                : null,
             )
           : null,
         FieldRow(h, 'filters').children(
@@ -236,15 +233,22 @@ export const StockNoDeps = Html.component({
             ],
             onUpdate: category => StockMessage.ChangedCategory({ category: category === 'all' ? '' : category }),
           }),
-          Segmented(h, {
+          SelectField(h, {
             key: 'level',
             label: 'Articles affichés',
             value: model.level,
             options: [
               { value: 'all', label: 'Tous' },
+              { value: 'out', label: 'En rupture' },
+              { value: 'low', label: 'Stock faible' },
+              { value: 'ok', label: 'Au-dessus du seuil' },
               { value: 'alert', label: `À réapprovisionner (${low})` },
             ],
-            onUpdate: level => StockMessage.ChangedLevel({ level }),
+            onUpdate: level => {
+              return StockMessage.ChangedLevel({
+                level: StockLevelFilter.literals.find(option => option === level) ?? 'all',
+              })
+            },
           }),
         ),
         Feedback(h, { success: model.success }),

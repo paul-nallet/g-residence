@@ -13,6 +13,24 @@ export const LotInput = Schema.Struct({
   type: OptionalText(80),
   building_id: RequiredText('Bâtiment', 200),
 })
+export const LotPlan = Schema.Struct({ ...LotInput.fields, replaces: Schema.optionalKey(Schema.String) })
+export const LotProposal = Schema.Struct({
+  ...LotInput.fields,
+  id: Schema.String,
+  building_name: Building.fields.name,
+  expires_at: Schema.String,
+  blocked: Schema.NullOr(Schema.Literals(['expired', 'building', 'number'])),
+})
+export type LotProposal = typeof LotProposal.Type
+export const LOT_PROPOSALS_PAGE_SIZE = 3
+export const LotProposalQuery = {
+  page: Schema.optionalKey(PageNumber(100000)),
+  focus: Schema.optionalKey(Schema.String),
+}
+export const LotProposalPage = Schema.Struct({ items: Schema.Array(LotProposal), total: Schema.Number })
+export const LotDecisionResult = Schema.Struct({ lot_id: Schema.NullOr(Schema.String) })
+export class LotProposalConflict extends Schema.TaggedError<LotProposalConflict>()('LotProposalConflict', {}) {}
+export class LotProposalMissing extends Schema.TaggedError<LotProposalMissing>()('LotProposalMissing', {}) {}
 export const Occupancy = Schema.Literals(['vacant', 'planned', 'occupied'])
 export const Cleanliness = Schema.Literals(['dirty', 'clean', 'inspected', 'out_of_service'])
 export type Cleanliness = typeof Cleanliness.Type
@@ -88,6 +106,8 @@ export class BuildingOutOfScope extends Schema.TaggedError<BuildingOutOfScope>()
 export class LotHasActiveStays extends Schema.TaggedError<LotHasActiveStays>()('LotHasActiveStays', {}) {}
 
 export type LotsError =
+  | LotProposalConflict
+  | LotProposalMissing
   | LotNotFound
   | BuildingNotFound
   | BuildingNameTaken

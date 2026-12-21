@@ -110,14 +110,19 @@ export const App = Html.component({
     update: {
       Routed: ($, { route }) => {
         const moved = route.path !== $.model.route.path || route.query !== $.model.route.query
-        return $.evolve({ route, drawerOpen: false, ...(moved ? { crumb: '' } : {}) })
+        return $.evolve({
+          route,
+          drawerOpen: false,
+          ...(moved && $.model.narrow ? { studioOpen: false } : {}),
+          ...(moved ? { crumb: '' } : {}),
+        })
       },
       Narrowed: ($, { narrow }) => $.evolve({ narrow }),
       Crumbed: ($, { label }) => $.evolve({ crumb: label }),
       Installable: ($, { available }) => $.evolve({ installable: available }),
       ToggledNav: $ => $.evolve({ navCollapsed: !$.model.navCollapsed }),
       ToggledDrawer: ($, { open }) => $.evolve({ drawerOpen: open }),
-      ToggledStudio: $ => $.evolve({ studioOpen: !$.model.studioOpen }),
+      ToggledStudio: $ => $.evolve({ studioOpen: !$.model.studioOpen, drawerOpen: false }),
       ClosedStudio: $ => $.evolve({ studioOpen: false }),
       PickedTheme: ($, { value }) => {
         const mode = ThemeMode.literals.find(item => item === value)
@@ -289,7 +294,12 @@ export const App = Html.component({
               },
             }),
             place === 'drawer'
-              ? null
+              ? ActionButton(h, {
+                  label: model.studioOpen ? 'Fermer le studio' : 'AI Studio',
+                  icon: Sparkles,
+                  variant: 'ghost',
+                  onPress: AppMessage.ToggledStudio(),
+                })
               : h.button
                   .class(parts.item)
                   .attrs({
@@ -428,15 +438,19 @@ export const App = Html.component({
             ),
           model.error ? h.div.class(parts.notice).children(Banner(h, 'error', model.error)) : null,
           h.div.class(parts.body).children(
-            h.div.class(parts.content).attr('id', 'contenu').children(content),
-            model.studioOpen && !model.narrow
+            h.div
+              .class(parts.content)
+              .attr('id', 'contenu')
+              .attrs(model.narrow && model.studioOpen ? { 'data-hidden': '' } : {})
+              .children(content),
+            model.studioOpen
               ? h.aside
                   .class(parts.studio)
                   .attrs({ 'role': 'complementary', 'aria-label': 'AI Studio' })
                   .children(
                     Studio(h, {
-                      key: 'studio',
-                      props: {},
+                      key: ['studio', me.residenceId, me.id, me.role].join(':'),
+                      props: { canManage: me.role !== 'cleaner', page: path, label: model.crumb, today },
                       fallback: () => Text(h, { tone: 'muted' }).children('Chargement…'),
                     }),
                   )

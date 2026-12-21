@@ -1,47 +1,110 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 
+import { Form, FormEvents } from 'effect/ui/kit'
 import { Locator, Story } from 'effect/ui/testing'
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
 
-import { StockMove } from '../../api/stock.ts'
+import { StockDecide } from '../../api/stock.ts'
 import { StudioAsk } from '../../api/studio.ts'
 import { scenario } from '../../testing/run.ts'
 import { CurrentRoute } from '../../effect/browser.ts'
-import { StudioMessage, StudioNoDeps } from './Studio.ts'
+import { RefreshStocks, StudioMessage, StudioNoDeps } from './Studio.ts'
 
 const status = { available: true, provider: 'anthropic', model: 'claude-sonnet-5-5' }
 const proposal = {
   kind: 'stock_movement',
   summary: 'Sortir 2 rouleaux',
-  itemId: 'i1',
-  movement: { kind: 'out', quantity: 2, occurred_on: '2026-12-10', comment: '' },
+  draft: {
+    id: 'p1',
+    item_id: 'i1',
+    name: 'Papier',
+    unit: 'rouleaux',
+    quantity_before: 5,
+    current_quantity: 5,
+    current_name: 'Papier',
+    current_unit: 'rouleaux',
+    quantity_after: 3,
+    expires_at: '2026-12-11T00:00:00Z',
+    stale: false,
+    kind: 'out',
+    quantity: 2,
+    occurred_on: '2026-12-10',
+    comment: '',
+  },
 } as const
 
 describe('AI Studio', () => {
   test(
     'envoie la conversation avec la route courante puis applique une proposition',
     scenario(function* () {
-      const s = yield* Story.make(StudioNoDeps, {})
+      const s = yield* Story.make(StudioNoDeps, { canManage: true })
+      s.loaded('pending', [])
       s.loaded('status', status)
       s.send(StudioMessage.ChangedDraft({ draft: 'Quels articles manquent ?' }))
       s.send(StudioMessage.Submitted()).expectExact(CurrentRoute)
       s.resolve(CurrentRoute, '/stocks').expectExact(StudioAsk)
       s.resolve(StudioAsk, { text: 'Le papier manque.', steps: [], proposals: [proposal] })
+      s.resolve(RefreshStocks, undefined)
       assert.equal(s.model.draft, '')
       assert.equal(s.model.entries.length, 2)
-      s.send(StudioMessage.RequestedApply({ key: '1:0', proposal })).expectExact(StockMove)
-      s.resolve(StockMove, { ok: true })
+      s.send(StudioMessage.RequestedApply({ key: '1:0', proposal })).expectExact(StockDecide)
+      s.resolve(StockDecide, { movement_id: 'm1' })
       assert.equal(s.model.states['1:0'], 'applied')
-      assert.deepEqual(s.model.entries.at(-1), { _tag: 'Notice', content: 'Appliqué : Sortir 2 rouleaux' })
+      assert.deepEqual(s.model.entries.at(-1), {
+        _tag: 'Notice',
+        content: 'Appliqué : Sortir 2 rouleaux · Référence m1',
+      })
     }),
   )
 
   test(
-    'explique comment activer le studio sans fournisseur',
+    'montre les sources fournies par le serveur avec un lien vers les travaux',
     scenario(function* () {
-      const s = yield* HtmlScene.make(StudioNoDeps, {})
+      const s = yield* HtmlScene.make(StudioNoDeps, { canManage: true })
+      const issues = {
+        lot: { id: 'l1', number: '101', archived: 0 },
+        total: 1,
+        items: [
+          {
+            id: 'i1',
+            title: 'Fuite au plafond',
+            priority: 'urgent',
+            reported_on: '2026-12-09',
+            work_id: 'w1',
+            work_title: 'Recherche de fuite',
+          },
+        ],
+      } as const
+      s.loaded('pending', [])
+      s.loaded('status', status)
+        .type(HtmlLocator.role('textbox', { name: 'Message' }), 'Y a-t-il déjà des travaux ?')
+        .childEmit(Form, '', FormEvents.Submitted({ fields: {}, entries: [] }))
+        .resolve(CurrentRoute, 'lots/l1')
+        .resolve(StudioAsk, {
+          text: 'Des travaux sont associés.',
+          steps: [{ tool: 'signalements_lot', label: 'Signalements ouverts du lot', ok: true, issues }],
+          proposals: [],
+        })
+        .expect(Locator.text('Signalements ouverts · Lot 101'))
+        .toExist()
+        .expect(Locator.text('Fuite au plafond'))
+        .toExist()
+        .expect(HtmlLocator.role('link', { name: 'Voir 1 signalement ouvert' }))
+        .toExist()
+        .expect(HtmlLocator.role('button', { name: 'Appliquer' }))
+        .toBeAbsent()
+    }),
+  )
+
+  test(
+    'propose la recherche directe sans fournisseur',
+    scenario(function* () {
+      const s = yield* HtmlScene.make(StudioNoDeps, { canManage: true })
+      s.loaded('pending', [])
       s.loaded('status', { available: false, provider: '', model: '' })
+        .expect(HtmlLocator.role('link', { name: 'Rechercher un lot et vérifier ses signalements' }))
+        .toExist()
         .expect(Locator.text('Aucun fournisseur IA'))
         .toExist()
         .expect(HtmlLocator.role('button', { name: 'Envoyer' }))
@@ -49,3 +112,53 @@ describe('AI Studio', () => {
     }),
   )
 })
+
+test(
+  'le gestionnaire prépare sa demande sur la fiche active sans envoi automatique',
+  scenario(function* () {
+    const scene = yield* HtmlScene.make(StudioNoDeps, {
+      canManage: true,
+      page: 'stock/c',
+      label: 'Serviettes',
+      today: '2026-12-10',
+    })
+    scene.loaded('pending', [])
+    scene
+      .loaded('status', status)
+      .click(HtmlLocator.role('button', { name: 'Stocks' }))
+      .expect(Locator.text('Serviettes'))
+      .toExist()
+      .expect(HtmlLocator.role('button', { name: 'Mes mouvements à confirmer' }))
+      .toExist()
+      .click(HtmlLocator.role('button', { name: 'Mouvements' }))
+      .expect(HtmlLocator.role('textbox', { name: 'Message' }))
+      .toHaveValue('Montre les mouvements mensuels de cet article.')
+      .expect(Locator.text('Analyse en cours…'))
+      .toBeAbsent()
+  }),
+)
+
+test(
+  'le rôle ménage ne voit pas la compétence Stocks',
+  scenario(function* () {
+    const scene = yield* HtmlScene.make(StudioNoDeps, { canManage: false })
+    scene
+      .loaded('status', status)
+      .expect(HtmlLocator.role('button', { name: 'Stocks' }))
+      .toBeAbsent()
+  }),
+)
+
+test(
+  'la reprise actualise les brouillons à l’ouverture même sans fournisseur',
+  scenario(function* () {
+    const s = yield* Story.make(StudioNoDeps, { canManage: true, today: '2026-12-10', page: 'stock' })
+    s.loaded('pending', [])
+    s.loaded('status', { available: false, provider: '', model: '' })
+    s.send(StudioMessage.ToggledPending()).expectExact(RefreshStocks)
+    s.resolve(RefreshStocks, undefined)
+    assert.equal(s.model.pendingStocks, true)
+    s.send(StudioMessage.ToggledPending())
+    assert.equal(s.model.pendingStocks, false)
+  }),
+)

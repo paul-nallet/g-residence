@@ -4,9 +4,11 @@ import assert from 'node:assert/strict'
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
 import { Locator, Story } from 'effect/ui/testing'
 
+import { LotsDecide } from '../../api/lots.ts'
+import { LotDraftsNoDeps } from './LotDrafts.ts'
 import { me, scenario } from '../../testing/run.ts'
 import { LotsMessage, LotsNoDeps } from './Lots.ts'
-import { SetCrumb, SetHashParams } from '../../effect/browser.ts'
+import { Navigate, SetCrumb, SetHashParams } from '../../effect/browser.ts'
 import { LotDetailMessage, LotDetailNoDeps } from './LotDetail.ts'
 
 const lot = {
@@ -79,6 +81,20 @@ describe('Lots', () => {
   )
 
   test(
+    'affiche les signalements du lot même sans fournisseur IA',
+    scenario(function* () {
+      const s = yield* HtmlScene.make(LotDetailNoDeps, { id: lot.id, me, query: '', today: '2026-12-10' })
+      s.loaded('detail', detail)
+        .resolve(SetCrumb, undefined)
+        .loaded('issues', { lot: { id: lot.id, number: lot.number, archived: 0 }, items: [], total: 0, open: 7 })
+        .expect(Locator.text('Aucun signalement ouvert pour ce lot.'))
+        .toExist()
+        .expect(HtmlLocator.role('link', { name: 'Accéder aux signalements du lot' }))
+        .toExist()
+    }),
+  )
+
+  test(
     'réserve les onglets à la gestion',
     scenario(function* () {
       const s = yield* HtmlScene.make(LotDetailNoDeps, {
@@ -89,10 +105,57 @@ describe('Lots', () => {
       })
       s.loaded('detail', detail)
         .resolve(SetCrumb, undefined)
+        .expect(Locator.text('Lecture des signalements…'))
+        .toBeAbsent()
         .expect(HtmlLocator.role('button', { name: 'Occupations' }))
         .toBeAbsent()
         .expect(HtmlLocator.role('button', { name: 'Modifier le lot' }))
         .toBeAbsent()
+    }),
+  )
+})
+
+describe('Brouillons de lots', () => {
+  const draft = {
+    id: 'd1',
+    number: 'A205',
+    building_id: 'b1',
+    building_name: 'Bâtiment A',
+    floor: '2',
+    type: 'Studio',
+    blocked: null,
+    expires_at: '2026-12-11T10:00:00.000Z',
+  }
+  const approve = HtmlLocator.role('button', { name: 'Créer le lot A205' })
+  test(
+    'montre le bâtiment, le type et l’étage, puis désactive la confirmation pendant la requête',
+    scenario(function* () {
+      const s = yield* HtmlScene.make(LotDraftsNoDeps, { focus: draft.id })
+      s.loaded('drafts', { items: [draft], total: 1 })
+        .expect(Locator.text('Lot A205 · Bâtiment A'))
+        .toExist()
+        .expect(Locator.text('Étage 2 · Type Studio'))
+        .toExist()
+        .click(approve)
+        .expectExact(LotsDecide)
+        .expect(approve)
+        .toBeDisabled()
+        .resolve(LotsDecide, { lot_id: 'l2' })
+        .expectExact(Navigate)
+        .resolve(Navigate, undefined)
+    }),
+  )
+  test(
+    'permet de refuser un brouillon expiré sans pouvoir le confirmer',
+    scenario(function* () {
+      const s = yield* HtmlScene.make(LotDraftsNoDeps, { focus: '' })
+      s.loaded('drafts', { items: [{ ...draft, blocked: 'expired' }], total: 1 })
+        .expect(approve)
+        .toBeAbsent()
+        .click(HtmlLocator.role('button', { name: 'Refuser le lot A205' }))
+        .resolve(LotsDecide, { lot_id: null })
+        .expect(Locator.text('Brouillon refusé. Aucun lot créé.'))
+        .toExist()
     }),
   )
 })

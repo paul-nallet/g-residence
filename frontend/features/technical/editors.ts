@@ -41,6 +41,7 @@ import {
   TechnicalActWork,
   TechnicalAddNote,
   TechnicalCreateIntervention,
+  TechnicalPrepareIntervention,
   TechnicalCreateIssue,
   TechnicalCreatePlace,
   TechnicalCreateSupplier,
@@ -341,7 +342,7 @@ const IssueMessage = UiSchema.TaggedEnum({
 
 export const IssueEditor = Html.component({
   name: 'IssueEditor',
-  props: Schema.Struct({ issue: Schema.NullOr(Issue), today: Schema.String }),
+  props: Schema.Struct({ issue: Schema.NullOr(Issue), today: Schema.String, initialLocation: Schema.String }),
   model: Schema.Struct({
     title: Schema.String,
     description: Schema.String,
@@ -358,13 +359,13 @@ export const IssueEditor = Html.component({
   queries: { options: { query: TechnicalOptions, args: () => ({}) } },
 })
   .make({
-    init: ({ props: { issue, today } }) => {
+    init: ({ props: { issue, today, initialLocation } }) => {
       return {
         title: issue?.title ?? '',
         description: issue?.description ?? '',
         priority: issue?.priority ?? 'normal',
         reported: issue?.reported_on ?? today,
-        location: issue?.location?.ref ?? '',
+        location: issue ? (issue.location?.ref ?? '') : initialLocation,
         status: issue?.status ?? 'open',
         created: noneCreated,
         nested: null,
@@ -914,6 +915,7 @@ export const InterventionEditor = Html.component({
   name: 'InterventionEditor',
   props: Schema.Struct({ work: WorkDetail, intervention: Schema.NullOr(Intervention), today: Schema.String }),
   model: Schema.Struct({
+    replaces: Schema.NullOr(Schema.String),
     start: Schema.String,
     duration: Schema.String,
     supplier: Schema.String,
@@ -927,14 +929,17 @@ export const InterventionEditor = Html.component({
   .make({
     init: ({ props: { work, intervention, today } }) => {
       const day = work.planned_start && work.planned_start > today ? work.planned_start : today
+      const draft = intervention ? null : work.proposal
+      const current = intervention ?? draft
+      const available = work.suppliers.filter(item => !item.archived)
+      const suggested = work.usual_supplier_id ?? (available.length === 1 ? available[0]?.id : undefined)
       return {
-        start: intervention
-          ? `${parisDate(intervention.starts_at)}T${parisTime(intervention.starts_at)}`
-          : day + 'T09:00',
-        duration: String(intervention?.duration ?? 60),
-        supplier: intervention?.supplier_id ?? work.suppliers[0]?.id ?? '',
+        replaces: draft?.id ?? null,
+        start: current ? `${parisDate(current.starts_at)}T${parisTime(current.starts_at)}` : day + 'T09:00',
+        duration: String(current?.duration ?? work.usual_duration ?? 60),
+        supplier: current ? (current.supplier_id ?? '') : (suggested ?? ''),
         status: intervention?.status ?? 'planned',
-        report: intervention?.report ?? '',
+        report: current?.report ?? '',
         error: '',
       }
     },
@@ -952,6 +957,21 @@ export const InterventionEditor = Html.component({
           onSuccess: () => InterventionMessage.Succeeded(),
           onFailure: failure(InterventionMessage.Failed),
         })
+        if (!intervention && status === 'planned') {
+          const { replaces } = $.model
+          return $.evolve({ error: '' }).run(
+            TechnicalPrepareIntervention.make({
+              params: { id: $.props.work.id },
+              payload: {
+                local_start: start,
+                duration,
+                supplier_id: supplier,
+                report,
+                ...(replaces ? { replaces } : {}),
+              },
+            }).pipe(result),
+          )
+        }
         return $.evolve({ error: '' }).run(
           intervention
             ? TechnicalUpdateIntervention.make({ params: { id: intervention.id }, payload }).pipe(result)
@@ -961,7 +981,10 @@ export const InterventionEditor = Html.component({
       Succeeded: $ => {
         return $.emit(
           EditorEvents.Saved({
-            message: $.props.intervention ? 'Intervention enregistrée.' : 'Intervention planifiée.',
+            message:
+              !$.props.intervention && $.model.status === 'planned'
+                ? 'Proposition enregistrée. Vérifiez-la pour confirmer le rendez-vous.'
+                : 'Intervention enregistrée.',
           }),
         )
       },
@@ -970,12 +993,17 @@ export const InterventionEditor = Html.component({
     view: (h, model) => {
       const { work, intervention } = h.props
       const duration = parseDuration(model.duration)
+      const hasDefaults = work.usual_duration || work.usual_supplier_id
+      const title = model.replaces ? 'Modifier la proposition' : 'Planifier une intervention'
       return EditorDialog(h, {
         open: true,
-        title: intervention ? 'Modifier l’intervention' : 'Planifier une intervention',
+        title: intervention ? 'Modifier l’intervention' : title,
         description: work.title,
-        submitLabel: 'Enregistrer',
-        busy: h.isRunning(TechnicalCreateIntervention) || h.isRunning(TechnicalUpdateIntervention),
+        submitLabel: !intervention && model.status === 'planned' ? 'Préparer la proposition' : 'Enregistrer',
+        busy:
+          h.isRunning(TechnicalPrepareIntervention) ||
+          h.isRunning(TechnicalCreateIntervention) ||
+          h.isRunning(TechnicalUpdateIntervention),
         disabled: !model.start || duration === null,
         error: model.error,
         onClose: InterventionMessage.RequestedClose(),
@@ -989,6 +1017,11 @@ export const InterventionEditor = Html.component({
             value: model.start,
             onUpdate: value => InterventionMessage.Updated({ field: 'start', value }),
           }),
+          !intervention && !model.replaces && hasDefaults
+            ? Span(h, { tone: 'muted' }).children(
+                'Vos habitudes sur les trois dernières interventions ont servi au préremplissage. Vérifiez la durée et le fournisseur.',
+              )
+            : null,
           IntegerField(h, {
             key: 'duration',
             label: 'Durée en minutes',
@@ -1010,13 +1043,15 @@ export const InterventionEditor = Html.component({
             }),
             onUpdate: value => InterventionMessage.Updated({ field: 'supplier', value }),
           }),
-          SelectField(h, {
-            key: 'status',
-            label: 'État',
-            value: model.status,
-            options: interventionStates,
-            onUpdate: status => InterventionMessage.ChangedStatus({ status: status || 'planned' }),
-          }),
+          model.replaces
+            ? null
+            : SelectField(h, {
+                key: 'status',
+                label: 'État',
+                value: model.status,
+                options: interventionStates,
+                onUpdate: status => InterventionMessage.ChangedStatus({ status: status || 'planned' }),
+              }),
           TextAreaField(h, {
             key: 'report',
             label: 'Compte rendu',
@@ -1025,6 +1060,11 @@ export const InterventionEditor = Html.component({
             value: model.report,
             onUpdate: value => InterventionMessage.Updated({ field: 'report', value }),
           }),
+          !intervention && model.status === 'planned'
+            ? Span(h, { tone: 'muted' }).children(
+                'Vous pourrez reprendre cette proposition sur le chantier. Le calendrier restera inchangé jusqu’à votre confirmation.',
+              )
+            : null,
           model.status !== 'planned' && intervention?.status !== model.status
             ? Span(h, { tone: 'muted', size: 'sm' }).children(
                 'Le changement d’état sera inscrit au journal du chantier.',
@@ -1034,7 +1074,15 @@ export const InterventionEditor = Html.component({
       })
     },
   })
-  .pipe(Component.provide(Layer.mergeAll(TechnicalCreateIntervention.layer, TechnicalUpdateIntervention.layer)))
+  .pipe(
+    Component.provide(
+      Layer.mergeAll(
+        TechnicalPrepareIntervention.layer,
+        TechnicalCreateIntervention.layer,
+        TechnicalUpdateIntervention.layer,
+      ),
+    ),
+  )
 
 const MoveMessage = UiSchema.TaggedEnum({
   ...Common,

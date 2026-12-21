@@ -45,9 +45,17 @@ rtk proxy npx wrangler dev --port 8791 --persist-to .wrangler/v1-validation
 
 ## AI Studio
 
+Pour [vérifier les signalements d’un lot](AI_NATIVE.md), ouvrir sa fiche dans **Lots et mouvements**. Les gestionnaires et administrateurs y retrouvent les signalements ouverts et les chantiers associés, même sans fournisseur IA.
+
 Panneau latéral (icône ✦ de la barre supérieure) pour questionner l’état de la résidence et préparer des micro-actions. Le modèle lit les données via des outils bornés au rôle de l’utilisateur ; toute modification (mouvement de stock, relevé de compteur, statut de ménage) est une proposition appliquée seulement après confirmation.
 
-Désactivé par défaut. Pour l’activer en local, créer `.dev.vars` :
+Dans **Stocks**, consulter les ruptures et les stocks faibles. Sur une fiche, choisir la courbe de stock ou les mouvements mensuels. Dans **AI Studio → Stocks**, la [compétence Stocks](skills/stocks/SKILL.md) reprend la sélection active. Demander « Montre les mouvements de cet article » ou « Prépare une sortie de 2 ». Consulter les [graphiques Unovis et les mouvements à confirmer](AI_NATIVE.md#suivre-les-stocks) dans le panneau. Le parcours direct reste disponible sans fournisseur.
+
+Dans **Lots et mouvements**, ajouter directement un lot ou reprendre un brouillon préparé dans le formulaire ou le Studio. La création du lot libre requiert une confirmation du gestionnaire.
+
+Depuis un chantier, préparer une intervention puis la confirmer sur la fiche. Les propositions restent accessibles après fermeture. La durée et le fournisseur habituels sont déduits des trois dernières interventions du gestionnaire. Voir [le parcours supervisé](AI_NATIVE.md) et [l’identité de l’assistant](SOUL.md), intégrée au Worker par `rtk pnpm build`.
+
+Le modèle est désactivé par défaut. Pour l’activer en local, créer `.dev.vars` :
 
 ```
 AI_PROVIDER=anthropic

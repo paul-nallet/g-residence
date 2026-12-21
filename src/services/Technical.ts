@@ -6,9 +6,9 @@ import type { Me } from '../domain/accounts.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
 import type { Priority } from '../domain/priority.ts'
-import { appointmentInstant } from '../domain/rules.ts'
 import { parseStringList, toJson } from '../domain/json.ts'
 import { onViolation, sql, Sql, type Statement } from './Database.ts'
+import { interventionInstant, makeInterventionProposals } from './InterventionProposals.ts'
 import {
   actionNotes,
   BuildingUnavailable,
@@ -19,6 +19,7 @@ import {
   type Issue,
   type IssueInput,
   IssueLinked,
+  type IssueLot,
   IssueNotFound,
   IssueQuery,
   type IssueStatus,
@@ -200,6 +201,7 @@ const make = Effect.gen(function* () {
     })
   }
   const db = yield* Sql
+  const proposals = yield* makeInterventionProposals
 
   const resolveLocations = Effect.fn('Technical.resolveLocations')(function* (
     me: Me,
@@ -435,12 +437,19 @@ const make = Effect.gen(function* () {
 
   const issues = Effect.fn('Technical.issues')(function* (input: IssuesQuery) {
     const me = yield* manager
+    const lot = input.lotId
+      ? yield* db.first<typeof IssueLot.Type>(
+          sql('SELECT id,number,archived FROM lots WHERE residence_id=? AND id=?', me.residenceId, input.lotId),
+        )
+      : undefined
+    if (lot === null) return yield* new LocationUnavailable()
     const status = input.status ?? 'all',
       search = pattern(input.q)
-    const filter = `i.residence_id=? AND (?='all' OR i.status=?) AND (?='' OR i.priority=?) AND (i.title LIKE ? ESCAPE '\\' OR i.description LIKE ? ESCAPE '\\'
+    const filter = `i.residence_id=?${lot ? ' AND i.lot_id=?' : ''} AND (?='all' OR i.status=?) AND (?='' OR i.priority=?) AND (i.title LIKE ? ESCAPE '\\' OR i.description LIKE ? ESCAPE '\\'
       OR ('Lot ' || l.number) LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\')`
     const values = [
       me.residenceId,
+      ...(lot ? [lot.id] : []),
       status,
       status,
       input.priority ?? '',
@@ -465,7 +474,7 @@ const make = Effect.gen(function* () {
         sql("SELECT COUNT(*) AS total FROM issues WHERE residence_id=? AND status='open'", me.residenceId),
       ),
     ])
-    return { items: rows.map(issueOf), total: count?.total ?? 0, open: open?.total ?? 0 }
+    return { ...(lot ? { lot } : {}), items: rows.map(issueOf), total: count?.total ?? 0, open: open?.total ?? 0 }
   })
 
   const findIssue = Effect.fn('Technical.findIssue')(function* (me: Me, id: string) {
@@ -622,7 +631,7 @@ const make = Effect.gen(function* () {
   const work = Effect.fn('Technical.work')(function* (id: string) {
     const me = yield* manager
     const row = yield* findWork(me, id)
-    const [locations, partners, notes, interventions, linked] = yield* Effect.all([
+    const [locations, partners, notes, interventions, linked, proposal, defaults] = yield* Effect.all([
       db.all<{ lot_id: string | null; place_id: string | null; label: string; archived: number }>(
         sql(
           `SELECT x.lot_id,x.place_id,${labelOf} AS label,COALESCE(l.archived,p.archived) AS archived FROM work_locations x
@@ -663,6 +672,8 @@ const make = Effect.gen(function* () {
           me.residenceId,
         ),
       ),
+      proposals.pendingForWork(id),
+      proposals.interventionDefaults(id),
     ])
     const detail: WorkDetail = {
       id,
@@ -685,6 +696,8 @@ const make = Effect.gen(function* () {
       notes,
       interventions,
       issues: linked,
+      proposal,
+      ...defaults,
     }
     return detail
   })
@@ -842,11 +855,7 @@ const make = Effect.gen(function* () {
     const owner = yield* findWork(me, workId)
     if ((!before || input.status === 'planned') && (owner.state === 'done' || owner.state === 'cancelled'))
       return yield* new InvalidInput({ message: 'Ce chantier est clos. Rouvrez-le pour planifier une intervention.' })
-    const instant = appointmentInstant(input.local_start)
-    if (!instant)
-      return yield* new InvalidInput({
-        message: 'Cet horaire est inexistant ou ambigu lors du changement d’heure. Choisissez un autre horaire.',
-      })
+    const instant = yield* interventionInstant(input.local_start)
     if (input.status === 'done' && instant > (yield* dates.now))
       return yield* new InvalidInput({ message: 'Une intervention future ne peut pas être déclarée réalisée.' })
     const interventionId = 'intervention' in target ? target.intervention : ids.uuid(),
@@ -919,6 +928,7 @@ const make = Effect.gen(function* () {
     actWork,
     addNote,
     saveIntervention,
+    ...proposals,
   }
 })
 
