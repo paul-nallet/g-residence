@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "pnpm db:local && pnpm build && wrangler dev --port 8790",
     "frontend": "vite --host 127.0.0.1 --port 5174",
-    "build": "panda codegen --silent && vite build",
+    "build": "node scripts/generate-soul.ts && panda codegen --silent && vite build",
     "typecheck": "panda codegen --silent && tsc --noEmit",
     "lint": "oxlint",
     "format": "oxfmt",
@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
+    "@unovis/ts": "1.9.0",
     "effect": "^4.2.0",
     "lucide": "^1.89.0",
     "vite": "^8.4.1"

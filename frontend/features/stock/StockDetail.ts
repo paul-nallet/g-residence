@@ -3,19 +3,23 @@ import { Option, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiSchema } from 'effect/ui'
 
+import { StockDrafts } from './StockDrafts.ts'
 import { Card } from '../../components/Card.ts'
 import { Page } from '../../components/Page.ts'
-import { Chart } from '../../components/Chart.ts'
+import { StockTimeline } from './StockCharts.ts'
 import { refetch } from '../../effect/queries.ts'
+import { paramsOf } from '../../effect/params.ts'
 import { resultError } from '../../effect/errors.ts'
+import { Heading, Text } from '../../components/Text.ts'
+import { Segmented } from '../../components/Segmented.ts'
 import { ActionButton } from '../../components/Button.ts'
-import { navigate, setCrumb } from '../../effect/browser.ts'
-import { Heading, Span, Text } from '../../components/Text.ts'
+import { stockDisplay } from '../../../src/domain/studio.ts'
+import { dateLabel, numberLabel } from '../../lib/format.ts'
 import { Feedback, Loading } from '../../components/Feedback.ts'
 import { DataTable, Pagination } from '../../components/Table.ts'
 import { MovementKind, PAGE_SIZE } from '../../../src/domain/stock.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
-import { compactLabel, dateLabel, monthLabel, numberLabel } from '../../lib/format.ts'
+import { navigate, setCrumb, setHashParams } from '../../effect/browser.ts'
 import { StockDetail as StockItemQuery, StockList, StockMovements, StockTrend } from '../../api/stock.ts'
 import { amount, DeleteItemDialog, ItemEditor, LevelToken, MovementEditor, movementLabels } from './editors.ts'
 
@@ -29,6 +33,7 @@ type Editing = typeof Editing.Type
 export const StockDetailMessage = UiSchema.TaggedEnum({
   LoadedItem: { name: Schema.String },
   ChangedYear: { year: Schema.Number },
+  ChangedDisplay: { flows: Schema.Boolean },
   ChangedPage: { page: Schema.Number },
   RequestedEdit: { editing: Editing },
   ClosedEditor: {},
@@ -46,9 +51,10 @@ const edit = (editing: Editing) => StockDetailMessage.RequestedEdit({ editing })
 
 export const StockDetailNoDeps = Html.component({
   name: 'StockDetail',
-  props: Schema.Struct({ id: Schema.String, today: Schema.String }),
+  props: Schema.Struct({ id: Schema.String, today: Schema.String, query: Schema.String }),
   model: Schema.Struct({
     year: Schema.Number,
+    flows: Schema.Boolean,
     page: Schema.Number,
     editing: Schema.NullOr(Editing),
     success: Schema.String,
@@ -76,10 +82,21 @@ export const StockDetailNoDeps = Html.component({
     },
   },
 }).make({
-  init: ({ props }) => ({ year: Number(props.today.slice(0, 4)), page: 1, editing: null, success: '' }),
+  init: ({ props }) => {
+    const params = paramsOf(props.query)
+    const { year, flows } = stockDisplay(params)
+    return {
+      flows,
+      year: year ?? Number(props.today.slice(0, 4)),
+      page: 1,
+      editing: null,
+      success: '',
+    }
+  },
   update: {
     LoadedItem: ($, { name }) => $.run(setCrumb(name)),
-    ChangedYear: ($, { year }) => $.evolve({ year }),
+    ChangedDisplay: ($, { flows }) => $.evolve({ flows }).run(setHashParams({ graphique: flows ? 'mouvements' : '' })),
+    ChangedYear: ($, { year }) => $.evolve({ year }).run(setHashParams({ annee: String(year) })),
     ChangedPage: ($, { page }) => $.evolve({ page }),
     RequestedEdit: ($, { editing }) => $.evolve({ editing, success: '' }),
     ClosedEditor: $ => $.evolve({ editing: null }),
@@ -126,7 +143,11 @@ export const StockDetailNoDeps = Html.component({
             ActionButton(h, { label: 'Supprimer', variant: 'danger', onPress: edit({ _tag: 'Delete' }) }),
             ActionButton(h, { label: 'Modifier', onPress: edit({ _tag: 'Edit' }) }),
             ActionButton(h, { label: 'Entrée', onPress: edit({ _tag: 'Move', kind: 'in' }) }),
-            ActionButton(h, { label: 'Sortie', onPress: edit({ _tag: 'Move', kind: 'out' }) }),
+            ActionButton(h, {
+              label: 'Sortie',
+              disabled: item.quantity === 0,
+              onPress: edit({ _tag: 'Move', kind: 'out' }),
+            }),
             ActionButton(h, {
               label: 'Mettre à jour le stock',
               variant: 'primary',
@@ -135,12 +156,14 @@ export const StockDetailNoDeps = Html.component({
           ],
           children: [
             Feedback(h, { success: model.success }),
+            StockDrafts(h, { key: 'drafts', onEmit: { Changed: () => undefined }, props: { today, itemId: item.id } }),
             h.section.class(stack({ gap: '3' })).children(
               h.div.class(hstack({ gap: '3', flexWrap: 'wrap', justify: 'space-between' })).children(
                 Heading(h, 2).children(`Variation ${model.year}`),
                 h.div.class(hstack({ gap: '2', flexWrap: 'wrap' })).children(
                   ActionButton(h, {
                     label: 'Année précédente',
+                    disabled: model.year <= 2000,
                     onPress: StockDetailMessage.ChangedYear({ year: model.year - 1 }),
                   }),
                   ActionButton(h, {
@@ -149,6 +172,7 @@ export const StockDetailNoDeps = Html.component({
                   }),
                   ActionButton(h, {
                     label: 'Année suivante',
+                    disabled: model.year >= Number(today.slice(0, 4)),
                     onPress: StockDetailMessage.ChangedYear({ year: model.year + 1 }),
                   }),
                 ),
@@ -162,39 +186,19 @@ export const StockDetailNoDeps = Html.component({
                   })
                 },
                 onSuccess: ({ value }) => {
-                  const categoriesOfChart = value.months.map(month => monthLabel(month.month, 'short'))
                   return Card(h, {
                     children: [
-                      Text(h, { bold: true }).children(
-                        `Entrées ${signed(value.entries)} · sorties ${signed(-value.exits)} · inventaires ${signed(value.adjustments)}`,
-                      ),
-                      Span(h, { tone: 'muted', size: 'xs' }).children('Stock en fin de mois'),
-                      Chart(h, {
-                        label: 'Stock en fin de mois',
-                        categories: categoriesOfChart,
-                        series: [
-                          { name: 'Stock fin de mois', kind: 'area', values: value.months.map(month => month.stock) },
+                      Segmented(h, {
+                        key: 'display',
+                        label: 'Graphique de stock',
+                        value: model.flows ? 'flows' : 'balance',
+                        options: [
+                          { value: 'balance', label: 'Niveau de stock' },
+                          { value: 'flows', label: 'Mouvements' },
                         ],
-                        format: compactLabel,
-                        height: 160,
+                        onUpdate: mode => StockDetailMessage.ChangedDisplay({ flows: mode === 'flows' }),
                       }),
-                      Span(h, { tone: 'muted', size: 'xs' }).children('Entrées et sorties'),
-                      Chart(h, {
-                        label: 'Entrées et sorties par mois',
-                        categories: categoriesOfChart,
-                        stacked: true,
-                        series: [
-                          { name: 'Entrées', kind: 'bar', tone: 1, values: value.months.map(month => month.entries) },
-                          {
-                            name: 'Sorties',
-                            kind: 'bar',
-                            tone: 2,
-                            values: value.months.map(month => (month.exits ? -month.exits : 0)),
-                          },
-                        ],
-                        format: compactLabel,
-                        height: 200,
-                      }),
+                      StockTimeline(h, value, item.threshold, model.flows),
                     ],
                   })
                 },

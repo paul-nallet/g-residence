@@ -36,10 +36,12 @@ export const AiCompletion = Schema.Struct({
 })
 export type AiCompletion = typeof AiCompletion.Type
 
+export type AiStreamOptions = { readonly onText?: (delta: string) => void }
+
 export interface AiProviderPort {
   readonly name: string
   readonly model: string
-  complete(request: AiRequest): Promise<AiCompletion>
+  complete(request: AiRequest, options?: AiStreamOptions): Promise<AiCompletion>
 }
 
 export const unavailableAi: AiProviderPort = {
@@ -59,6 +61,7 @@ export class AiProvider extends Context.Service<
     readonly name: string
     readonly model: string
     complete(request: AiRequest): Effect.Effect<AiCompletion, AiUnavailable | AiFailed>
+    stream(request: AiRequest, onText: (delta: string) => void): Effect.Effect<AiCompletion, AiUnavailable | AiFailed>
   }
 >()('gresidence/AiProvider') {
   static readonly layer = Layer.effect(
@@ -66,18 +69,20 @@ export class AiProvider extends Context.Service<
     Effect.gen(function* () {
       const port = yield* AiPort
       const available = port !== unavailableAi
+      const run = (request: AiRequest, options?: AiStreamOptions) => {
+        return available
+          ? Effect.tryPromise({
+              try: () => port.complete(request, options),
+              catch: cause => new AiFailed({ reason: cause instanceof Error ? cause.message : String(cause) }),
+            })
+          : Effect.fail(new AiUnavailable())
+      }
       return AiProvider.of({
         available,
         name: port.name,
         model: port.model,
-        complete: request => {
-          return available
-            ? Effect.tryPromise({
-                try: () => port.complete(request),
-                catch: cause => new AiFailed({ reason: cause instanceof Error ? cause.message : String(cause) }),
-              })
-            : Effect.fail(new AiUnavailable())
-        },
+        complete: request => run(request),
+        stream: (request, onText) => run(request, { onText }),
       })
     }),
   )

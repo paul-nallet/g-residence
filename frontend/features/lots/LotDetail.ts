@@ -15,8 +15,10 @@ import { resultError } from '../../effect/errors.ts'
 import { Me } from '../../../src/domain/accounts.ts'
 import { Journal } from '../../components/Journal.ts'
 import { DataTable } from '../../components/Table.ts'
+import { TechnicalIssues } from '../../api/technical.ts'
 import { SelectField } from '../../components/Fields.ts'
 import { LotCleaning } from '../cleaning/LotCleaning.ts'
+import { LotIssuesCard } from '../technical/LotIssues.ts'
 import { List, ListItem } from '../../components/List.ts'
 import { ActionButton } from '../../components/Button.ts'
 import { CleaningCleanliness } from '../../api/cleaning.ts'
@@ -26,6 +28,7 @@ import { Cleanliness, Lot } from '../../../src/domain/lots.ts'
 import { Feedback, Loading } from '../../components/Feedback.ts'
 import { setCrumb, setHashParams } from '../../effect/browser.ts'
 import { parisDate, parisTime } from '../../../src/domain/rules.ts'
+import { summarizeLotIssues } from '../../../src/domain/technical.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
 import { cleanlinessLabels, CleanlinessToken, hasCleanliness, stayState } from './status.ts'
 import {
@@ -70,10 +73,12 @@ export const LotDetailMessage = UiSchema.TaggedEnum({
   ClosedEditor: {},
   SavedEditor: { message: Schema.String },
   RequestedRetry: {},
+  RequestedRetryIssues: {},
 })
 
 const edit = (editing: Editing) => LotDetailMessage.RequestedEdit({ editing })
 
+const RetryIssues = refetch('lots/RetryIssues', TechnicalIssues)
 const RetryLot = refetch('lots/RetryDetail', LotsDetail)
 
 const tabOf = (value: string | null): Tab => Tab.literals.find(tab => tab === value) ?? 'overview'
@@ -104,6 +109,13 @@ export const LotDetailNoDeps = Html.component({
   }),
   message: LotDetailMessage,
   queries: {
+    issues: {
+      query: TechnicalIssues,
+      args: ({ props, model }) => {
+        if (props.me.role === 'cleaner' || model.tab !== 'overview') return undefined
+        return { query: { lotId: props.id, status: 'open' as const } }
+      },
+    },
     detail: {
       query: LotsDetail,
       args: ({ props }) => ({ params: { id: props.id } }),
@@ -151,6 +163,7 @@ export const LotDetailNoDeps = Html.component({
     FailedCleanliness: ($, { error }) => $.evolve({ error }),
     ClosedEditor: $ => $.evolve({ editing: null }),
     SavedEditor: ($, { message }) => $.evolve({ editing: null, success: message }),
+    RequestedRetryIssues: $ => $.run(RetryIssues.make().pipe(Command.asNoop)),
     RequestedRetry: $ => $.run(RetryLot.make().pipe(Command.asNoop)),
   },
   view: (h, model) => {
@@ -290,6 +303,21 @@ export const LotDetailNoDeps = Html.component({
             ? Card(h, {
                 title: current.actual_start ? 'Occupation en cours' : 'Prochaine occupation',
                 children: [stayDetails(current)],
+              })
+            : null,
+          canEdit && tab === 'overview'
+            ? AsyncResult.match(h.queries.issues, {
+                onInitial: () => Text(h, { tone: 'muted' }).children('Lecture des signalements…'),
+                onFailure: () => {
+                  return Loading(h, {
+                    error: resultError(h.queries.issues),
+                    retry: LotDetailMessage.RequestedRetryIssues(),
+                  })
+                },
+                onSuccess: ({ value }) => {
+                  const summary = summarizeLotIssues(value)
+                  return summary ? LotIssuesCard(h, summary) : null
+                },
               })
             : null,
           EventList(h, { events, today, title: 'Prochains mouvements et rendez-vous · 30 jours' }),
@@ -473,5 +501,6 @@ export const LotDetailNoDeps = Html.component({
 
 export const LotDetail = LotDetailNoDeps.pipe(
   Component.provide(LotsDetail.layer),
+  Component.provide(TechnicalIssues.layer),
   Component.provide(CleaningCleanliness.layer),
 )

@@ -70,3 +70,5 @@ export const Health = Schema.Struct({
   stage: Schema.Literal('v1'),
 })
 export const Ok = Schema.Struct({ ok: Schema.Boolean })
+
+export const ProposalDecision = Schema.Struct({ decision: Schema.Literals(['approve', 'reject']) })

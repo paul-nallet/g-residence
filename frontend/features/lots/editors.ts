@@ -5,20 +5,21 @@ import { Command, Component, UiSchema } from 'effect/ui'
 
 import { Text } from '../../components/Text.ts'
 import { refetch } from '../../effect/queries.ts'
-import { Lot } from '../../../src/domain/lots.ts'
 import { resultError } from '../../effect/errors.ts'
 import { Loading } from '../../components/Feedback.ts'
+import { ActionButton } from '../../components/Button.ts'
 import { List, ListItem } from '../../components/List.ts'
 import { EditorDialog } from '../../components/Dialog.ts'
+import { Lot, LotProposal } from '../../../src/domain/lots.ts'
 import { EditorEvents, savedOr } from '../../effect/editor.ts'
 import { parisDate, parisTime } from '../../../src/domain/rules.ts'
 import { BuildingsCreate, BuildingsList } from '../../api/buildings.ts'
-import { LotsArchive, LotsCreate, LotsUpdate } from '../../api/lots.ts'
 import { Inspection, Notice, Stay } from '../../../src/domain/stays.ts'
 import { StaysAction, StaysCreate, StaysUpdate } from '../../api/stays.ts'
 import { InspectionsCreate, InspectionsUpdate } from '../../api/inspections.ts'
 import { NoticesCreate, NoticesUpdate, NoticesWithdraw } from '../../api/notices.ts'
 import { IntegerField, SelectField, TextAreaField, TextField } from '../../components/Fields.ts'
+import { LotsArchive, LotsCreate, LotsUpdate, LotsPrepare, LotsUsualType, LotsForgetTypes } from '../../api/lots.ts'
 
 const Common = {
   RequestedClose: {},
@@ -102,30 +103,53 @@ export const BuildingEditor = Html.component({
 const LotField = Schema.Literals(['number', 'floor', 'type', 'building_id'])
 const LotEditorMessage = UiSchema.TaggedEnum({
   ...Common,
+  Submitted: { draft: Schema.Boolean },
+  Prepared: {},
+  RequestedForget: {},
+  Forgotten: {},
+  OnlyBuilding: { id: Schema.String },
   Updated: { field: LotField, value: Schema.String },
   Retried: {},
 })
 
 export const LotEditor = Html.component({
   name: 'LotEditor',
-  props: Schema.Struct({ lot: Schema.NullOr(Lot) }),
+  props: Schema.Struct({ lot: Schema.NullOr(Lot), draft: Schema.optionalKey(LotProposal) }),
   model: Schema.Struct({
     number: Schema.String,
     floor: Schema.String,
     type: Schema.String,
+    forgotten: Schema.Boolean,
     building_id: Schema.String,
     error: Schema.String,
   }),
   message: LotEditorMessage,
   events: EditorEvents,
-  queries: { buildings: { query: BuildingsList, args: () => ({}) } },
+  queries: {
+    buildings: {
+      query: BuildingsList,
+      args: () => ({}),
+      onChange: result => {
+        const buildings = AsyncResult.getOrElse(result, () => [])
+        return buildings.length === 1 && buildings[0]
+          ? LotEditorMessage.OnlyBuilding({ id: buildings[0].id })
+          : undefined
+      },
+    },
+    usualType: {
+      query: LotsUsualType,
+      args: ({ props, model }) => (!props.lot && model.building_id ? { params: { id: model.building_id } } : undefined),
+    },
+  },
 })
   .make({
-    init: ({ props: { lot } }) => {
+    init: ({ props }) => {
+      const lot = props.lot ?? props.draft
       return {
         number: lot?.number ?? '',
         floor: lot?.floor ?? '',
         type: lot?.type ?? '',
+        forgotten: false,
         building_id: lot?.building_id ?? '',
         error: '',
       }
@@ -133,12 +157,38 @@ export const LotEditor = Html.component({
     update: {
       Updated: ($, { field, value }) => $.evolve({ [field]: value }),
       RequestedClose: $ => $.emit(EditorEvents.Closed()),
-      Submitted: $ => {
+      RequestedForget: $ => {
+        return $.evolve({ error: '' }).run(
+          LotsForgetTypes.make({}).pipe(
+            savedOr(
+              () => LotEditorMessage.Forgotten(),
+              error => LotEditorMessage.Failed({ error }),
+            ),
+          ),
+        )
+      },
+      Forgotten: $ => $.evolve({ forgotten: true }),
+      OnlyBuilding: ($, { id }) => ($.model.building_id ? $ : $.evolve({ building_id: id })),
+      Prepared: $ => {
+        return $.emit(EditorEvents.Saved({ message: 'Brouillon enregistré. Vérifiez-le avant de créer le lot.' }))
+      },
+      Submitted: ($, { draft }) => {
         const buildings = AsyncResult.getOrElse($.queries.buildings, () => [])
         const building_id = $.model.building_id || (buildings.length === 1 ? (buildings[0]?.id ?? '') : '')
         const { number, floor, type } = $.model
         const payload = { number, floor, type, building_id }
         const lot = $.props.lot
+        if (!lot && (draft || $.props.draft)) {
+          const replaces = $.props.draft ? { replaces: $.props.draft.id } : {}
+          return $.evolve({ error: '' }).run(
+            LotsPrepare.make({ payload: { ...payload, ...replaces } }).pipe(
+              savedOr(
+                () => LotEditorMessage.Prepared(),
+                error => LotEditorMessage.Failed({ error }),
+              ),
+            ),
+          )
+        }
         const result = savedOr(
           () => LotEditorMessage.Succeeded(),
           error => LotEditorMessage.Failed({ error }),
@@ -156,15 +206,18 @@ export const LotEditor = Html.component({
     view: (h, model) => {
       const buildings = AsyncResult.getOrElse(h.queries.buildings, () => [])
       const selected = model.building_id || (buildings.length === 1 ? (buildings[0]?.id ?? '') : '')
+      const title = h.props.lot ? 'Modifier le lot' : 'Ajouter un lot'
+      const busy = h.isRunning(LotsCreate) || h.isRunning(LotsUpdate) || h.isRunning(LotsPrepare)
+      const suggestion = AsyncResult.getOrElse(h.queries.usualType, () => null)
       return EditorDialog(h, {
         open: true,
-        title: h.props.lot ? 'Modifier le lot' : 'Ajouter un lot',
-        submitLabel: 'Enregistrer',
-        busy: h.isRunning(LotsCreate) || h.isRunning(LotsUpdate),
+        title: h.props.draft ? 'Modifier le brouillon' : title,
+        submitLabel: h.props.draft ? 'Mettre à jour le brouillon' : 'Enregistrer',
+        busy,
         disabled: !selected,
         error: model.error,
         onClose: LotEditorMessage.RequestedClose(),
-        onSubmit: LotEditorMessage.Submitted(),
+        onSubmit: LotEditorMessage.Submitted({ draft: !!h.props.draft }),
         children: [
           TextField(h, {
             key: 'number',
@@ -206,11 +259,40 @@ export const LotEditor = Html.component({
             value: model.type,
             onUpdate: value => LotEditorMessage.Updated({ field: 'type', value }),
           }),
+          model.forgotten
+            ? Text(h).children('Types habituels oubliés pour tous les bâtiments de cette résidence.')
+            : null,
+          !model.forgotten && !model.type && suggestion
+            ? Text(h).children(
+                'Vos trois derniers lots dans ce bâtiment sont de type ' + suggestion + '. ',
+                ActionButton(h, {
+                  label: 'Reprendre ce type',
+                  variant: 'link',
+                  onPress: LotEditorMessage.Updated({ field: 'type', value: suggestion }),
+                }),
+                ActionButton(h, {
+                  label: 'Oublier les types habituels de cette résidence',
+                  variant: 'link',
+                  disabled: h.isRunning(LotsForgetTypes),
+                  onPress: LotEditorMessage.RequestedForget(),
+                }),
+              )
+            : null,
+          !h.props.draft && !h.props.lot
+            ? ActionButton(h, {
+                label: 'Garder en brouillon',
+                disabled: busy || !selected || !model.number.trim(),
+                onPress: LotEditorMessage.Submitted({ draft: true }),
+              })
+            : null,
         ],
       })
     },
   })
   .pipe(
+    Component.provide(LotsPrepare.layer),
+    Component.provide(LotsForgetTypes.layer),
+    Component.provide(LotsUsualType.layer),
     Component.provide(BuildingsList.layer),
     Component.provide(LotsCreate.layer),
     Component.provide(LotsUpdate.layer),

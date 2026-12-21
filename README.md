@@ -41,21 +41,29 @@ Le ménage consulte les lots et les mouvements sans noms, commentaires ni rappor
 rtk proxy npx wrangler dev --port 8791 --persist-to .wrangler/v1-validation
 ```
 
-`wrangler.jsonc` pointe vers la base D1 `gresidence-production` ; en local, Wrangler travaille sur sa copie dans `.wrangler/state`. Sur un hôte public, la première installation est limitée à `ADMIN_EMAIL`. Mise en production par GitHub Actions et Alchemy (`alchemy.run.ts`) : chaque push sur `main` déploie la production, chaque PR un aperçu sur base neuve. `rtk pnpm run plan` montre ce que la production recevrait. Procédure dans `docs/decisions/0012-alchemy.md`, vérifications dans `docs/decisions/0009-deploiement.md`. Sessions par cookie HttpOnly, mots de passe hachés, limitation des tentatives et protection des mutations intersites.
+`wrangler.jsonc` pointe vers la base D1 `gresidence-production` ; en local, Wrangler travaille sur sa copie dans `.wrangler/state`. Sur un hôte public, la première installation est limitée à `ADMIN_EMAIL`. Mise en production par GitHub Actions et Alchemy (`alchemy.run.ts`) : chaque push sur `main` déploie la production, chaque PR un aperçu sur base neuve, chargé avec le jeu de démonstration (`admin@gresidence.test`, `gestion@gresidence.test`, mot de passe `Demo-GResidence-2026`). `rtk pnpm run plan` montre ce que la production recevrait. Procédure dans `docs/decisions/0012-alchemy.md`, vérifications dans `docs/decisions/0009-deploiement.md`. Sessions par cookie HttpOnly, mots de passe hachés, limitation des tentatives et protection des mutations intersites.
 
 ## AI Studio
 
-Panneau latéral (icône ✦ de la barre supérieure) pour questionner l’état de la résidence et préparer des micro-actions. Le modèle lit les données via des outils bornés au rôle de l’utilisateur ; toute modification (mouvement de stock, relevé de compteur, statut de ménage) est une proposition appliquée seulement après confirmation.
+Pour [vérifier les signalements d’un lot](AI_NATIVE.md), ouvrir sa fiche dans **Lots et mouvements**. Les gestionnaires et administrateurs y retrouvent les signalements ouverts et les chantiers associés, même sans fournisseur IA.
 
-Désactivé par défaut. Pour l’activer en local, créer `.dev.vars` :
+Panneau latéral (icône ✦ de la barre supérieure) pour questionner l’état de la résidence et préparer des actions sur les données. Le modèle lit et propose via des outils bornés au rôle de l’utilisateur ; toute écriture est une proposition appliquée seulement après confirmation. Le panneau **Données** permet aussi au gestionnaire d’exécuter directement les actions et les lectures du contrat API sans modèle.
+
+Dans **Stocks**, consulter les ruptures et les stocks faibles. Sur une fiche, choisir la courbe de stock ou les mouvements mensuels. Dans **AI Studio → Stocks**, la [compétence Stocks](skills/stocks/SKILL.md) reprend la sélection active. Demander « Montre les mouvements de cet article » ou « Prépare une sortie de 2 ». Les actions du gestionnaire peuvent proposer une nouvelle version de la compétence, à valider dans le panneau avant publication. Chaque jour à 6 h, les mouvements de stock refusés la veille apparaissent dans une notification interne, sans e-mail. Consulter les [graphiques Unovis et les mouvements à confirmer](AI_NATIVE.md#suivre-les-stocks) dans le panneau. Le parcours direct reste disponible sans fournisseur.
+
+Dans **Lots et mouvements**, ajouter directement un lot ou reprendre un brouillon préparé dans le formulaire ou le Studio. La création du lot libre requiert une confirmation du gestionnaire.
+
+Depuis un chantier, préparer une intervention puis la confirmer sur la fiche. Les propositions restent accessibles après fermeture. La durée et le fournisseur habituels sont déduits des trois dernières interventions du gestionnaire. Voir [le parcours supervisé](AI_NATIVE.md) et [l’identité de l’assistant](SOUL.md), intégrée au Worker par `rtk pnpm build`.
+
+Le modèle est désactivé par défaut. Pour l’activer en local, créer `.dev.vars` :
 
 ```
 AI_PROVIDER=anthropic
 AI_API_KEY=...
-AI_MODEL=claude-opus-5-5
+AI_MODEL=claude-sonnet-5-5
 ```
 
-`AI_MODEL` est facultatif. Le fournisseur est un port (`src/services/AiProvider.ts`) : un autre fournisseur s’ajoute par un adaptateur, sans toucher au studio.
+`AI_MODEL` est facultatif. Le fournisseur est un port (`src/services/AiProvider.ts`) : un autre fournisseur s’ajoute par un adaptateur, sans toucher au studio. Pour activer le modèle en production et sur les aperçus de PR, créer le secret GitHub `AI_API_KEY` ; sans ce secret, le fournisseur reste désactivé. Le Studio limite chaque utilisateur à 30 demandes par jour.
 
 ## Vérifier
 

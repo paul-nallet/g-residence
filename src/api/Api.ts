@@ -1,14 +1,22 @@
 import { Schema, SchemaIssue } from 'effect'
-import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSecurity } from 'effect/http-api'
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSchema,
+  HttpApiSecurity,
+} from 'effect/http-api'
 
 import { SyncState } from '../domain/sync.ts'
 import { Event, Report } from '../domain/agenda.ts'
 import { CurrentUser } from '../domain/CurrentUser.ts'
-import { StudioInput, StudioReply, StudioStatus } from '../domain/studio.ts'
+import { NotificationPage } from '../domain/notifications.ts'
+import { SkillDecisionInput, SkillState } from '../domain/skills.ts'
 import { FeedbackInput, FeedbackPage, FeedbackQuery } from '../domain/feedback.ts'
-import { CivilDate, CivilMonth, Health, Ok, PageNumber } from '../domain/shared.ts'
 import { InspectionInput, NoticeInput, StayAction, StayInput } from '../domain/stays.ts'
-import { Building, BuildingInput, LotDetail, LotInput, LotPage, LotQuery } from '../domain/lots.ts'
+import { StudioInput, StudioReply, StudioStatus, StudioStreamEvent } from '../domain/studio.ts'
+import { CivilDate, CivilMonth, Health, Ok, PageNumber, ProposalDecision } from '../domain/shared.ts'
 import { ConsumptionYear, Meter, MeterInput, MeterPage, ReadingInput, ReadingPage } from '../domain/meters.ts'
 import {
   AcceptInput,
@@ -32,17 +40,18 @@ import {
   RevenueYearQuery,
 } from '../domain/revenue.ts'
 import {
-  MovementInput,
-  MovementPage,
-  MovementYear,
-  StockItem,
-  StockItemCreate,
-  StockItemInput,
-  StockThresholdInput,
-  StockListQuery,
-  StockPage,
-  StockViewInput,
-} from '../domain/stock.ts'
+  Building,
+  BuildingInput,
+  LotDetail,
+  LotInput,
+  LotPage,
+  LotQuery,
+  LotPlan,
+  LotProposal,
+  LotProposalQuery,
+  LotProposalPage,
+  LotDecisionResult,
+} from '../domain/lots.ts'
 import {
   VisitTemplateInput,
   VisitTemplate,
@@ -58,7 +67,29 @@ import {
   VisitAction,
 } from '../domain/visits.ts'
 import {
+  MovementInput,
+  MovementPage,
+  MovementYear,
+  StockItem,
+  StockItemCreate,
+  StockItemInput,
+  TrendYear,
+  StockPlan,
+  StockProposal,
+  StockPendingQuery,
+  StockDraftPage,
+  StockDecisionResult,
+  StockThresholdInput,
+  StockListQuery,
+  StockPage,
+  StockViewInput,
+} from '../domain/stock.ts'
+import {
   InterventionInput,
+  InterventionPlan,
+  InterventionResult,
+  InterventionProposal,
+  PendingIntervention,
   IssueInput,
   IssuePage,
   IssueQuery,
@@ -210,6 +241,24 @@ export class LotsGroup extends HttpApiGroup.make('lots')
     HttpApiEndpoint.get('list', '/lots', {
       query: LotQuery,
       success: LotPage,
+      error: errors,
+    }),
+    HttpApiEndpoint.get('proposals', '/lot-proposals', {
+      query: LotProposalQuery,
+      success: LotProposalPage,
+      error: errors,
+    }),
+    HttpApiEndpoint.post('prepare', '/lot-proposals', { payload: LotPlan, success: LotProposal, error: errors }),
+    HttpApiEndpoint.post('decide', '/lot-proposals/:id/decision', {
+      params: id,
+      payload: ProposalDecision,
+      success: LotDecisionResult,
+      error: errors,
+    }),
+    HttpApiEndpoint.post('forgetTypes', '/lot-types/forget', { success: Ok, error: errors }),
+    HttpApiEndpoint.get('usualType', '/buildings/:id/lot-type', {
+      params: id,
+      success: Schema.NullOr(Schema.String),
       error: errors,
     }),
     HttpApiEndpoint.get('detail', '/lots/:id', { params: id, success: LotDetail, error: errors }),
@@ -419,6 +468,23 @@ export class StockGroup extends HttpApiGroup.make('stock')
       error: errors,
     }),
     HttpApiEndpoint.delete('removeView', '/stock/views/:id', { params: id, success: Ok, error: errors }),
+    HttpApiEndpoint.get('pending', '/stock-proposals', {
+      query: StockPendingQuery,
+      success: StockDraftPage,
+      error: errors,
+    }),
+    HttpApiEndpoint.post('prepare', '/stock/:id/proposals', {
+      params: id,
+      payload: StockPlan,
+      success: StockProposal,
+      error: errors,
+    }),
+    HttpApiEndpoint.post('decide', '/stock-proposals/:id/decision', {
+      params: id,
+      payload: ProposalDecision,
+      success: StockDecisionResult,
+      error: errors,
+    }),
     HttpApiEndpoint.get('detail', '/stock/:id', { params: id, success: StockItem, error: errors }),
     HttpApiEndpoint.post('create', '/stock', { payload: StockItemCreate, success: Ok, error: errors }),
     HttpApiEndpoint.patch('update', '/stock/:id', {
@@ -443,11 +509,7 @@ export class StockGroup extends HttpApiGroup.make('stock')
     HttpApiEndpoint.get('trend', '/stock/:id/trend', {
       params: id,
       query: {
-        year: Schema.NumberFromString.check(
-          Schema.isInt({ message: 'Année invalide.' }),
-          Schema.isGreaterThanOrEqualTo(2000, { message: 'Année invalide.' }),
-          Schema.isLessThanOrEqualTo(2100, { message: 'Année invalide.' }),
-        ),
+        year: Schema.NumberFromString.pipe(Schema.decodeTo(TrendYear)),
       },
       success: MovementYear,
       error: errors,
@@ -669,6 +731,26 @@ export class TechnicalGroup extends HttpApiGroup.make('technical')
       success: Ok,
       error: errors,
     }),
+    HttpApiEndpoint.get('pendingInterventions', '/technical/intervention-proposals', {
+      success: Schema.Array(PendingIntervention),
+      error: errors,
+    }),
+    HttpApiEndpoint.post('prepareIntervention', '/technical/works/:id/intervention-proposals', {
+      params: id,
+      payload: InterventionPlan,
+      success: InterventionProposal,
+      error: errors,
+    }),
+    HttpApiEndpoint.post('decideIntervention', '/technical/intervention-proposals/:id/decision', {
+      params: id,
+      payload: ProposalDecision,
+      success: InterventionResult,
+      error: errors,
+    }),
+    HttpApiEndpoint.post('forgetInterventionDefaults', '/technical/intervention-defaults/forget', {
+      success: Ok,
+      error: errors,
+    }),
     HttpApiEndpoint.post('createIntervention', '/technical/works/:id/interventions', {
       params: id,
       payload: InterventionInput,
@@ -693,12 +775,38 @@ export class FeedbackGroup extends HttpApiGroup.make('feedback')
 export class SyncGroup extends HttpApiGroup.make('sync')
   .add(HttpApiEndpoint.get('state', '/sync', { success: SyncState, error: errors }))
   .middleware(Authorization) {}
+export class SkillsGroup extends HttpApiGroup.make('skills')
+  .add(
+    HttpApiEndpoint.get('state', '/skills/stocks', { success: SkillState, error: errors }),
+    HttpApiEndpoint.post('decide', '/skills/stocks/decisions', {
+      payload: SkillDecisionInput,
+      success: SkillState,
+      error: errors,
+    }),
+  )
+  .middleware(Management)
+  .middleware(Authorization) {}
+export class NotificationsGroup extends HttpApiGroup.make('notifications')
+  .add(
+    HttpApiEndpoint.get('list', '/notifications', { success: NotificationPage, error: errors }),
+    HttpApiEndpoint.post('read', '/notifications/:id/read', { params: id, success: Ok, error: errors }),
+  )
+  .middleware(Authorization) {}
 export class StudioGroup extends HttpApiGroup.make('studio')
   .add(
     HttpApiEndpoint.get('status', '/studio', { success: StudioStatus, error: errors }),
     HttpApiEndpoint.post('ask', '/studio/messages', {
       payload: StudioInput,
       success: StudioReply,
+      error: [...errors, ServiceUnavailable],
+    }),
+  )
+  .middleware(Authorization) {}
+export class StudioEventsGroup extends HttpApiGroup.make('studioEvents')
+  .add(
+    HttpApiEndpoint.post('stream', '/studio/events', {
+      payload: StudioInput,
+      success: HttpApiSchema.StreamNdjson({ schema: StudioStreamEvent }),
       error: [...errors, ServiceUnavailable],
     }),
   )
@@ -721,6 +829,9 @@ export class Api extends HttpApi.make('gresidence')
   .add(CleaningGroup)
   .add(TechnicalGroup)
   .add(FeedbackGroup)
+  .add(SkillsGroup)
+  .add(NotificationsGroup)
   .add(StudioGroup)
+  .add(StudioEventsGroup)
   .add(SyncGroup)
   .prefix('/api') {}

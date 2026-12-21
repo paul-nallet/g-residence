@@ -5,6 +5,7 @@ import { Dates } from './Dates.ts'
 import { Agenda } from './Agenda.ts'
 import { addDays } from '../domain/rules.ts'
 import { auditStatement } from './History.ts'
+import { makeLotProposals } from './LotProposals.ts'
 import { CurrentUser, manager } from '../domain/CurrentUser.ts'
 import type { Inspection, Notice, Stay } from '../domain/stays.ts'
 import { folded, onViolation, searchPattern, sql, Sql, type SqlError } from './Database.ts'
@@ -55,6 +56,7 @@ const make = Effect.gen(function* () {
   const dates = yield* Dates
   const db = yield* Sql
   const agenda = yield* Agenda
+  const drafts = yield* makeLotProposals
 
   const find = Effect.fn('Lots.find')(function* (id: string) {
     const me = yield* CurrentUser
@@ -217,6 +219,7 @@ const make = Effect.gen(function* () {
   })
 
   return {
+    ...drafts,
     buildings,
     createBuilding,
     list,

@@ -10,6 +10,10 @@ import type { StaysError } from '../domain/stays.ts'
 import { badRequest, conflict, httpErrors, notFound } from './errors.ts'
 
 const lotErrors = {
+  LotProposalConflict: conflict(
+    'Brouillon expiré, modifié ou déjà traité. Vérifiez le numéro et le bâtiment avant de reprendre.',
+  ),
+  LotProposalMissing: notFound('Brouillon de lot introuvable.'),
   LotNotFound: notFound('Lot introuvable.'),
   BuildingNotFound: notFound('Bâtiment introuvable dans cette résidence.'),
   BuildingNameTaken: conflict('Un bâtiment porte déjà ce nom dans cette résidence.'),
@@ -53,6 +57,11 @@ export const LotsLive = HttpApiBuilder.group(
     const lots = yield* Lots
     return handlers
       .handle('list', ({ query }) => lotsHttp(lots.list(query)))
+      .handle('proposals', ({ query }) => lotsHttp(lots.proposals(query)))
+      .handle('prepare', ({ payload }) => lotsHttp(lots.prepare(payload)))
+      .handle('decide', ({ params, payload }) => lotsHttp(lots.decide(params.id, payload)))
+      .handle('forgetTypes', () => lotsHttp(lots.forgetTypes()))
+      .handle('usualType', ({ params }) => lotsHttp(lots.usualType(params.id)))
       .handle('detail', ({ params }) => lotsHttp(lots.detail(params.id)))
       .handle('create', ({ payload }) => lotsHttp(lots.create(payload)))
       .handle('update', ({ params, payload }) => lotsHttp(lots.update(params.id, payload)))

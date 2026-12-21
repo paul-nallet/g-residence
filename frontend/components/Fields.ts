@@ -161,23 +161,24 @@ export const TextAreaField = <M>(
     readonly placeholder?: string | undefined
     readonly autoFocus?: boolean | undefined
     readonly readOnly?: boolean | undefined
+    readonly kind?: 'area' | 'composer' | undefined
+    readonly onKeyDown?: ((event: Html.KeyPayload) => M | undefined) | undefined
   },
 ) => {
   return fieldFrame(h, options, f => {
-    return f.control(
-      h.textarea
-        .class(input({ kind: 'area' }))
-        .attrs({
-          rows: String(options.rows ?? 4),
-          ...(options.maxLength ? { maxlength: String(options.maxLength) } : {}),
-          ...(options.placeholder ? { placeholder: options.placeholder } : {}),
-          ...(options.autoFocus ? { autofocus: '' } : {}),
-          ...(options.required ? { required: '' } : {}),
-          ...(options.readOnly ? { readonly: '' } : {}),
-        })
-        .value(options.value)
-        .on('input', ({ value }) => options.onUpdate(value)),
-    )
+    const area = h.textarea
+      .class(input({ kind: options.kind ?? 'area' }))
+      .attrs({
+        rows: String(options.rows ?? 4),
+        ...(options.maxLength ? { maxlength: String(options.maxLength) } : {}),
+        ...(options.placeholder ? { placeholder: options.placeholder } : {}),
+        ...(options.autoFocus ? { autofocus: '' } : {}),
+        ...(options.required ? { required: '' } : {}),
+        ...(options.readOnly ? { readonly: '' } : {}),
+      })
+      .value(options.value)
+      .on('input', ({ value }) => options.onUpdate(value))
+    return f.control(options.onKeyDown ? area.on('keydown', options.onKeyDown, { preventDefault: true }) : area)
   })
 }
 

@@ -147,8 +147,8 @@ export const routeContent = <M>(h: Html.H<M>, route: RouteInput) => {
         : Meters(h, { key, props: { query, today }, fallback })
     case 'stock':
       return id
-        ? StockDetail(h, { key, props: { id, today }, fallback })
-        : Stock(h, { key, props: { query, today }, fallback })
+        ? StockDetail(h, { key, props: { id, today, query }, fallback })
+        : Stock(h, { key, props: { query, today, canManage: me.role !== 'cleaner' }, fallback })
     case 'services':
       return revenue(h, key, route)
     case 'visits':

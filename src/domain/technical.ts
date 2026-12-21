@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Schema, Struct } from 'effect'
 
 import { Priority } from './priority.ts'
 import type { InvalidInput } from './errors.ts'
@@ -96,7 +96,9 @@ export const Issue = Schema.Struct({
   cleaning_task_id: Schema.NullOr(Schema.String),
 })
 export type Issue = typeof Issue.Type
+export const LotIssuesInput = Schema.Struct({ lotId: RequiredText('Identifiant du lot', 200) })
 export const IssueQuery = {
+  lotId: Schema.optionalKey(LotIssuesInput.fields.lotId),
   priority: Schema.optionalKey(Priority),
   q: Schema.optionalKey(Schema.String),
   status: Schema.optionalKey(
@@ -104,7 +106,30 @@ export const IssueQuery = {
   ),
   page: Schema.optionalKey(PageNumber(100000)),
 }
-export const IssuePage = Schema.Struct({ items: Schema.Array(Issue), total: Schema.Number, open: Schema.Number })
+export const IssueLot = Schema.Struct({ id: Schema.String, number: Schema.String, archived: Schema.Number })
+export const IssuePage = Schema.Struct({
+  lot: Schema.optionalKey(IssueLot),
+  items: Schema.Array(Issue),
+  total: Schema.Number,
+  open: Schema.Number,
+})
+
+const issueFields = ['id', 'title', 'reported_on', 'priority', 'work_id', 'work_title'] as const
+export const LotIssues = Schema.Struct({
+  lot: IssueLot,
+  total: IssuePage.fields.total,
+  items: Schema.Array(Schema.Struct(Struct.pick(Issue.fields, issueFields))),
+})
+export type LotIssues = typeof LotIssues.Type
+
+export const summarizeLotIssues = (page: typeof IssuePage.Type): LotIssues | undefined => {
+  if (!page.lot) return undefined
+  return {
+    lot: page.lot,
+    total: page.total,
+    items: page.items.slice(0, 5).map(issue => Struct.pick(issue, issueFields)),
+  }
+}
 
 export const WorkState = Schema.Literals(['open', 'in_progress', 'done', 'cancelled'])
 export type WorkState = typeof WorkState.Type
@@ -183,6 +208,32 @@ export const InterventionInput = Schema.Struct({
   status: InterventionStatus,
   report: OptionalText(4000),
 })
+export const InterventionPlan = Schema.Struct({
+  ...Struct.pick(InterventionInput.fields, ['local_start', 'duration', 'supplier_id', 'report']),
+  replaces: Schema.optionalKey(Schema.String),
+})
+export const InterventionResult = Schema.Struct({
+  state: Schema.Literals(['approved', 'rejected']),
+  intervention_id: Schema.NullOr(Schema.String),
+})
+export const InterventionProposal = Schema.Struct({
+  id: Schema.String,
+  work_id: Schema.String,
+  work_title: Schema.String,
+  supplier_id: Schema.NullOr(Schema.String),
+  supplier: Schema.NullOr(Schema.String),
+  starts_at: Schema.String,
+  duration: Schema.Number,
+  report: Schema.String,
+  expires_at: Schema.String,
+  stale: Schema.Boolean,
+})
+export type InterventionProposal = typeof InterventionProposal.Type
+export const PendingIntervention = Schema.Struct(
+  Struct.pick(InterventionProposal.fields, ['id', 'work_id', 'work_title', 'starts_at']),
+)
+export class ProposalConflict extends Schema.TaggedError<ProposalConflict>()('ProposalConflict', {}) {}
+export class ProposalNotFound extends Schema.TaggedError<ProposalNotFound>()('ProposalNotFound', {}) {}
 export const Intervention = Schema.Struct({
   id: Schema.String,
   work_id: Schema.String,
@@ -214,6 +265,9 @@ export const WorkDetail = Schema.Struct({
   ),
   notes: Schema.Array(WorkNote),
   interventions: Schema.Array(Intervention),
+  proposal: Schema.NullOr(InterventionProposal),
+  usual_duration: Schema.NullOr(Schema.Number),
+  usual_supplier_id: Intervention.fields.supplier_id,
   issues: Schema.Array(Schema.Struct({ id: Schema.String, title: Schema.String, status: IssueStatus })),
 })
 export type WorkDetail = typeof WorkDetail.Type
@@ -231,6 +285,8 @@ export class LocationUnavailable extends Schema.TaggedError<LocationUnavailable>
 export class BuildingUnavailable extends Schema.TaggedError<BuildingUnavailable>()('BuildingUnavailable', {}) {}
 
 export type TechnicalError =
+  | ProposalConflict
+  | ProposalNotFound
   | PlaceNotFound
   | PlaceNameTaken
   | SupplierNotFound

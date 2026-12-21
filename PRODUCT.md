@@ -66,7 +66,7 @@ Tableau paginé côté API, copie de toute la semaine avec en-têtes Date, Modul
 | Domaine | État | Détail |
 | --- | --- | --- |
 | Comptes | Livré | Rôles administrateur, gestionnaire et ménage ; invitations par lien. |
-| Lots et mouvements | Livré | Bâtiments, lots, séjours, préavis, états des lieux, historique. |
+| Lots et mouvements | Livré | Bâtiments, lots, brouillons privés de création avec reprise et confirmation, séjours, préavis, états des lieux, historique. |
 | Calendrier | Livré | États des lieux et interventions techniques, semaine, mois et jour ; tâches de ménage de l’agent connecté. |
 | Reporting | Livré | Bilan hebdomadaire transversal, tableau paginé et copie Excel complète. |
 | Relevés | Livré | Compteurs des communs, index mensuels, récapitulatif annuel. |
@@ -84,7 +84,7 @@ Outils transverses : barre d’actions ⌘K (recherche et actions rapides par do
 - Passerelles entre domaines : livrées pour le ménage (signalement, sortie de stock, répétition) le 30 octobre 2026.
 - Usage de l’AI Studio hors local : validation de la transmission des données au fournisseur.
 
-Hors périmètre actuel : import Excel, portail résident, documents signés, photos, devis et factures, notifications et emails automatiques, récupération de mot de passe en libre-service, plusieurs résidences.
+Hors périmètre actuel : import Excel, portail résident, documents signés, photos, devis et factures, notifications externes et emails automatiques, récupération de mot de passe en libre-service, plusieurs résidences. Les notifications internes de mouvements de stock refusés sont livrées avec la cron quotidienne (décision 0016).
 
 ## Relevés des communs
 
@@ -108,7 +108,9 @@ Trois mouvements tracés avec date civile non future, commentaire, auteur et sto
 
 Un article est en rupture à zéro et en stock faible lorsque sa quantité atteint son seuil. Ces articles sont signalés, comptés et listés en premier ; un filtre n’affiche qu’eux. Recherche par nom ou catégorie, filtre par catégorie, qui borne aussi le décompte des articles à réapprovisionner, et pagination côté API. Seules les catégories portant au moins un article sont proposées.
 
-Vues : une vue a un nom unique et regroupe une ou plusieurs catégories, par exemple Coworking = Stock Coworking + Linge ; elle affiche les articles appartenant à au moins une d’entre elles, huit vues au maximum. Une vue regroupe des articles de la même réserve, sans quantité propre. Elle s’affiche en onglet de la page Stocks avec son décompte d’articles à réapprovisionner, a sa propre adresse et borne le tableau, la bannière et le filtre de catégorie. Un article ajouté depuis une vue à une seule catégorie reçoit cette catégorie d’office. Supprimer une vue ne touche ni aux articles ni aux catégories.
+La répartition des articles couvre toute la recherche, avant pagination et filtrage par niveau. La fiche présente le stock mensuel avec le seuil actuel, les entrées, sorties et écarts d’inventaire ainsi qu’un tableau de valeurs. Le Studio peut montrer ces graphiques et préparer un mouvement. Les brouillons privés se reprennent depuis la liste ou la fiche. La confirmation contrôle les changements de stock et évite les doubles enregistrements. Voir [le parcours de gestion des stocks](AI_NATIVE.md#suivre-les-stocks).
+
+Vues : une vue a un nom unique et regroupe une ou plusieurs catégories, par exemple Coworking = Stock Coworking + Linge ; elle affiche les articles appartenant à au moins une d’entre elles, huit vues au maximum. Une vue regroupe des articles de la même réserve, sans quantité propre. Elle s’affiche en onglet de la page Stocks avec son décompte d’articles à réapprovisionner, a sa propre adresse et borne le tableau, le graphique de répartition et le filtre de catégorie. Un article ajouté depuis une vue à une seule catégorie reçoit cette catégorie d’office. Supprimer une vue ne touche ni aux articles ni aux catégories.
 
 ## Prestations
 
@@ -180,6 +182,8 @@ Travaux : titre, description facultative, un ou plusieurs lieux et zéro, un ou 
 Journal : chaque chantier garde un fil daté et signé, jamais effacé. On y ajoute des notes d’avancement ou des problèmes rencontrés ; chaque changement de statut y est inscrit automatiquement. Les modifications du chantier sont tracées avant/après côté serveur.
 
 Interventions : rendez-vous techniques rattachés à un chantier, avec date et heure (Europe/Paris, heures ambiguës ou inexistantes rejetées), durée, fournisseur facultatif parmi ceux du chantier, état prévu, réalisé ou annulé et compte rendu. Elles apparaissent au calendrier des gestionnaires et dans les prochains rendez-vous des lots concernés.
+
+Depuis un chantier, le gestionnaire peut préparer une intervention, la reprendre, la modifier, la refuser ou la confirmer. La proposition reste privée et n’occupe aucun créneau. La confirmation crée une seule intervention au calendrier interne. Elle n’envoie aucun message au fournisseur. La durée et le fournisseur peuvent être préremplis à partir des trois dernières interventions du gestionnaire. Il peut corriger ces valeurs ou demander à l’assistant d’oublier ces habitudes. Voir [le parcours direct et assisté](AI_NATIVE.md).
 
 Listes filtrables par statut et recherche, paginées côté API ; les travaux non terminés et les signalements ouverts sont listés en premier. Signalements, débuts et fins réels, notes et problèmes et interventions réalisées figurent au bilan hebdomadaire. Hors périmètre : photos, documents, devis et factures, montants et notifications.
 

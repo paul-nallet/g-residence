@@ -16,6 +16,7 @@ export default defineConfig({
     extend: {
       dark: '[data-theme=dark] &',
       coarse: '@media (pointer: coarse)',
+      motionReduce: '@media (prefers-reduced-motion: reduce)',
       open: '&:is([data-open], [open])',
       pressed: '&:is([data-pressed], [aria-pressed=true])',
       invalid: '&:is([data-invalid], [aria-invalid=true])',
@@ -35,6 +36,12 @@ export default defineConfig({
   },
   theme: {
     extend: {
+      keyframes: {
+        spin: {
+          '0%': { transform: 'rotate(0deg)' },
+          '100%': { transform: 'rotate(360deg)' },
+        },
+      },
       tokens: {
         colors: {
           'navy': { value: '#032230' },

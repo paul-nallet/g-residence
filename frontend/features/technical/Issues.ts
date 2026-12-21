@@ -30,6 +30,7 @@ const Editing = Schema.Union([
 type Editing = typeof Editing.Type
 
 export const IssuesMessage = UiSchema.TaggedEnum({
+  ClearedLot: {},
   ChangedSearch: { q: Schema.String },
   ChangedStatus: { status: IssueFilter },
   ChangedPriority: { priority: PriorityFilter },
@@ -48,6 +49,7 @@ export const IssuesNoDeps = Html.component({
   name: 'TechnicalIssues',
   props: Schema.Struct({ query: Schema.String, today: Schema.String }),
   model: Schema.Struct({
+    lotId: Schema.String,
     q: Schema.String,
     status: IssueFilter,
     priority: PriorityFilter,
@@ -60,9 +62,15 @@ export const IssuesNoDeps = Html.component({
     issues: {
       query: TechnicalIssues,
       debounce: '250 millis',
-      args: ({ model: { q, status, priority, page } }) => {
+      args: ({ model: { lotId, q, status, priority, page } }) => {
         return {
-          query: { ...(q.trim() ? { q } : {}), ...(priority === 'all' ? {} : { priority }), status, page },
+          query: {
+            ...(lotId ? { lotId } : {}),
+            ...(q.trim() ? { q } : {}),
+            ...(priority === 'all' ? {} : { priority }),
+            status,
+            page,
+          },
         }
       },
     },
@@ -71,6 +79,7 @@ export const IssuesNoDeps = Html.component({
   init: ({ props }) => {
     const params = paramsOf(props.query)
     return {
+      lotId: params.get('lot') ?? '',
       q: params.get('q') ?? '',
       status: IssueFilter.literals.find(value => value === params.get('statut')) ?? 'open',
       priority: PriorityFilter.literals.find(value => value === params.get('priorite')) ?? 'all',
@@ -80,6 +89,7 @@ export const IssuesNoDeps = Html.component({
     }
   },
   update: {
+    ClearedLot: $ => $.evolve({ lotId: '', page: 1 }).run(setHashParams({ lot: '', page: '' })),
     ChangedSearch: ($, { q }) => $.evolve({ q, page: 1 }).run(setHashParams({ q, page: '' })),
     ChangedStatus: ($, { status }) => {
       return $.evolve({ status, page: 1 }).run(setHashParams({ statut: status === 'open' ? '' : status, page: '' }))
@@ -98,6 +108,7 @@ export const IssuesNoDeps = Html.component({
   view: (h, model) => {
     const retry = IssuesMessage.RequestedRetry()
     const editing = model.editing
+    const lot = AsyncResult.getOrElse(h.queries.issues, () => null)?.lot
     const onEmit = {
       Closed: () => IssuesMessage.ClosedEditor(),
       Saved: ({ message }: { readonly message: string }) => IssuesMessage.SavedEditor({ message }),
@@ -107,11 +118,18 @@ export const IssuesNoDeps = Html.component({
       actions: [
         ActionButton(h, {
           label: 'Signaler un problème',
+          disabled: !!model.lotId && (!lot || !!lot.archived),
           variant: 'primary',
           onPress: edit({ _tag: 'Issue', issue: null }),
         }),
       ],
       children: [
+        model.lotId
+          ? FieldRow(h, 'filters').children(
+              lot ? Link(h, '#lots/' + lot.id, ['Lot ' + lot.number + (lot.archived ? ' (archivé)' : '')]) : null,
+              ActionButton(h, { label: 'Retirer le filtre de lot', size: 'sm', onPress: IssuesMessage.ClearedLot() }),
+            )
+          : null,
         FieldRow(h, 'filters').children(
           TextField(h, {
             key: 'q',
@@ -236,7 +254,7 @@ export const IssuesNoDeps = Html.component({
         editing?._tag === 'Issue'
           ? IssueEditor(h, {
               key: 'issue:' + (editing.issue?.id ?? 'new'),
-              props: { issue: editing.issue, today: h.props.today },
+              props: { issue: editing.issue, today: h.props.today, initialLocation: lot ? 'lot:' + lot.id : '' },
               onEmit,
             })
           : null,

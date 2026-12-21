@@ -8,12 +8,13 @@ import { Ids } from '../services/Ids.ts'
 import { Lots } from '../services/Lots.ts'
 import { Sync } from '../services/Sync.ts'
 import { StockLive } from './StockHttp.ts'
+import { SkillsLive } from './SkillsHttp.ts'
 import { VisitsLive } from './VisitsHttp.ts'
 import { Stays } from '../services/Stays.ts'
 import { Stock } from '../services/Stock.ts'
 import { MetersLive } from './MetersHttp.ts'
-import { StudioLive } from './StudioHttp.ts'
 import { Dates } from '../services/Dates.ts'
+import { Skills } from '../services/Skills.ts'
 import { Visits } from '../services/Visits.ts'
 import { Agenda } from '../services/Agenda.ts'
 import { Meters } from '../services/Meters.ts'
@@ -28,6 +29,9 @@ import { Feedback } from '../services/Feedback.ts'
 import { TechnicalLive } from './TechnicalHttp.ts'
 import { Technical } from '../services/Technical.ts'
 import { schemaErrorsAsBadRequest } from './errors.ts'
+import { NotificationsLive } from './NotificationsHttp.ts'
+import { Notifications } from '../services/Notifications.ts'
+import { StudioEventsLive, StudioLive } from './StudioHttp.ts'
 import { memoryReadCache, withReadCache } from './ReadCache.ts'
 import { anthropicProvider } from '../services/anthropicProvider.ts'
 import { Database, d1Database, Sql, type DatabasePort } from '../services/Database.ts'
@@ -60,13 +64,16 @@ export const createApiHandler = (
   platform: Layer.Layer<Ids | Dates> = PlatformLive,
 ) => {
   const sql = Sql.layer.pipe(Layer.provide(Layer.succeed(Database, db)))
+  const skills = Skills.layer.pipe(Layer.provide([sql, platform]))
+  const notifications = Notifications.layer.pipe(Layer.provide([sql, platform]))
   const domain = Layer.mergeAll(
     Accounts.layer(adminEmail),
     Lots.layer.pipe(Layer.provideMerge(Agenda.layer)),
     Stays.layer,
     Meters.layer,
     Revenue.layer,
-    Stock.layer,
+    Stock.layer.pipe(Layer.provideMerge(skills)),
+    notifications,
     Cleaning.layer,
     Technical.layer,
     Visits.layer,
@@ -77,6 +84,7 @@ export const createApiHandler = (
     Layer.provide(AiProvider.layer.pipe(Layer.provide(Layer.succeed(AiPort, ai)))),
     Layer.provide(platform),
     Layer.provideMerge(domain),
+    Layer.provide(sql),
   )
   const api = HttpApiBuilder.layer(Api).pipe(
     Layer.provide([
@@ -93,11 +101,14 @@ export const createApiHandler = (
       MetersLive,
       RevenueLive,
       StockLive,
+      NotificationsLive,
+      SkillsLive,
       CleaningLive,
       TechnicalLive,
       VisitsLive,
       FeedbackLive,
       StudioLive,
+      StudioEventsLive,
       SyncLive,
     ]),
     Layer.provide([AuthorizationLive, ManagementLive, SameOriginLive]),
