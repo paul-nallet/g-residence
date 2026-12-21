@@ -7,7 +7,7 @@ Statut : proposé, 10 décembre 2026. Modifie la décision 0009 : outil, connexi
 - Alchemy v2 (`alchemy`, `@alchemy.run/cloudflare`, `@alchemy.run/github`, versions bêta épinglées) décrit l’infrastructure dans `alchemy.run.ts` : Worker (entrée `src/index.ts` inchangée, assets `public/` en SPA, `/api` d’abord au Worker, traces à 5 %), base D1 et ses migrations, variables `ADMIN_EMAIL`, `AI_PROVIDER`, `AI_MODEL`.
 - Plus aucun déploiement manuel. `.github/workflows/deploy.yml` déploie :
   - **production** à chaque push sur `main` : Worker `g-residence` servi sur `residence.mamora.fr`, base `gresidence-production` (noms fixes, Worker et base existants repris par `AdoptPolicy`, données conservées) ;
-  - **un aperçu par PR** (stage `pr-<numéro>`) : Worker et base D1 neuve aux noms générés, adresse publiée en commentaire de la PR, détruits à la fermeture de la PR. Les PR venant d’un fork ne sont ni déployées ni détruites (pas d’accès aux secrets).
+  - **un aperçu par PR** (stage `pr-<numéro>`) : Worker et base D1 neuve aux noms générés, migrations puis jeu de démonstration importés (`scripts/preview-fixtures.ts`), adresse et comptes publiés en commentaire de la PR, détruits à la fermeture de la PR. Les PR venant d’un fork ne sont ni déployées ni détruites (pas d’accès aux secrets).
 - Chaque déploiement passe d’abord par `pnpm check`.
 - La pile refuse tout stage autre que `production` et `pr-<numéro>`, et tout compte Cloudflare autre que celui de GResidence (`stacks/config.ts`).
 - Wrangler reste l’outil local : `dev`, migrations locales, `types`, bundle à blanc de `check`. `wrangler.jsonc` doit rester aligné sur `alchemy.run.ts`. `wrangler deploy` et les migrations `--remote` ne servent plus.
@@ -41,7 +41,7 @@ Au 10 décembre 2026, la production tourne déjà : Worker `g-residence` déploy
 
 ## Points d’attention
 
-- Les aperçus sont publics en `*.workers.dev` et `ADMIN_EMAIL` figure dans le dépôt public : n’importe qui peut y créer l’administrateur d’un aperçu. Ils ne contiennent aucune donnée réelle ; ne jamais y en saisir.
+- Les aperçus sont publics en `*.workers.dev`, préremplis avec des données fictives aux identifiants connus (`*.test`), et `ADMIN_EMAIL` figure dans le dépôt public : n’importe qui peut y accéder. Ils ne contiennent aucune donnée réelle ; ne jamais y en saisir. L’import des fixtures est idempotent pour supporter les redéploiements.
 - Toute personne ayant les droits d’écriture sur le dépôt peut déployer en production en modifiant le workflow ou la pile.
 - Alchemy ajoute le drapeau de compatibilité `new_module_registry`. À surveiller à la première vérification ; `legacy_module_registry` le retire.
 - Un secret futur (`AI_API_KEY`) se déclare dans `alchemy.run.ts` par `effect/Config` et un secret GitHub, et non par `wrangler secret put` : un secret absent de la pile risque d’être retiré au déploiement suivant.

@@ -44,8 +44,16 @@ const cleaningItemState = (done: boolean, flagged: boolean) => {
   return flagged ? 'issue' : 'done'
 }
 
-const insert = (table: string, row: Record<string, Value>) => {
-  return `INSERT INTO ${table}(${Object.keys(row).join(',')}) VALUES(${Object.values(row).map(literal).join(',')});`
+const insert = (table: string, row: Record<string, Value>, idempotent: boolean) => {
+  const columns = Object.keys(row).join(',')
+  const values = Object.values(row).map(literal).join(',')
+  if (idempotent && row.id !== undefined)
+    return `INSERT OR IGNORE INTO ${table}(${columns}) SELECT ${values} WHERE NOT EXISTS (SELECT 1 FROM ${table} WHERE id=${literal(row.id)});`
+  return `INSERT ${idempotent ? 'OR IGNORE ' : ''}INTO ${table}(${columns}) VALUES(${values});`
+}
+
+export type SeedOptions = {
+  readonly idempotent?: boolean
 }
 
 const at = (day: string, time = '09:00') => appointmentInstant(`${day}T${time}`) ?? `${day}T08:00:00.000Z`
@@ -139,9 +147,11 @@ const Stay = Schema.Struct({
 })
 type Stay = typeof Stay.Type
 
-export const seedSql = async (today: string) => {
+export const seedSql = async (today: string, options: SeedOptions = {}) => {
   const out: string[] = []
-  const add = (table: string, row: Record<string, Value>) => out.push(insert(table, row))
+  const add = (table: string, row: Record<string, Value>) => {
+    return out.push(insert(table, row, options.idempotent ?? false))
+  }
   const created = at(addDays(today, -400), '10:00')
   let counter = 0
   const id = (prefix: string) => `seed-${prefix}-${String(++counter).padStart(4, '0')}`
@@ -960,7 +970,7 @@ export const seedSql = async (today: string) => {
     })
     if (done)
       out.push(
-        `UPDATE technical_visits SET status='done',completed_on='${scheduled}',completed_by='${MANAGER}',report='Pression chaudière basse, signalée.' WHERE id='${visitId}';`,
+        `UPDATE technical_visits SET status='done',completed_on='${scheduled}',completed_by='${MANAGER}',report='Pression chaudière basse, signalée.' WHERE id='${visitId}' AND status='planned';`,
       )
   }
   visit(lastWeek, true)

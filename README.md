@@ -41,7 +41,7 @@ Le ménage consulte les lots et les mouvements sans noms, commentaires ni rappor
 rtk proxy npx wrangler dev --port 8791 --persist-to .wrangler/v1-validation
 ```
 
-`wrangler.jsonc` pointe vers la base D1 `gresidence-production` ; en local, Wrangler travaille sur sa copie dans `.wrangler/state`. Sur un hôte public, la première installation est limitée à `ADMIN_EMAIL`. Mise en production par GitHub Actions et Alchemy (`alchemy.run.ts`) : chaque push sur `main` déploie la production, chaque PR un aperçu sur base neuve. `rtk pnpm run plan` montre ce que la production recevrait. Procédure dans `docs/decisions/0012-alchemy.md`, vérifications dans `docs/decisions/0009-deploiement.md`. Sessions par cookie HttpOnly, mots de passe hachés, limitation des tentatives et protection des mutations intersites.
+`wrangler.jsonc` pointe vers la base D1 `gresidence-production` ; en local, Wrangler travaille sur sa copie dans `.wrangler/state`. Sur un hôte public, la première installation est limitée à `ADMIN_EMAIL`. Mise en production par GitHub Actions et Alchemy (`alchemy.run.ts`) : chaque push sur `main` déploie la production, chaque PR un aperçu sur base neuve, chargé avec le jeu de démonstration (`admin@gresidence.test`, `gestion@gresidence.test`, mot de passe `Demo-GResidence-2026`). `rtk pnpm run plan` montre ce que la production recevrait. Procédure dans `docs/decisions/0012-alchemy.md`, vérifications dans `docs/decisions/0009-deploiement.md`. Sessions par cookie HttpOnly, mots de passe hachés, limitation des tentatives et protection des mutations intersites.
 
 ## AI Studio
 

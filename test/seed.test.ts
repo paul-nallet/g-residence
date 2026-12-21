@@ -73,3 +73,38 @@ test('le jeu de démonstration respecte contraintes et triggers et reste lisible
     assert.ok(commons.some(task => task.type === 'commons' && task.place_name === 'Laverie'))
   }
 })
+
+test('les fixtures d’aperçu peuvent être rejouées sans créer de doublon', async () => {
+  const { sqlite } = database()
+  const sql = await seedSql('2026-12-10', { idempotent: true })
+  sqlite.exec(sql)
+  const tables = [
+    'residences',
+    'users',
+    'lots',
+    'stays',
+    'inspections',
+    'notices',
+    'meters',
+    'meter_readings',
+    'stock_items',
+    'stock_movements',
+    'cleaning_tasks',
+    'cleaning_task_items',
+    'revenue_entries',
+    'issues',
+    'works',
+    'interventions',
+    'technical_visits',
+    'visit_points',
+    'feedback',
+  ]
+  const counts = () => {
+    return Object.fromEntries(
+      tables.map(table => [table, (sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n]),
+    )
+  }
+  const before = counts()
+  sqlite.exec(sql)
+  assert.deepEqual(counts(), before)
+})

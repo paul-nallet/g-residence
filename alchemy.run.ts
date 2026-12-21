@@ -7,6 +7,8 @@ import * as AdoptPolicy from 'alchemy/AdoptPolicy'
 import * as Cloudflare from '@alchemy.run/cloudflare'
 
 import { zone, accountId, repository } from './stacks/config.ts'
+import { SEED_ACCOUNTS, SEED_PASSWORD } from './scripts/seed-data.ts'
+import { previewFixturesPath, writePreviewFixtures } from './scripts/preview-fixtures.ts'
 
 const productionStage = 'production'
 const previewStage = /^pr-\d+$/
@@ -26,9 +28,12 @@ export default Alchemy.Stack(
     if (credentials.accountId !== accountId)
       return yield* Effect.die(`Compte Cloudflare ${credentials.accountId} refusé : attendu ${accountId}.`)
 
+    if (!production) yield* Effect.promise(writePreviewFixtures)
+
     const db = yield* Cloudflare.D1.Database('DB', {
       ...(production && { name: 'gresidence-production' }),
       migrations: './migrations',
+      ...(!production && { importFiles: [previewFixturesPath] }),
     }).pipe(AdoptPolicy.adopt(production))
 
     const worker = yield* Cloudflare.Worker('Worker', {
@@ -62,7 +67,9 @@ export default Alchemy.Stack(
 
 **Adresse :** ${worker.url}
 
-Base D1 neuve, toutes les migrations appliquées. Commit ${process.env.COMMIT_SHA?.slice(0, 7) ?? '—'}.
+Base D1 neuve, toutes les migrations appliquées et le jeu de démonstration chargé. Commit ${process.env.COMMIT_SHA?.slice(0, 7) ?? '—'}.
+
+Comptes de démonstration : ${SEED_ACCOUNTS.map(account => `${account.email} (${account.role})`).join(', ')}. Mot de passe : ${SEED_PASSWORD}.
 
 _Ce commentaire est mis à jour à chaque push ; l’aperçu est détruit à la fermeture de la PR._`,
       })
