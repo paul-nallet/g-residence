@@ -60,7 +60,7 @@ Le modèle est désactivé par défaut. Pour l’activer en local, créer `.dev.
 ```
 AI_PROVIDER=anthropic
 AI_API_KEY=...
-AI_MODEL=claude-opus-5-5
+AI_MODEL=claude-sonnet-5-5
 ```
 
 `AI_MODEL` est facultatif. Le fournisseur est un port (`src/services/AiProvider.ts`) : un autre fournisseur s’ajoute par un adaptateur, sans toucher au studio. Pour activer le modèle sur les aperçus de PR, créer le secret GitHub `AI_API_KEY` ; la clé n’est jamais utilisée en production.

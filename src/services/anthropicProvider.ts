@@ -26,7 +26,7 @@ const toMessages = (turns: ReadonlyArray<AiTurn>): Message[] => {
 
 export const anthropicProvider = (options: { apiKey: string; model?: string }): AiProviderPort => {
   const client = new Anthropic({ apiKey: options.apiKey })
-  const model = options.model || 'claude-opus-5-5'
+  const model = options.model || 'claude-sonnet-5-5'
   return {
     name: 'anthropic',
     model,
