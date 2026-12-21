@@ -84,7 +84,7 @@ Outils transverses : barre d’actions ⌘K (recherche et actions rapides par do
 - Passerelles entre domaines : livrées pour le ménage (signalement, sortie de stock, répétition) le 30 octobre 2026.
 - Usage de l’AI Studio hors local : validation de la transmission des données au fournisseur.
 
-Hors périmètre actuel : import Excel, portail résident, documents signés, photos, devis et factures, notifications et emails automatiques, récupération de mot de passe en libre-service, plusieurs résidences.
+Hors périmètre actuel : import Excel, portail résident, documents signés, photos, devis et factures, notifications externes et emails automatiques, récupération de mot de passe en libre-service, plusieurs résidences. Les notifications internes de mouvements de stock refusés sont livrées avec la cron quotidienne (décision 0016).
 
 ## Relevés des communs
 

@@ -41,7 +41,8 @@ Le Worker répond à `/api/sync` depuis la requête de contrôle de session de `
 
 - Plan Workers Paid : le hachage PBKDF2 à 100 000 itérations de la connexion dépasse probablement les 10 ms de CPU du plan gratuit. Configurer une alerte de budget, ce plan n’ayant plus de coupure.
 - Échantillonner les traces (`observability.traces.head_sampling_rate`, 0,05 par exemple) : elles sont aujourd’hui à 100 % et chaque sondage en produit.
-- AI Studio : jusqu’à 8 tours de 16 000 tokens de sortie, résultats d’outils de 12 000 caractères renvoyés à chaque tour, sans quota. Ajouter un quota par utilisateur et par jour avant de l’activer en production.
+- AI Studio : quota de 30 demandes par utilisateur et par jour, réservé côté serveur avant tout appel au modèle.
+- Cron stocks : deux déclencheurs UTC par jour, une seule exécution effective à 6 h Paris, notifications internes sans e-mail ni service externe (décision 0016).
 
 ## Mise à jour du 21 décembre 2026
 

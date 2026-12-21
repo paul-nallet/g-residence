@@ -17,6 +17,9 @@
       "head_sampling_rate": 0.05,
     },
   },
+  "triggers": {
+    "crons": ["0 4 * * *", "0 5 * * *"],
+  },
   "d1_databases": [
     {
       "binding": "DB",

@@ -9,6 +9,7 @@ Statut : proposé, 10 décembre 2026. Modifie la décision 0009 : outil, connexi
   - **production** à chaque push sur `main` : Worker `g-residence` servi sur `residence.mamora.fr`, base `gresidence-production` (noms fixes, Worker et base existants repris par `AdoptPolicy`, données conservées) ;
   - **un aperçu par PR** (stage `pr-<numéro>`) : Worker et base D1 neuve aux noms générés, migrations puis jeu de démonstration importés (`scripts/preview-fixtures.ts`), adresse et comptes publiés en commentaire de la PR, détruits à la fermeture de la PR. Les PR venant d’un fork ne sont ni déployées ni détruites (pas d’accès aux secrets).
 - Chaque déploiement passe d’abord par `pnpm check`.
+- La production déclare deux déclencheurs cron UTC (`0 4 * * *`, `0 5 * * *`) pour le traitement de stocks à 6 h Paris ; les aperçus n’en ont pas. Le handler vérifie l’heure de Paris avant d’agir (décision 0016).
 - La pile refuse tout stage autre que `production` et `pr-<numéro>`, et tout compte Cloudflare autre que celui de GResidence (`stacks/config.ts`).
 - Wrangler reste l’outil local : `dev`, migrations locales, `types`, bundle à blanc de `check`. `wrangler.jsonc` doit rester aligné sur `alchemy.run.ts`. `wrangler deploy` et les migrations `--remote` ne servent plus.
 - pnpm remplace npm. Node 24.11.1 minimum, exigé par Alchemy.

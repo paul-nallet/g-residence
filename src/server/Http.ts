@@ -29,6 +29,8 @@ import { Feedback } from '../services/Feedback.ts'
 import { TechnicalLive } from './TechnicalHttp.ts'
 import { Technical } from '../services/Technical.ts'
 import { schemaErrorsAsBadRequest } from './errors.ts'
+import { NotificationsLive } from './NotificationsHttp.ts'
+import { Notifications } from '../services/Notifications.ts'
 import { StudioEventsLive, StudioLive } from './StudioHttp.ts'
 import { memoryReadCache, withReadCache } from './ReadCache.ts'
 import { anthropicProvider } from '../services/anthropicProvider.ts'
@@ -63,6 +65,7 @@ export const createApiHandler = (
 ) => {
   const sql = Sql.layer.pipe(Layer.provide(Layer.succeed(Database, db)))
   const skills = Skills.layer.pipe(Layer.provide([sql, platform]))
+  const notifications = Notifications.layer.pipe(Layer.provide([sql, platform]))
   const domain = Layer.mergeAll(
     Accounts.layer(adminEmail),
     Lots.layer.pipe(Layer.provideMerge(Agenda.layer)),
@@ -70,6 +73,7 @@ export const createApiHandler = (
     Meters.layer,
     Revenue.layer,
     Stock.layer.pipe(Layer.provideMerge(skills)),
+    notifications,
     Cleaning.layer,
     Technical.layer,
     Visits.layer,
@@ -97,6 +101,7 @@ export const createApiHandler = (
       MetersLive,
       RevenueLive,
       StockLive,
+      NotificationsLive,
       SkillsLive,
       CleaningLive,
       TechnicalLive,

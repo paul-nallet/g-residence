@@ -57,6 +57,8 @@ Le Studio affiche le texte au fil du flux du fournisseur, puis remplace le messa
 
 **Mes mouvements à confirmer** retrouve les brouillons du gestionnaire dans le Studio, même après fermeture et sans fournisseur IA. Sur une fiche ou après sélection, la liste concerne uniquement cet article.
 
+Chaque jour à 6 h, heure de Paris, la cron vérifie les propositions de stock refusées la veille et crée une notification dans **Stocks** pour les gestionnaires et administrateurs actifs. La notification ne change pas le stock et peut être marquée comme lue. Voir la [décision de coûts et d’exécution](docs/decisions/0016-cron-stocks.md).
+
 Pour une entrée, une sortie ou un inventaire, choisir **Enregistrer** ou **Préparer sans appliquer**. Le Studio peut aussi préparer un mouvement avec `proposer_mouvement_stock`. Un brouillon privé par article reste accessible dans **Stocks** et sur la fiche. Vérifier la quantité avant et après, la date et le commentaire. Modifier renouvelle la proposition, refuser laisse la quantité inchangée. Après 24 heures, un changement de nom ou d’unité ou un mouvement intermédiaire, la proposition doit être revue.
 
 La [confirmation](src/services/StockProposals.ts) reçoit la référence et la décision. Le serveur vérifie le gestionnaire, la résidence et le dernier mouvement, même si la quantité est revenue à sa valeur initiale. Il applique la variation et enregistre le mouvement dans la même transaction D1. Répéter la confirmation retourne la même référence. La suppression définitive d’un article supprime également ses propositions via la [migration 0026](migrations/0026_stock_proposals.sql).

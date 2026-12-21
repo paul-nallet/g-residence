@@ -1,14 +1,15 @@
-import { Schema } from 'effect'
 import { Html } from 'effect/ui/html'
+import { Layer, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { Command, Component, UiSchema } from 'effect/ui'
 
 import { StockList } from '../../api/stock.ts'
 import { StockDrafts } from './StockDrafts.ts'
 import { Page } from '../../components/Page.ts'
+import { Card } from '../../components/Card.ts'
+import { dateLabel } from '../../lib/format.ts'
 import { refetch } from '../../effect/queries.ts'
 import { paramsOf } from '../../effect/params.ts'
-import { resultError } from '../../effect/errors.ts'
 import { StockDistribution } from './StockCharts.ts'
 import { NavLinks } from '../../components/NavLinks.ts'
 import { ActionButton } from '../../components/Button.ts'
@@ -16,10 +17,12 @@ import { Link, Span, Text } from '../../components/Text.ts'
 import { ActionMenu } from '../../components/ActionMenu.ts'
 import { stockFilters } from '../../../src/domain/studio.ts'
 import { DataTable, Pagination } from '../../components/Table.ts'
+import { errorMessage, resultError } from '../../effect/errors.ts'
 import { Banner, Feedback, Loading } from '../../components/Feedback.ts'
 import { hstack, stack } from '../../../styled-system/patterns/index.js'
 import { navigate, setCrumb, setHashParams } from '../../effect/browser.ts'
 import { SelectField, TextField, FieldRow } from '../../components/Fields.ts'
+import { NotificationsList, NotificationsRead } from '../../api/notifications.ts'
 import { MovementKind, PAGE_SIZE, StockItem, StockLevelFilter, StockView } from '../../../src/domain/stock.ts'
 import {
   amount,
@@ -30,6 +33,7 @@ import {
   MovementEditor,
   ThresholdEditor,
   ViewEditor,
+  movementLabels,
 } from './editors.ts'
 
 const Editing = Schema.Union([
@@ -55,6 +59,9 @@ export const StockMessage = UiSchema.TaggedEnum({
   ClosedEditor: {},
   SavedEditor: { message: Schema.String },
   RequestedRetry: {},
+  RequestedReadNotification: { id: Schema.String },
+  NotificationRead: {},
+  NotificationReadFailed: { error: Schema.String },
 })
 
 const RetryStock = refetch('stock/RetryList', StockList)
@@ -62,7 +69,11 @@ const edit = (editing: Editing) => StockMessage.RequestedEdit({ editing })
 
 export const StockNoDeps = Html.component({
   name: 'Stock',
-  props: Schema.Struct({ query: Schema.String, today: Schema.String }),
+  props: Schema.Struct({
+    query: Schema.String,
+    today: Schema.String,
+    canManage: Schema.optionalKey(Schema.Boolean),
+  }),
   model: Schema.Struct({
     view: Schema.String,
     q: Schema.String,
@@ -71,6 +82,7 @@ export const StockNoDeps = Html.component({
     page: Schema.Number,
     editing: Schema.NullOr(Editing),
     success: Schema.String,
+    notificationError: Schema.String,
   }),
   message: StockMessage,
   queries: {
@@ -86,6 +98,10 @@ export const StockNoDeps = Html.component({
         return value ? StockMessage.LoadedStock() : undefined
       },
     },
+    notifications: {
+      query: NotificationsList,
+      args: ({ props }) => (props.canManage ? {} : undefined),
+    },
   },
 }).make({
   init: ({ props }) => {
@@ -94,6 +110,7 @@ export const StockNoDeps = Html.component({
       ...stockFilters(params),
       editing: null,
       success: '',
+      notificationError: '',
     }
   },
   update: {
@@ -132,9 +149,22 @@ export const StockNoDeps = Html.component({
       return removedView ? next.run(navigate('#stock')) : next
     },
     RequestedRetry: $ => $.run(RetryStock.make().pipe(Command.asNoop)),
+    RequestedReadNotification: ($, { id }) => {
+      return $.evolve({ notificationError: '' }).run(
+        NotificationsRead.make({ params: { id } }).pipe(
+          Command.match({
+            onSuccess: () => StockMessage.NotificationRead(),
+            onFailure: error => StockMessage.NotificationReadFailed({ error: errorMessage(error) }),
+          }),
+        ),
+      )
+    },
+    NotificationRead: $ => $.evolve({ success: 'Notification marquée comme lue.', notificationError: '' }),
+    NotificationReadFailed: ($, { error }) => $.evolve({ notificationError: error }),
   },
   view: (h, model) => {
     const value = AsyncResult.getOrElse(h.queries.stock, () => null)
+    const notifications = AsyncResult.getOrElse(h.queries.notifications, () => null)
     const categories = value?.categories ?? []
     const views = value?.views ?? []
     const current = views.find(item => item.id === model.view)
@@ -195,6 +225,33 @@ export const StockNoDeps = Html.component({
           ]
         : undefined,
       children: [
+        notifications && notifications.items.length
+          ? Card(h, {
+              title: 'Mouvements de stock refusés',
+              children: notifications.items.map(item => {
+                return h.div
+                  .key(item.id)
+                  .class(stack({ gap: '1' }))
+                  .children(
+                    Link(h, '#stock/' + item.item_id, [item.item_name]),
+                    Text(h, { tone: 'muted', size: 'sm' }).children(
+                      movementLabels[item.kind] +
+                        ' de ' +
+                        amount(item.quantity, item.unit) +
+                        ' · refusé le ' +
+                        dateLabel(item.day),
+                    ),
+                    item.comment ? Text(h, { size: 'sm' }).children(item.comment) : null,
+                    ActionButton(h, {
+                      label: 'Marquer comme lu',
+                      size: 'sm',
+                      variant: 'ghost',
+                      onPress: StockMessage.RequestedReadNotification({ id: item.id }),
+                    }).attr('aria-label', 'Marquer comme lue la notification ' + item.item_name),
+                  )
+              }),
+            })
+          : null,
         StockDrafts(h, {
           key: 'drafts',
           onEmit: { Changed: () => undefined },
@@ -251,7 +308,7 @@ export const StockNoDeps = Html.component({
             },
           }),
         ),
-        Feedback(h, { success: model.success }),
+        Feedback(h, { success: model.success, error: model.notificationError }),
         AsyncResult.match(h.queries.stock, {
           onInitial: () => Loading(h, { error: '', retry: StockMessage.RequestedRetry() }),
           onFailure: () => Loading(h, { error: resultError(h.queries.stock), retry: StockMessage.RequestedRetry() }),
@@ -385,4 +442,6 @@ export const StockNoDeps = Html.component({
   },
 })
 
-export const Stock = StockNoDeps.pipe(Component.provide(StockList.layer))
+export const Stock = StockNoDeps.pipe(
+  Component.provide(Layer.mergeAll(StockList.layer, NotificationsList.layer, NotificationsRead.layer)),
+)

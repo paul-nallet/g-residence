@@ -7,6 +7,7 @@ import { Locator, Story } from 'effect/ui/testing'
 import { StockDraftsNoDeps } from './StockDrafts.ts'
 import { StockDetailNoDeps } from './StockDetail.ts'
 import { StockDecide } from '../../api/stock.ts'
+import { NotificationsRead } from '../../api/notifications.ts'
 import { movementYear } from '../../../src/domain/stock.ts'
 import { DrawStock } from './StockCharts.ts'
 import { scenario } from '../../testing/run.ts'
@@ -59,6 +60,38 @@ describe('Stock', () => {
         .toExist()
         .expect(HtmlLocator.role('button', { name: 'Sortie de Couette' }))
         .toBeDisabled()
+    }),
+  )
+
+  test(
+    'affiche une notification de mouvement refusé et permet de la lire',
+    scenario(function* () {
+      const notification = {
+        id: 'n1',
+        proposal_id: 'p1',
+        item_id: item.id,
+        item_name: item.name,
+        unit: item.unit,
+        kind: 'out',
+        quantity: 1,
+        occurred_on: '2026-12-10',
+        comment: 'Ménage',
+        day: '2026-12-10',
+        created_at: '2026-12-11T05:00:00.000Z',
+      } as const
+      const s = yield* HtmlScene.make(StockNoDeps, { query: '', today: '2026-12-10', canManage: true })
+      s.loaded('stock', page)
+        .resolve(SetCrumb, undefined)
+        .expectMount(DrawStock({ plot: { _tag: 'Levels', levels: page.levels } }))
+        .loaded('notifications', { items: [notification], total: 1 })
+        .expect(Locator.text('Mouvements de stock refusés'))
+        .toExist()
+        .click(HtmlLocator.role('button', { name: 'Marquer comme lue la notification Couette' }))
+        .expectExact(NotificationsRead)
+        .resolve(NotificationsRead, { ok: true })
+        .loaded('notifications', { items: [], total: 0 })
+        .expect(Locator.text('Notification marquée comme lue.'))
+        .toExist()
     }),
   )
 })

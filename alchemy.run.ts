@@ -40,6 +40,7 @@ export default Alchemy.Stack(
 
     const worker = yield* Cloudflare.Worker('Worker', {
       ...(production && { name: 'g-residence', domain: zone.domain }),
+      ...(production && { crons: ['0 4 * * *', '0 5 * * *'] }),
       main: './src/index.ts',
       compatibility: { date: '2026-10-09' },
       assets: {
