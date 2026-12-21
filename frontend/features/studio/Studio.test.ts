@@ -59,6 +59,25 @@ describe('AI Studio', () => {
   )
 
   test(
+    'envoie avec Entrée et laisse Maj+Entrée pour une nouvelle ligne',
+    scenario(function* () {
+      const s = yield* HtmlScene.make(StudioNoDeps, { canManage: true })
+      s.loaded('pending', [])
+      s.loaded('status', status)
+      const textbox = HtmlLocator.role('textbox', { name: 'Message' })
+      s.type(textbox, 'Quels articles manquent ?')
+      s.keydown(textbox, 'Enter', { shift: true })
+      assert.equal(s.defaultPrevented, false)
+      s.expectIgnored().expect(textbox).toHaveValue('Quels articles manquent ?')
+      s.keydown(textbox, 'Enter')
+      assert.equal(s.defaultPrevented, true)
+      s.expectExact(CurrentRoute).resolve(CurrentRoute, 'stock')
+      s.resolve(StudioAsk, { text: 'Le papier manque.', steps: [], proposals: [] })
+      s.expect(Locator.text('Le papier manque.')).toExist()
+    }),
+  )
+
+  test(
     'montre les sources fournies par le serveur avec un lien vers les travaux',
     scenario(function* () {
       const s = yield* HtmlScene.make(StudioNoDeps, { canManage: true })

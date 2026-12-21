@@ -2,7 +2,7 @@ import { Form } from 'effect/ui/kit'
 import { Html } from 'effect/ui/html'
 import { Layer, Schema } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
-import { RotateCcw, Sparkles, X } from 'lucide'
+import { ArrowUp, RotateCcw, Sparkles, X } from 'lucide'
 import { Command, Component, UiSchema } from 'effect/ui'
 
 import { Icon } from '../../components/Icon.ts'
@@ -568,27 +568,39 @@ export const StudioNoDeps = Html.component({
             onEmit: () => StudioMessage.Submitted(),
             view: form => {
               return form.root(h.form.class(parts.composer).attr('novalidate', '')).children(
-                TextAreaField(h, {
-                  key: 'draft',
-                  label: 'Message',
-                  hiddenLabel: true,
-                  rows: 3,
-                  maxLength: 8000,
-                  placeholder: 'Posez une question ou décrivez une action…',
-                  value: model.draft,
-                  disabled: !available || busy,
-                  onUpdate: draft => StudioMessage.ChangedDraft({ draft }),
-                }),
-                model.error ? Banner(h, 'error', model.error) : null,
-                h.div.children(
-                  ActionButton(h, {
-                    label: 'Envoyer',
-                    variant: 'primary',
-                    type: 'submit',
-                    busy,
-                    disabled: !available || !model.draft.trim(),
+                h.div.class(parts.composerBox).children(
+                  TextAreaField(h, {
+                    key: 'draft',
+                    label: 'Message',
+                    hiddenLabel: true,
+                    kind: 'composer',
+                    rows: 2,
+                    maxLength: 8000,
+                    placeholder: 'Posez une question ou décrivez une action…',
+                    value: model.draft,
+                    disabled: !available || busy,
+                    onUpdate: draft => StudioMessage.ChangedDraft({ draft }),
+                    onKeyDown: event => {
+                      if (event.composing || event.shift || event.key !== 'Enter') return undefined
+                      return StudioMessage.Submitted()
+                    },
                   }),
+                  h.div.class(parts.composerActions).children(
+                    ActionButton(h, {
+                      label: 'Envoyer',
+                      icon: ArrowUp,
+                      iconOnly: true,
+                      variant: 'primary',
+                      type: 'submit',
+                      busy,
+                      disabled: !available || !model.draft.trim(),
+                    }),
+                  ),
                 ),
+                model.error ? Banner(h, 'error', model.error) : null,
+                available
+                  ? h.p.class(parts.composerHint).children('Entrée pour envoyer · Maj+Entrée pour une nouvelle ligne')
+                  : null,
               )
             },
           }),
