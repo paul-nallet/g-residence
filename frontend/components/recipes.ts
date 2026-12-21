@@ -1301,6 +1301,7 @@ export const slotRecipes = {
       'composerBox',
       'composerActions',
       'composerHint',
+      'payload',
     ],
     base: {
       root: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: '0', bg: 'bg.surface' },
@@ -1378,6 +1379,17 @@ export const slotRecipes = {
       },
       composerActions: { display: 'flex', alignItems: 'center', gap: '2', flexShrink: '0' },
       composerHint: { margin: '0', fontSize: 'xs', color: 'fg.muted' },
+      payload: {
+        margin: '0',
+        padding: '2',
+        bg: 'bg.muted',
+        borderRadius: 'control',
+        fontFamily: 'mono',
+        fontSize: 'xs',
+        overflowX: 'auto',
+        whiteSpace: 'pre-wrap',
+        overflowWrap: 'anywhere',
+      },
     },
   }),
   auth: defineSlotRecipe({

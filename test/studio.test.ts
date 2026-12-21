@@ -65,12 +65,61 @@ const environment = async (ai?: AiProviderPort) => {
 
 test('le studio signale l’absence de fournisseur', async () => {
   const { request } = await environment()
-  const status = await request('/studio')
-  assert.deepEqual(await status.json(), { available: false, provider: 'aucun', model: '' })
+  const statusResponse = await request('/studio')
+  const status = (await statusResponse.json()) as {
+    available: boolean
+    provider: string
+    model: string
+    actions: { group: string; endpoint: string }[]
+  }
+  assert.equal(status.available, false)
+  assert.equal(status.provider, 'aucun')
+  assert.equal(status.model, '')
+  assert.ok(status.actions.some(action => action.group === 'lots' && action.endpoint === 'create'))
+  assert.ok(status.actions.some(action => action.group === 'technical' && action.endpoint === 'createIssue'))
+  for (const excluded of ['auth', 'team', 'skills', 'studio', 'studioEvents', 'sync']) {
+    assert.equal(
+      status.actions.some(action => action.group === excluded),
+      false,
+    )
+  }
   const ask = await request('/studio/messages', 'POST', { messages: [{ role: 'user', content: 'Bonjour' }] })
   assert.equal(ask.status, 503)
   const stream = await request('/studio/events', 'POST', { messages: [{ role: 'user', content: 'Bonjour' }] })
   assert.equal(stream.status, 503)
+})
+
+test('le studio prépare une action générique sans modifier les données', async () => {
+  const ai = scripted(
+    request => {
+      assert.ok(request.tools.some(tool => tool.name === 'donnees_buildings'))
+      assert.ok(request.tools.every(tool => tool.parameters.type === 'object'))
+      return {
+        text: '',
+        calls: [
+          {
+            id: 'c1',
+            name: 'donnees_buildings',
+            input: { action: 'create', payload: { name: 'Bâtiment C' } },
+          },
+        ],
+      }
+    },
+    () => ({ text: 'Action proposée.', calls: [] }),
+  )
+  const { request, sqlite } = await environment(ai.port)
+  const response = await request('/studio/messages', 'POST', {
+    messages: [{ role: 'user', content: 'Ajoute le bâtiment C.' }],
+  })
+  assert.equal(response.status, 200, await response.clone().text())
+  const reply = Schema.decodeUnknownSync(StudioReply)(await response.json())
+  assert.equal(reply.proposals.length, 1)
+  const proposal = reply.proposals[0]
+  assert.equal(proposal?.kind, 'action')
+  assert.equal(proposal?.kind === 'action' ? proposal.group : '', 'buildings')
+  assert.equal(proposal?.kind === 'action' ? proposal.endpoint : '', 'create')
+  assert.deepEqual(proposal?.kind === 'action' ? proposal.request : {}, { payload: { name: 'Bâtiment C' } })
+  assert.equal((sqlite.prepare('SELECT COUNT(*) AS n FROM buildings').get() as { n: number }).n, 0)
 })
 
 test('le studio diffuse les morceaux de texte en NDJSON', async () => {

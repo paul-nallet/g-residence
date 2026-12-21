@@ -95,6 +95,15 @@ export const StockTrendSource = Schema.Struct({
   flows: Schema.Boolean,
   at: Schema.String,
 })
+export const StudioActionInfo = Schema.Struct({
+  group: Schema.String,
+  endpoint: Schema.String,
+  label: Schema.String,
+  method: Schema.String,
+  path: Schema.String,
+  fields: Schema.Array(Schema.String),
+})
+export type StudioActionInfo = typeof StudioActionInfo.Type
 export const StudioStep = Schema.Struct({
   tool: Schema.String,
   label: Schema.String,
@@ -124,6 +133,13 @@ export const StudioProposal = Schema.Union([
     taskId: Schema.String,
     status: CleaningStatusInput,
   }),
+  Schema.Struct({
+    kind: Schema.Literal('action'),
+    summary: Schema.String,
+    group: Schema.String,
+    endpoint: Schema.String,
+    request: Schema.Record(Schema.String, Schema.Unknown),
+  }),
 ])
 export type StudioProposal = typeof StudioProposal.Type
 export const StudioReply = Schema.Struct({
@@ -139,7 +155,12 @@ export const StudioStreamEvent = Schema.Union([
   Schema.TaggedStruct('Failed', { error: Schema.String }),
 ])
 export type StudioStreamEvent = typeof StudioStreamEvent.Type
-export const StudioStatus = Schema.Struct({ available: Schema.Boolean, provider: Schema.String, model: Schema.String })
+export const StudioStatus = Schema.Struct({
+  available: Schema.Boolean,
+  provider: Schema.String,
+  model: Schema.String,
+  actions: Schema.Array(StudioActionInfo),
+})
 
 export class AiUnavailable extends Schema.TaggedError<AiUnavailable>()('AiUnavailable', {}) {}
 export class AiFailed extends Schema.TaggedError<AiFailed>()('AiFailed', { reason: Schema.String }) {}

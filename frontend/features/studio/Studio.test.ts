@@ -9,9 +9,9 @@ import { StockDecide } from '../../api/stock.ts'
 import { SkillsDecide } from '../../api/skills.ts'
 import { scenario } from '../../testing/run.ts'
 import { CurrentRoute } from '../../effect/browser.ts'
-import { RefreshStocks, StudioAskStream, StudioMessage, StudioNoDeps } from './Studio.ts'
+import { RefreshStocks, StudioActionRun, StudioAskStream, StudioMessage, StudioNoDeps } from './Studio.ts'
 
-const status = { available: true, provider: 'anthropic', model: 'claude-sonnet-5-5' }
+const status = { available: true, provider: 'anthropic', model: 'claude-sonnet-5-5', actions: [] }
 const skill = { skill: 'stocks' as const, version: 1, content: 'Procédure', pending: null }
 const proposal = {
   kind: 'stock_movement',
@@ -152,7 +152,7 @@ describe('AI Studio', () => {
       const s = yield* HtmlScene.make(StudioNoDeps, { canManage: true })
       s.loaded('pending', [])
       s.loaded('skill', skill)
-      s.loaded('status', { available: false, provider: '', model: '' })
+      s.loaded('status', { available: false, provider: '', model: '', actions: [] })
         .expect(HtmlLocator.role('link', { name: 'Rechercher un lot et vérifier ses signalements' }))
         .toExist()
         .expect(Locator.text('Aucun fournisseur IA'))
@@ -214,7 +214,7 @@ test(
     const s = yield* Story.make(StudioNoDeps, { canManage: true, today: '2026-12-10', page: 'stock' })
     s.loaded('pending', [])
     s.loaded('skill', skill)
-    s.loaded('status', { available: false, provider: '', model: '' })
+    s.loaded('status', { available: false, provider: '', model: '', actions: [] })
     s.send(StudioMessage.ToggledPending()).expectExact(RefreshStocks)
     s.resolve(RefreshStocks, undefined)
     assert.equal(s.model.pendingStocks, true)
@@ -247,6 +247,63 @@ test(
       .resolve(SkillsDecide, { skill: 'stocks', version: 2, content: pending.content, pending: null })
       .loaded('skill', { skill: 'stocks', version: 2, content: pending.content, pending: null })
       .expect(Locator.text('Compétence Stocks · v2'))
+      .toExist()
+  }),
+)
+
+test(
+  'le gestionnaire applique une action proposée après confirmation',
+  scenario(function* () {
+    const s = yield* Story.make(StudioNoDeps, { canManage: true })
+    s.loaded('pending', [])
+    s.loaded('skill', skill)
+    s.loaded('status', status)
+    const action = {
+      kind: 'action',
+      summary: 'Créer · Bâtiments',
+      group: 'buildings',
+      endpoint: 'create',
+      request: { payload: { name: 'Bâtiment C' } },
+    } as const
+    s.send(StudioMessage.Answered({ content: 'Je peux créer le bâtiment.', steps: [], proposals: [action] }))
+    s.send(StudioMessage.RequestedApply({ key: '0:0', proposal: action })).expectExact(StudioActionRun)
+    s.resolve(StudioActionRun, { ok: true, error: '', value: { ok: true } })
+    assert.deepEqual(s.model.entries.at(-1), {
+      _tag: 'Notice',
+      content: 'Appliqué : Créer · Bâtiments',
+    })
+  }),
+)
+
+test(
+  'le gestionnaire manipule les données depuis le panneau du Studio',
+  scenario(function* () {
+    const scene = yield* HtmlScene.make(StudioNoDeps, { canManage: true })
+    scene.loaded('pending', [])
+    scene.loaded('skill', skill)
+    scene.loaded('status', {
+      ...status,
+      actions: [
+        {
+          group: 'buildings',
+          endpoint: 'create',
+          label: 'Créer · Bâtiments',
+          method: 'POST',
+          path: '/api/buildings',
+          fields: ['payload'],
+        },
+      ],
+    })
+    scene
+      .click(HtmlLocator.role('button', { name: 'Données' }))
+      .expect(Locator.text('Données de la résidence'))
+      .toExist()
+      .change(HtmlLocator.role('combobox', { name: 'Action' }), 'buildings/create')
+      .type(HtmlLocator.role('textbox', { name: 'Requête JSON' }), '{"payload":{"name":"Bâtiment C"}}')
+      .click(HtmlLocator.role('button', { name: 'Exécuter l’action' }))
+      .expectExact(StudioActionRun)
+      .resolve(StudioActionRun, { ok: true, error: '', value: null })
+      .expect(Locator.text('Action exécutée.'))
       .toExist()
   }),
 )
