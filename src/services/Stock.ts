@@ -134,10 +134,9 @@ const make = Effect.gen(function* () {
       categories: string
       unit: string
       threshold: number
-      quantity: number
     }>(
       sql(
-        `SELECT i.name,${categoryNames} AS categories,i.unit,i.threshold,i.quantity FROM stock_items i WHERE i.id=? AND i.residence_id=?`,
+        `SELECT i.name,${categoryNames} AS categories,i.unit,i.threshold FROM stock_items i WHERE i.id=? AND i.residence_id=?`,
         id,
         me.residenceId,
       ),
@@ -433,8 +432,12 @@ const make = Effect.gen(function* () {
     id: string,
     input: typeof MovementInput.Type,
   ) {
-    const { me, before } = yield* find(id)
-    const after = quantityAfter(before.quantity, input.kind, input.quantity)
+    const { me } = yield* find(id)
+    const current = yield* db.first<{ quantity: number }>(
+      sql('SELECT quantity FROM stock_items WHERE id=? AND residence_id=?', id, me.residenceId),
+    )
+    if (!current) return yield* new StockItemNotFound()
+    const after = quantityAfter(current.quantity, input.kind, input.quantity)
     if (after > MAX_QUANTITY) return yield* new InvalidInput({ message: 'Le stock ne peut pas dépasser 1 000 000.' })
     if (after < 0) return yield* new StockInsufficient()
     if (input.occurred_on > (yield* dates.today))

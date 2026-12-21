@@ -1123,3 +1123,31 @@ test('le mouvement direct refuse un stock au-dessus du maximum', async () => {
   assert.equal(moved.status, 400)
   assert.match(((await moved.json()) as { error: string }).error, /1 000 000/)
 })
+
+test('la modification d’un article conserve un audit symétrique', async () => {
+  const ai = scripted()
+  const { request, sqlite } = await environment(ai.port)
+  const created = await request('/stock', 'POST', {
+    name: 'Draps',
+    categories: ['Linge'],
+    unit: 'jeu',
+    threshold: 2,
+    initial: 10,
+  })
+  assert.equal(created.status, 200, await created.clone().text())
+  const item = sqlite.prepare('SELECT id FROM stock_items LIMIT 1').get() as { id: string }
+  const updated = await request(`/stock/${item.id}`, 'PATCH', {
+    name: 'Draps Updated',
+    categories: ['Linge'],
+    unit: 'jeu',
+    threshold: 3,
+  })
+  assert.equal(updated.status, 200, await updated.clone().text())
+  const change = sqlite
+    .prepare('SELECT before_json,after_json FROM stock_item_changes ORDER BY rowid DESC LIMIT 1')
+    .get() as { before_json: string; after_json: string }
+  const before = JSON.parse(change.before_json) as Record<string, unknown>
+  const after = JSON.parse(change.after_json) as Record<string, unknown>
+  assert.deepEqual(Object.keys(before).sort(), Object.keys(after).sort())
+  assert.equal('quantity' in before, false)
+})
