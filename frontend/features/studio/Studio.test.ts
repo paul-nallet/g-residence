@@ -133,7 +133,7 @@ describe('AI Studio', () => {
 })
 
 test(
-  'le gestionnaire prépare sa demande sur la fiche active sans envoi automatique',
+  'le gestionnaire envoie une proposition depuis la fiche active sans remplir la saisie',
   scenario(function* () {
     const scene = yield* HtmlScene.make(StudioNoDeps, {
       canManage: true,
@@ -150,10 +150,16 @@ test(
       .expect(HtmlLocator.role('button', { name: 'Mes mouvements à confirmer' }))
       .toExist()
       .click(HtmlLocator.role('button', { name: 'Mouvements' }))
+      .expect(Locator.text('Montre les mouvements mensuels de cet article.'))
+      .toExist()
       .expect(HtmlLocator.role('textbox', { name: 'Message' }))
-      .toHaveValue('Montre les mouvements mensuels de cet article.')
+      .toHaveValue('')
       .expect(Locator.text('Analyse en cours…'))
-      .toBeAbsent()
+      .toExist()
+      .resolve(CurrentRoute, 'stock/c')
+      .resolve(StudioAsk, { text: 'Voici les mouvements.', steps: [], proposals: [] })
+      .expect(Locator.text('Voici les mouvements.'))
+      .toExist()
   }),
 )
 

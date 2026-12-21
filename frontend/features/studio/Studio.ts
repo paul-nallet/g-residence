@@ -59,6 +59,7 @@ export const StudioMessage = UiSchema.TaggedEnum({
   SelectedItem: { selection: Schema.NullOr(Selection) },
   ChangedDraft: { draft: Schema.String },
   Submitted: {},
+  Suggested: { content: Schema.String },
   ReadRoute: { route: Schema.String },
   Answered: {
     context: Schema.optionalKey(StockContext),
@@ -196,6 +197,16 @@ export const StudioNoDeps = Html.component({
         pendingStocks: false,
       }).run(CurrentRoute.make().pipe(Command.map(route => StudioMessage.ReadRoute({ route }))))
     },
+    Suggested: ($, { content: value }) => {
+      const content = value.trim()
+      if (!content) return $
+      return $.evolve({
+        entries: [...$.model.entries, { _tag: 'User', content }],
+        draft: '',
+        error: '',
+        pendingStocks: false,
+      }).run(CurrentRoute.make().pipe(Command.map(route => StudioMessage.ReadRoute({ route }))))
+    },
     ReadRoute: ($, { route }) => {
       const page = route.split('?')[0] ?? ''
       const { focused, selection, historyStart, entries } = $.model
@@ -281,12 +292,12 @@ export const StudioNoDeps = Html.component({
     const scope = onItem ? 'Fiche article' : 'Liste et filtres actifs'
     const pageLabel = page === 'stock' || onItem ? h.props.label || scope : 'Tous les articles'
     const contextLabel = selected?.name ?? pageLabel
-    const shortcut = (label: string, draft: string) => {
+    const shortcut = (label: string, content: string) => {
       return ActionButton(h, {
         label,
         size: 'sm',
         disabled: busy || !!model.draft,
-        onPress: StudioMessage.ChangedDraft({ draft }),
+        onPress: StudioMessage.Suggested({ content }),
       })
     }
     const proposal = (entryIndex: number, item: StudioProposal, position: number) => {
@@ -516,7 +527,7 @@ export const StudioNoDeps = Html.component({
               showStocks && !busy
                 ? h.div.class(stack({ gap: '2' })).children(
                     !model.entries.length && available
-                      ? Text(h).children('Choisissez une demande à compléter ou posez votre question.')
+                      ? Text(h).children('Choisissez une demande ou posez votre question.')
                       : null,
                     available && !model.draft
                       ? h.div
@@ -534,8 +545,8 @@ export const StudioNoDeps = Html.component({
                             shortcut(
                               'Préparer une sortie',
                               onItem || selected
-                                ? 'Prépare une sortie de cet article. Quantité à sortir '
-                                : 'Prépare une sortie de ',
+                                ? 'Prépare une sortie de cet article.'
+                                : 'Prépare une sortie de stock.',
                             ),
                           )
                       : null,
