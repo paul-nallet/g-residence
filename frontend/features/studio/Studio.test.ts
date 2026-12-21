@@ -6,11 +6,13 @@ import { Locator, Story } from 'effect/ui/testing'
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
 
 import { StockDecide } from '../../api/stock.ts'
+import { SkillsDecide } from '../../api/skills.ts'
 import { scenario } from '../../testing/run.ts'
 import { CurrentRoute } from '../../effect/browser.ts'
 import { RefreshStocks, StudioAskStream, StudioMessage, StudioNoDeps } from './Studio.ts'
 
 const status = { available: true, provider: 'anthropic', model: 'claude-sonnet-5-5' }
+const skill = { skill: 'stocks' as const, version: 1, content: 'Procédure', pending: null }
 const proposal = {
   kind: 'stock_movement',
   summary: 'Sortir 2 rouleaux',
@@ -39,6 +41,7 @@ describe('AI Studio', () => {
     scenario(function* () {
       const s = yield* Story.make(StudioNoDeps, { canManage: true })
       s.loaded('pending', [])
+      s.loaded('skill', skill)
       s.loaded('status', status)
       s.send(StudioMessage.ChangedDraft({ draft: 'Quels articles manquent ?' }))
       s.send(StudioMessage.Submitted()).expectExact(CurrentRoute)
@@ -74,6 +77,7 @@ describe('AI Studio', () => {
     scenario(function* () {
       const s = yield* HtmlScene.make(StudioNoDeps, { canManage: true })
       s.loaded('pending', [])
+      s.loaded('skill', skill)
       s.loaded('status', status)
       const textbox = HtmlLocator.role('textbox', { name: 'Message' })
       s.type(textbox, 'Quels articles manquent ?')
@@ -116,6 +120,7 @@ describe('AI Studio', () => {
         ],
       } as const
       s.loaded('pending', [])
+      s.loaded('skill', skill)
       s.loaded('status', status)
         .type(HtmlLocator.role('textbox', { name: 'Message' }), 'Y a-t-il déjà des travaux ?')
         .childEmit(Form, '', FormEvents.Submitted({ fields: {}, entries: [] }))
@@ -146,6 +151,7 @@ describe('AI Studio', () => {
     scenario(function* () {
       const s = yield* HtmlScene.make(StudioNoDeps, { canManage: true })
       s.loaded('pending', [])
+      s.loaded('skill', skill)
       s.loaded('status', { available: false, provider: '', model: '' })
         .expect(HtmlLocator.role('link', { name: 'Rechercher un lot et vérifier ses signalements' }))
         .toExist()
@@ -168,6 +174,7 @@ test(
     })
     scene.loaded('pending', [])
     scene
+      .loaded('skill', skill)
       .loaded('status', status)
       .click(HtmlLocator.role('button', { name: 'Stocks' }))
       .expect(Locator.text('Serviettes'))
@@ -206,11 +213,40 @@ test(
   scenario(function* () {
     const s = yield* Story.make(StudioNoDeps, { canManage: true, today: '2026-12-10', page: 'stock' })
     s.loaded('pending', [])
+    s.loaded('skill', skill)
     s.loaded('status', { available: false, provider: '', model: '' })
     s.send(StudioMessage.ToggledPending()).expectExact(RefreshStocks)
     s.resolve(RefreshStocks, undefined)
     assert.equal(s.model.pendingStocks, true)
     s.send(StudioMessage.ToggledPending())
     assert.equal(s.model.pendingStocks, false)
+  }),
+)
+
+test(
+  'le gestionnaire publie une amélioration de compétence proposée',
+  scenario(function* () {
+    const scene = yield* HtmlScene.make(StudioNoDeps, { canManage: true, page: 'stock' })
+    const pending = {
+      id: 's1',
+      version: 2,
+      content: '# Stocks et mouvements · version 2\n\n## Règles apprises\n\n- Règle test.',
+      summary: 'Règle test.',
+      created_at: '2026-12-10T10:00:00.000Z',
+    }
+    scene.loaded('pending', [])
+    scene.loaded('status', status)
+    scene.loaded('skill', { skill: 'stocks', version: 1, content: 'Procédure', pending })
+    scene
+      .expect(Locator.text('Compétence Stocks · v1'))
+      .toExist()
+      .expect(Locator.text('Amélioration proposée · v2'))
+      .toExist()
+      .click(HtmlLocator.role('button', { name: 'Publier la compétence' }))
+      .expectExact(SkillsDecide)
+      .resolve(SkillsDecide, { skill: 'stocks', version: 2, content: pending.content, pending: null })
+      .loaded('skill', { skill: 'stocks', version: 2, content: pending.content, pending: null })
+      .expect(Locator.text('Compétence Stocks · v2'))
+      .toExist()
   }),
 )

@@ -49,7 +49,7 @@ Pour [vérifier les signalements d’un lot](AI_NATIVE.md), ouvrir sa fiche dans
 
 Panneau latéral (icône ✦ de la barre supérieure) pour questionner l’état de la résidence et préparer des micro-actions. Le modèle lit les données via des outils bornés au rôle de l’utilisateur ; toute modification (mouvement de stock, relevé de compteur, statut de ménage) est une proposition appliquée seulement après confirmation.
 
-Dans **Stocks**, consulter les ruptures et les stocks faibles. Sur une fiche, choisir la courbe de stock ou les mouvements mensuels. Dans **AI Studio → Stocks**, la [compétence Stocks](skills/stocks/SKILL.md) reprend la sélection active. Demander « Montre les mouvements de cet article » ou « Prépare une sortie de 2 ». Consulter les [graphiques Unovis et les mouvements à confirmer](AI_NATIVE.md#suivre-les-stocks) dans le panneau. Le parcours direct reste disponible sans fournisseur.
+Dans **Stocks**, consulter les ruptures et les stocks faibles. Sur une fiche, choisir la courbe de stock ou les mouvements mensuels. Dans **AI Studio → Stocks**, la [compétence Stocks](skills/stocks/SKILL.md) reprend la sélection active. Demander « Montre les mouvements de cet article » ou « Prépare une sortie de 2 ». Les actions du gestionnaire peuvent proposer une nouvelle version de la compétence, à valider dans le panneau avant publication. Consulter les [graphiques Unovis et les mouvements à confirmer](AI_NATIVE.md#suivre-les-stocks) dans le panneau. Le parcours direct reste disponible sans fournisseur.
 
 Dans **Lots et mouvements**, ajouter directement un lot ou reprendre un brouillon préparé dans le formulaire ou le Studio. La création du lot libre requiert une confirmation du gestionnaire.
 

@@ -11,6 +11,7 @@ import {
 import { SyncState } from '../domain/sync.ts'
 import { Event, Report } from '../domain/agenda.ts'
 import { CurrentUser } from '../domain/CurrentUser.ts'
+import { SkillDecisionInput, SkillState } from '../domain/skills.ts'
 import { FeedbackInput, FeedbackPage, FeedbackQuery } from '../domain/feedback.ts'
 import { InspectionInput, NoticeInput, StayAction, StayInput } from '../domain/stays.ts'
 import { StudioInput, StudioReply, StudioStatus, StudioStreamEvent } from '../domain/studio.ts'
@@ -773,6 +774,17 @@ export class FeedbackGroup extends HttpApiGroup.make('feedback')
 export class SyncGroup extends HttpApiGroup.make('sync')
   .add(HttpApiEndpoint.get('state', '/sync', { success: SyncState, error: errors }))
   .middleware(Authorization) {}
+export class SkillsGroup extends HttpApiGroup.make('skills')
+  .add(
+    HttpApiEndpoint.get('state', '/skills/stocks', { success: SkillState, error: errors }),
+    HttpApiEndpoint.post('decide', '/skills/stocks/decisions', {
+      payload: SkillDecisionInput,
+      success: SkillState,
+      error: errors,
+    }),
+  )
+  .middleware(Management)
+  .middleware(Authorization) {}
 export class StudioGroup extends HttpApiGroup.make('studio')
   .add(
     HttpApiEndpoint.get('status', '/studio', { success: StudioStatus, error: errors }),
@@ -810,6 +822,7 @@ export class Api extends HttpApi.make('gresidence')
   .add(CleaningGroup)
   .add(TechnicalGroup)
   .add(FeedbackGroup)
+  .add(SkillsGroup)
   .add(StudioGroup)
   .add(StudioEventsGroup)
   .add(SyncGroup)

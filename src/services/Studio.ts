@@ -4,13 +4,14 @@ import { Lots } from './Lots.ts'
 import { Dates } from './Dates.ts'
 import { Agenda } from './Agenda.ts'
 import { Meters } from './Meters.ts'
+import { Skills } from './Skills.ts'
+import { soul } from './soul.gen.ts'
 import { Cleaning } from './Cleaning.ts'
 import { Technical } from './Technical.ts'
 import { toJson } from '../domain/json.ts'
 import type { Me } from '../domain/accounts.ts'
 import { tool, type Tool } from './StudioTool.ts'
 import { ReadingInput } from '../domain/meters.ts'
-import { soul, stockProcedure } from './soul.gen.ts'
 import { CurrentUser } from '../domain/CurrentUser.ts'
 import { sql, Sql, type SqlError } from './Database.ts'
 import { AiProvider, type AiTurn } from './AiProvider.ts'
@@ -82,6 +83,7 @@ const roles = { admin: 'administrateur', manager: 'gestionnaire', cleaner: 'agen
 const make = Effect.gen(function* () {
   const dates = yield* Dates
   const db = yield* Sql
+  const skills = yield* Skills
   const ai = yield* AiProvider
   const lots = yield* Lots
   const technical = yield* Technical
@@ -281,6 +283,7 @@ const make = Effect.gen(function* () {
     onText?: (delta: string) => void,
   ) {
     const steps: StudioStep[] = []
+    const procedure = yield* skills.published(me.residenceId)
     const today = yield* dates.today
     const stockTools = stockSkill.toolsFor(navigation, context, steps, today)
     const managementTools = focused ? stockTools : [...tools, ...stockTools]
@@ -300,7 +303,7 @@ const make = Effect.gen(function* () {
     const specs = allowed.map(({ name, description, parameters }) => ({ name, description, parameters }))
     const system = [
       soul,
-      context ? stockProcedure : '',
+      context ? procedure.content : '',
       `Résidence : ${me.residenceName}. Utilisateur : ${me.name}, ${roles[me.role]}. Date du jour (Europe/Paris) : ${today}.`,
       page && /^[a-zA-Z0-9_/-]+$/.test(page) ? `Page ouverte : #${page}.` : '',
       'Réponds en français, de façon brève et factuelle. Appuie chaque affirmation sur les outils de lecture ; n’invente aucune donnée.',
@@ -335,7 +338,7 @@ const make = Effect.gen(function* () {
     const propose = (proposal: StudioProposal) => void proposals.push(proposal)
     for (let round = 0; round < MAX_STUDIO_STEPS; round++) {
       const activateStock = !context && steps.some(step => step.stock || step.trend)
-      const request = { system: activateStock ? system + '\n' + stockProcedure : system, turns, tools: specs }
+      const request = { system: activateStock ? system + '\n' + procedure.content : system, turns, tools: specs }
       const completion = yield* (onText ? ai.stream(request, onText) : ai.complete(request)).pipe(
         Effect.catch(error => {
           return steps.some(step => step.issues || step.stock || step.trend) ? Effect.succeed(null) : Effect.fail(error)

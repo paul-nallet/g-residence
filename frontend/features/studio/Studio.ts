@@ -25,6 +25,7 @@ import { TextAreaField } from '../../components/Fields.ts'
 import { Link, Span, Text } from '../../components/Text.ts'
 import { StockDecide, StockPending } from '../../api/stock.ts'
 import { chat } from '../../../styled-system/recipes/index.js'
+import { SkillsDecide, SkillsState } from '../../api/skills.ts'
 import { DraftUpdate, StockDrafts } from '../stock/StockDrafts.ts'
 import { CloseStudio, CurrentRoute } from '../../effect/browser.ts'
 import { ActionButton, ToggleButton } from '../../components/Button.ts'
@@ -77,6 +78,9 @@ export const StudioMessage = UiSchema.TaggedEnum({
   ApplyFailed: { error: Schema.String },
   Dismissed: { key: Schema.String },
   RequestedReject: { key: Schema.String, id: Schema.String },
+  RequestedSkillDecision: { id: Schema.String, decision: Schema.Literals(['approve', 'reject']) },
+  SkillDecided: {},
+  SkillFailed: { error: Schema.String },
   RequestedReset: {},
   RequestedClose: {},
 })
@@ -199,6 +203,7 @@ export const StudioNoDeps = Html.component({
   queries: {
     pending: { query: TechnicalPendingInterventions, args: ({ props }) => (props.canManage ? {} : undefined) },
     status: { query: StudioStatus, args: () => ({}) },
+    skill: { query: SkillsState, args: ({ props }) => (props.canManage ? {} : undefined) },
   },
 }).make({
   init: () => {
@@ -315,6 +320,18 @@ export const StudioNoDeps = Html.component({
       )
     },
     Dismissed: ($, { key }) => $.evolve({ applying: null, states: { ...$.model.states, [key]: 'dismissed' } }),
+    RequestedSkillDecision: ($, { id, decision }) => {
+      return $.run(
+        SkillsDecide.make({ payload: { id, decision } }).pipe(
+          Command.match({
+            onSuccess: () => StudioMessage.SkillDecided(),
+            onFailure: error => StudioMessage.SkillFailed({ error: errorMessage(error) }),
+          }),
+        ),
+      )
+    },
+    SkillDecided: $ => $,
+    SkillFailed: ($, { error }) => $.evolve({ entries: [...$.model.entries, notice('Compétence : ' + error)] }),
     RequestedReset: $ => {
       return $.evolve({
         focused: false,
@@ -334,6 +351,7 @@ export const StudioNoDeps = Html.component({
     const parts = chat()
     const pending = AsyncResult.getOrElse(h.queries.pending, () => [])
     const status = AsyncResult.getOrElse(h.queries.status, () => null)
+    const skill = AsyncResult.getOrElse(h.queries.skill, () => null)
     const available = status?.available ?? false
     const busy = h.isRunning(StudioAskStream) || h.isRunning(CurrentRoute)
     const page = h.props.page ?? ''
@@ -620,6 +638,46 @@ export const StudioNoDeps = Html.component({
                           },
                         })
                       : null,
+                    skill
+                      ? h.div.class(stack({ gap: '2' })).children(
+                          Text(h, { bold: true }).children('Compétence Stocks · v' + skill.version),
+                          skill.pending
+                            ? Card(h, {
+                                muted: true,
+                                children: [
+                                  Text(h, { bold: true }).children('Amélioration proposée · v' + skill.pending.version),
+                                  Text(h, { tone: 'muted', size: 'sm' }).children(skill.pending.summary),
+                                  h.details.children(
+                                    h.summary.children('Lire la procédure proposée'),
+                                    Markdown(h, skill.pending.content),
+                                  ),
+                                  h.div.class(hstack({ gap: '2', flexWrap: 'wrap' })).children(
+                                    ActionButton(h, {
+                                      label: 'Publier la compétence',
+                                      size: 'sm',
+                                      variant: 'primary',
+                                      disabled: busy,
+                                      onPress: StudioMessage.RequestedSkillDecision({
+                                        id: skill.pending.id,
+                                        decision: 'approve',
+                                      }),
+                                    }),
+                                    ActionButton(h, {
+                                      label: 'Refuser l’amélioration',
+                                      size: 'sm',
+                                      variant: 'ghost',
+                                      disabled: busy,
+                                      onPress: StudioMessage.RequestedSkillDecision({
+                                        id: skill.pending.id,
+                                        decision: 'reject',
+                                      }),
+                                    }),
+                                  ),
+                                ],
+                              })
+                            : Span(h, { tone: 'muted', size: 'xs' }).children('Aucune amélioration proposée.'),
+                        )
+                      : null,
                   )
                 : null,
               busy && !model.streaming ? Loader(h, { key: 'loader', label: 'Analyse en cours…' }) : null,
@@ -677,6 +735,8 @@ export const Studio = StudioNoDeps.pipe(
       TechnicalPendingInterventions.layer,
       StudioStatus.layer,
       StudioAskStream.layer,
+      SkillsState.layer,
+      SkillsDecide.layer,
       StockDecide.layer,
       MetersRecord.layer,
       CleaningStatus.layer,

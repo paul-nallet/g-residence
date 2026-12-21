@@ -2,6 +2,7 @@ import { Effect, Schema } from 'effect'
 
 import { Ids } from './Ids.ts'
 import { Dates } from './Dates.ts'
+import { Skills } from './Skills.ts'
 import { InvalidInput } from '../domain/errors.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { onViolation, sql, Sql } from './Database.ts'
@@ -13,6 +14,7 @@ import {
   StockDraftConflict,
   StockInsufficient,
   StockItemNotFound,
+  MovementKind,
   StockProposal,
   type StockPendingQuery,
   type StockPlan,
@@ -28,13 +30,19 @@ const selectPending = `SELECT p.id,p.item_id,p.name,p.unit,p.quantity_before,p.q
  p.occurred_on,p.comment,p.expires_at,i.quantity AS current_quantity,i.name AS current_name,i.unit AS current_unit,NOT (${current}) AS stale
  ${joined} WHERE p.residence_id=? AND p.author_id=? AND p.state='pending'`
 const Row = Schema.Struct({ ...StockProposal.fields, stale: Schema.Number })
-const Outcome = Schema.Struct({ ...StockDecisionResult.fields, state: Schema.String })
+const Outcome = Schema.Struct({
+  ...StockDecisionResult.fields,
+  state: Schema.String,
+  kind: MovementKind,
+  comment: Schema.String,
+})
 const normalize = (row: typeof Row.Type) => ({ ...row, stale: !!row.stale })
 
 export const makeStockProposals = Effect.gen(function* () {
   const db = yield* Sql
   const ids = yield* Ids
   const dates = yield* Dates
+  const skills = yield* Skills
   const pending = Effect.fn('Stock.pending')(function* (query: Schema.Struct<typeof StockPendingQuery>['Type']) {
     const me = yield* manager
     const args = [me.residenceId, me.id, query.itemId ?? '', query.itemId ?? '']
@@ -112,6 +120,7 @@ export const makeStockProposals = Effect.gen(function* () {
       .pipe(onViolation('UNIQUE constraint failed: stock_proposals.', () => new StockDraftConflict()))
     const row = yield* db.first<typeof Row.Type>(sql(`${selectPending} AND p.id=?`, now, ...args, id))
     if (!row) return yield* new StockDraftConflict()
+    if (plan.replaces) yield* skills.observe(me, { action: 'corrected', kind: plan.kind, comment: plan.comment })
     return normalize(row)
   })
   const decide = Effect.fn('Stock.decide')(function* (id: string, input: typeof ProposalDecision.Type) {
@@ -157,9 +166,14 @@ export const makeStockProposals = Effect.gen(function* () {
       ])
     }
     const result = yield* db.first<typeof Outcome.Type>(
-      sql(`SELECT state,movement_id FROM stock_proposals WHERE ${scope} AND id=?`, ...args),
+      sql(`SELECT state,movement_id,kind,comment FROM stock_proposals WHERE ${scope} AND id=?`, ...args),
     )
     if (!result || result.state !== state) return yield* new StockDraftConflict()
+    yield* skills.observe(me, {
+      action: state === 'approved' ? 'approved' : 'rejected',
+      kind: result.kind,
+      comment: result.comment,
+    })
     return { movement_id: result.movement_id }
   })
   return { pending, prepare, decide }

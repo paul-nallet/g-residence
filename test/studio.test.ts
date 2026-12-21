@@ -8,6 +8,7 @@ import { Ids } from '../src/services/Ids.ts'
 import { Dates } from '../src/services/Dates.ts'
 import { StockProposal, StockDraftPage, StockDecisionResult, StockPage } from '../src/domain/stock.ts'
 import { MAX_STUDIO_REQUESTS_PER_DAY, StudioReply, StudioStreamEvent } from '../src/domain/studio.ts'
+import { SkillState } from '../src/domain/skills.ts'
 import {
   IssuePage,
   InterventionProposal,
@@ -96,6 +97,94 @@ test('le studio diffuse les morceaux de texte en NDJSON', async () => {
   assert.equal(finished?._tag, 'Finished')
   assert.equal(finished?._tag === 'Finished' ? finished.reply.text : '', 'Bonjour.')
   assert.equal((sqlite.prepare('SELECT requests FROM studio_usage').get() as { requests: number }).requests, 1)
+})
+
+test('les actions du gestionnaire proposent une compétence puis l’appliquent après publication', async () => {
+  const ai = scripted(
+    () => ({ text: 'Réponse avec la version 1.', calls: [] }),
+    () => ({ text: 'Réponse avec la version 2.', calls: [] }),
+  )
+  const { request, sqlite } = await environment(ai.port)
+  const created = await request('/stock', 'POST', {
+    name: 'Draps',
+    categories: ['Linge'],
+    unit: 'jeu',
+    threshold: 2,
+    initial: 10,
+  })
+  assert.equal(created.status, 200, await created.clone().text())
+  const item = sqlite.prepare('SELECT id FROM stock_items LIMIT 1').get() as { id: string }
+  for (let index = 0; index < 3; index++) {
+    const moved = await request(`/stock/${item.id}/movements`, 'POST', {
+      kind: 'out',
+      quantity: 1,
+      occurred_on: '2026-12-10',
+      comment: 'Ménage',
+    })
+    assert.equal(moved.status, 200, await moved.clone().text())
+  }
+  const before = await request('/skills/stocks')
+  assert.equal(before.status, 200, await before.clone().text())
+  const state = Schema.decodeUnknownSync(SkillState)(await before.json())
+  assert.equal(state.version, 1)
+  assert.ok(state.pending)
+  assert.equal(state.pending.version, 2)
+  assert.match(state.pending.content, /# Stocks et mouvements · version 2/)
+  assert.match(
+    state.pending.content,
+    /Pour un mouvement de stock de type sortie, proposer par défaut le commentaire « Ménage »\./,
+  )
+  const askBefore = await request('/studio/messages', 'POST', {
+    messages: [{ role: 'user', content: 'Montre les stocks.' }],
+  })
+  assert.equal(askBefore.status, 200)
+  assert.match(ai.requests.at(-1)!.system, /Stocks et mouvements · version 1/)
+  assert.doesNotMatch(ai.requests.at(-1)!.system, /Règles apprises/)
+  const decided = await request('/skills/stocks/decisions', 'POST', {
+    id: state.pending.id,
+    decision: 'approve',
+  })
+  assert.equal(decided.status, 200, await decided.clone().text())
+  const published = Schema.decodeUnknownSync(SkillState)(await decided.json())
+  assert.equal(published.version, 2)
+  assert.equal(published.pending, null)
+  assert.match(published.content, /Règles apprises/)
+  const askAfter = await request('/studio/messages', 'POST', {
+    messages: [{ role: 'user', content: 'Montre les stocks.' }],
+  })
+  assert.equal(askAfter.status, 200)
+  assert.match(ai.requests.at(-1)!.system, /Stocks et mouvements · version 2/)
+  assert.match(ai.requests.at(-1)!.system, /Règles apprises/)
+})
+
+test('les propositions refusées ne nourrissent pas la compétence', async () => {
+  const ai = scripted()
+  const { request, sqlite } = await environment(ai.port)
+  const created = await request('/stock', 'POST', {
+    name: 'Serviettes',
+    categories: ['Linge'],
+    unit: 'pièce',
+    threshold: 2,
+    initial: 10,
+  })
+  assert.equal(created.status, 200)
+  const item = sqlite.prepare('SELECT id FROM stock_items LIMIT 1').get() as { id: string }
+  for (let index = 0; index < 3; index++) {
+    const prepared = await request(`/stock/${item.id}/proposals`, 'POST', {
+      kind: 'in',
+      quantity: 1,
+      occurred_on: '2026-12-10',
+      comment: 'Refusé',
+    })
+    assert.equal(prepared.status, 200, await prepared.clone().text())
+    const draft = Schema.decodeUnknownSync(StockProposal)(await prepared.json())
+    const rejected = await request(`/stock-proposals/${draft.id}/decision`, 'POST', { decision: 'reject' })
+    assert.equal(rejected.status, 200, await rejected.clone().text())
+  }
+  const response = await request('/skills/stocks')
+  const state = Schema.decodeUnknownSync(SkillState)(await response.json())
+  assert.equal(state.version, 1)
+  assert.equal(state.pending, null)
 })
 
 test('le quota quotidien par utilisateur bloque avant le modèle', async () => {

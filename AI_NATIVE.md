@@ -69,6 +69,12 @@ Le formulaire et le Studio réutilisent les trois dernières interventions non a
 
 **Oublier ces habitudes** place un repère après les interventions existantes. L’historique métier est conservé et seules de nouvelles créations peuvent rétablir une habitude. Le calcul se fait à la demande, sans entraînement du modèle, stockage de conversation ni traitement de fond.
 
+### Compétences versionnées
+
+Les actions du gestionnaire sur les propositions de mouvements de stock (confirmation, refus, correction ou saisie directe) sont consignées dans `skill_observations`. Lorsque les trois dernières actions non refusées d’un même type partagent le même commentaire, le serveur prépare automatiquement une nouvelle version de la compétence Stocks avec la règle correspondante. Les propositions refusées ne participent jamais au calcul. Aucun modèle n’est appelé pour rédiger la règle et aucun script généré ne s’exécute dans le Worker.
+
+La version proposée reste séparée de la version publiée. Dans **AI Studio → Stocks**, le gestionnaire peut lire la procédure proposée, la publier ou la refuser. Tant qu’elle n’est pas publiée, les conversations continuent d’utiliser la version précédente. Après publication, le numéro de version et les règles apprises sont chargés dans la consigne du modèle pour cette résidence. Voir la [migration 0028](migrations/0028_skill_versions.sql) et la décision [0014](docs/decisions/0014-competences-versionnees.md).
+
 ## Ce que le serveur vérifie
 
 - Le contrat [HttpApi](src/api/Api.ts) expose `GET /api/technical/issues`. Le filtre facultatif `lotId` est indépendant de la recherche textuelle. Le service [Technical](src/services/Technical.ts) vérifie le rôle de gestion et résout le lot dans `CurrentUser.residenceId`. Un lot introuvable produit une erreur. La migration [0023](migrations/0023_issues_lot.sql) indexe les lectures par résidence et lot.

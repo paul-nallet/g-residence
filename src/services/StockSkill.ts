@@ -2,7 +2,9 @@ import { Effect, Schema } from 'effect'
 
 import { Stock } from './Stock.ts'
 import { Dates } from './Dates.ts'
+import { Skills } from './Skills.ts'
 import { tool } from './StudioTool.ts'
+import { CurrentUser } from '../domain/CurrentUser.ts'
 import { MovementFields, StockLevelFilter, TrendYear } from '../domain/stock.ts'
 import {
   type StockContext,
@@ -48,8 +50,11 @@ const target = (steps: readonly StudioStep[], active?: string) => {
 export const makeStockSkill = Effect.gen(function* () {
   const stock = yield* Stock
   const dates = yield* Dates
+  const skills = yield* Skills
   const resolve = Effect.fn('StockSkill.resolve')(function* (navigation?: StockNavigation) {
-    const base = { skill: 'stocks', version: 1, at: yield* dates.now } as const
+    const me = yield* CurrentUser
+    const procedure = yield* skills.published(me.residenceId)
+    const base = { skill: 'stocks', version: procedure.version, at: yield* dates.now } as const
     if (!navigation) return base
     if (navigation._tag === 'Item') {
       const item = yield* Schema.decodeUnknownEffect(StockSource)(yield* stock.item(navigation.id))

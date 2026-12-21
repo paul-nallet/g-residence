@@ -2,6 +2,7 @@ import { Context, Effect, Layer, Schema } from 'effect'
 
 import { Ids } from './Ids.ts'
 import { Dates } from './Dates.ts'
+import { Skills } from './Skills.ts'
 import type { Me } from '../domain/accounts.ts'
 import { manager } from '../domain/CurrentUser.ts'
 import { InvalidInput } from '../domain/errors.ts'
@@ -122,6 +123,7 @@ const make = Effect.gen(function* () {
   const ids = yield* Ids
   const dates = yield* Dates
   const db = yield* Sql
+  const skills = yield* Skills
 
   const find = Effect.fn('Stock.find')(function* (id: string) {
     const me = yield* manager
@@ -460,6 +462,7 @@ const make = Effect.gen(function* () {
     yield* db
       .batch(movementStatements(ids.uuid, me, yield* dates.now, id, input))
       .pipe(onViolation('stock_not_negative', () => new StockInsufficient()))
+    yield* skills.observe(me, { action: 'recorded', kind: input.kind, comment: input.comment })
     return { ok: true }
   })
 

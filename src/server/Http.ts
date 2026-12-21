@@ -8,11 +8,13 @@ import { Ids } from '../services/Ids.ts'
 import { Lots } from '../services/Lots.ts'
 import { Sync } from '../services/Sync.ts'
 import { StockLive } from './StockHttp.ts'
+import { SkillsLive } from './SkillsHttp.ts'
 import { VisitsLive } from './VisitsHttp.ts'
 import { Stays } from '../services/Stays.ts'
 import { Stock } from '../services/Stock.ts'
 import { MetersLive } from './MetersHttp.ts'
 import { Dates } from '../services/Dates.ts'
+import { Skills } from '../services/Skills.ts'
 import { Visits } from '../services/Visits.ts'
 import { Agenda } from '../services/Agenda.ts'
 import { Meters } from '../services/Meters.ts'
@@ -60,13 +62,14 @@ export const createApiHandler = (
   platform: Layer.Layer<Ids | Dates> = PlatformLive,
 ) => {
   const sql = Sql.layer.pipe(Layer.provide(Layer.succeed(Database, db)))
+  const skills = Skills.layer.pipe(Layer.provide([sql, platform]))
   const domain = Layer.mergeAll(
     Accounts.layer(adminEmail),
     Lots.layer.pipe(Layer.provideMerge(Agenda.layer)),
     Stays.layer,
     Meters.layer,
     Revenue.layer,
-    Stock.layer,
+    Stock.layer.pipe(Layer.provideMerge(skills)),
     Cleaning.layer,
     Technical.layer,
     Visits.layer,
@@ -94,6 +97,7 @@ export const createApiHandler = (
       MetersLive,
       RevenueLive,
       StockLive,
+      SkillsLive,
       CleaningLive,
       TechnicalLive,
       VisitsLive,

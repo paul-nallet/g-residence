@@ -66,7 +66,7 @@ export const StockSource = Schema.Struct({
 })
 export const StockContext = Schema.Struct({
   skill: Schema.Literal('stocks'),
-  version: Schema.Literal(1),
+  version: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
   at: Schema.String,
   item: Schema.optionalKey(StockSource),
   year: Schema.optionalKey(TrendYear),
