@@ -70,12 +70,15 @@ test('le studio signale l’absence de fournisseur', async () => {
     available: boolean
     provider: string
     model: string
-    actions: { group: string; endpoint: string }[]
+    actions: { group: string; endpoint: string; method: string }[]
   }
   assert.equal(status.available, false)
   assert.equal(status.provider, 'aucun')
   assert.equal(status.model, '')
   assert.ok(status.actions.some(action => action.group === 'lots' && action.endpoint === 'create'))
+  assert.ok(
+    status.actions.some(action => action.group === 'lots' && action.endpoint === 'list' && action.method === 'GET'),
+  )
   assert.ok(status.actions.some(action => action.group === 'technical' && action.endpoint === 'createIssue'))
   for (const excluded of ['auth', 'team', 'skills', 'studio', 'studioEvents', 'sync']) {
     assert.equal(
@@ -307,6 +310,11 @@ test('le studio interroge l’état avec des outils et propose une action sans l
   assert.match(ai.requests[0]!.system, /Résidence test/)
   assert.match(ai.requests[0]!.system, /#stock/)
   assert.ok(ai.requests[0]!.tools.every(tool => tool.parameters.type === 'object'))
+  const lotsTool = ai.requests[0]!.tools.find(tool => tool.name === 'donnees_lots')
+  assert.ok(lotsTool)
+  const actions = (lotsTool.parameters.properties as { action: { enum: string[] } }).action.enum
+  assert.ok(actions.includes('create'))
+  assert.equal(actions.includes('list'), false)
   assert.deepEqual(ai.requests[0]!.tools[0]?.parameters, {
     type: 'object',
     properties: {},

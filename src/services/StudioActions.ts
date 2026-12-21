@@ -42,10 +42,39 @@ const groupDefinitions = [
   ['revenue', 'Prestations'],
   ['cleaning', 'Ménage'],
   ['technical', 'Technique'],
+  ['calendar', 'Calendrier'],
+  ['reports', 'Rapports'],
   ['feedback', 'Boîte à idées'],
 ] as const
 
 const verbs: Readonly<Record<string, string>> = {
+  list: 'Lister',
+  detail: 'Détail',
+  options: 'Options',
+  readings: 'Relevés',
+  movements: 'Mouvements',
+  trend: 'Tendance',
+  pending: 'Propositions en attente',
+  proposals: 'Brouillons',
+  usualType: 'Type habituel',
+  year: 'Année',
+  entries: 'Entrées',
+  template: 'Modèle',
+  templates: 'Modèles',
+  supplier: 'Fournisseur',
+  suppliers: 'Fournisseurs',
+  places: 'Lieux',
+  work: 'Chantier',
+  works: 'Travaux',
+  issues: 'Signalements',
+  task: 'Tâche',
+  tasks: 'Tâches',
+  reviews: 'Vérifications',
+  day: 'Journée',
+  readiness: 'Préparation',
+  consumption: 'Consommation',
+  overdue: 'En retard',
+  weekly: 'Bilan hebdomadaire',
   create: 'Créer',
   update: 'Modifier',
   archive: 'Archiver',
@@ -108,7 +137,7 @@ const descriptors: ReadonlyArray<Descriptor> = groupDefinitions.flatMap(([group,
   const runtime = groups[group]
   if (!runtime) return []
   return Object.values(runtime.endpoints)
-    .filter(endpoint => endpoint.method !== 'GET' && endpoint.method !== 'HEAD')
+    .filter(endpoint => endpoint.method !== 'HEAD')
     .map(endpoint => {
       const payload = payloadSchema(endpoint)
       const requestFields: Record<string, Schema.Codec<unknown, unknown>> = {
@@ -146,7 +175,7 @@ export const studioActionInfos: ReadonlyArray<StudioActionInfo> = descriptors.ma
 
 export const studioActionTools = (): ReadonlyArray<Tool> => {
   return groupDefinitions.flatMap(([group, groupLabel]) => {
-    const entries = descriptors.filter(descriptor => descriptor.group === group)
+    const entries = descriptors.filter(descriptor => descriptor.group === group && descriptor.method !== 'GET')
     if (!entries.length) return []
     const byEndpoint = new Map(entries.map(descriptor => [descriptor.endpoint, descriptor]))
     const parameters: Record<string, unknown> = {

@@ -81,7 +81,7 @@ La version proposée reste séparée de la version publiée. Dans **AI Studio �
 
 En plus des outils de lecture et des propositions métier, le Studio généraliste expose des outils `donnees_*` construits à partir des endpoints d’écriture du contrat `Api.ts` : lots, séjours, préavis, états des lieux, relevés, visites, stocks, prestations, ménage, technique et boîte à idées. Le modèle fournit l’action et ses champs ; le serveur valide les schémas avant d’enregistrer la proposition, et rien n’est écrit avant le clic **Appliquer**. Les comptes, l’équipe, les sessions, la synchronisation, les compétences et le Studio sont exclus.
 
-Le panneau **Données** du Studio permet aussi au gestionnaire d’appeler directement ces actions sans modèle, avec une requête JSON `params` / `query` / `payload`. Le catalogue est fourni par `GET /api/studio` ; l’exécution passe par le client API typé avec les mêmes droits et validations côté serveur.
+Le panneau **Données** du Studio permet aussi au gestionnaire d’appeler directement ces actions sans modèle, avec une requête JSON `params` / `query` / `payload`. Il expose également les lectures du catalogue pour consulter les données, sans les proposer au modèle dans les outils génériques. Le catalogue est fourni par `GET /api/studio` ; l’exécution passe par le client API typé avec les mêmes droits et validations côté serveur.
 
 ## Ce que le serveur vérifie
 

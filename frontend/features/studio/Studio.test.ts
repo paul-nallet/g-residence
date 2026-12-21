@@ -307,3 +307,33 @@ test(
       .toExist()
   }),
 )
+
+test(
+  'le gestionnaire consulte une lecture depuis le panneau Données',
+  scenario(function* () {
+    const scene = yield* HtmlScene.make(StudioNoDeps, { canManage: true })
+    scene.loaded('pending', [])
+    scene.loaded('skill', skill)
+    scene.loaded('status', {
+      ...status,
+      actions: [
+        {
+          group: 'buildings',
+          endpoint: 'list',
+          label: 'Lister · Bâtiments',
+          method: 'GET',
+          path: '/api/buildings',
+          fields: [],
+        },
+      ],
+    })
+    scene
+      .click(HtmlLocator.role('button', { name: 'Données' }))
+      .change(HtmlLocator.role('combobox', { name: 'Action' }), 'buildings/list')
+      .click(HtmlLocator.role('button', { name: 'Exécuter l’action' }))
+      .expectExact(StudioActionRun)
+      .resolve(StudioActionRun, { ok: true, error: '', value: [{ id: 'b1', name: 'Bâtiment A' }] })
+      .expect(Locator.text('Bâtiment A'))
+      .toExist()
+  }),
+)
