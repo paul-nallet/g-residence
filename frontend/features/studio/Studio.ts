@@ -12,6 +12,7 @@ import { workHref } from '../technical/shared.ts'
 import { refetch } from '../../effect/queries.ts'
 import { Token } from '../../components/Token.ts'
 import { MetersRecord } from '../../api/meters.ts'
+import { Loader } from '../../components/Loader.ts'
 import { errorMessage } from '../../effect/errors.ts'
 import { Banner } from '../../components/Feedback.ts'
 import { CleaningStatus } from '../../api/cleaning.ts'
@@ -571,7 +572,7 @@ export const StudioNoDeps = Html.component({
                       : null,
                   )
                 : null,
-              busy ? h.p.class(parts.notice).children('Analyse en cours…') : null,
+              busy ? Loader(h, { key: 'loader', label: 'Analyse en cours…' }) : null,
             ),
           ),
         h.div.class(parts.footer).children(

@@ -973,6 +973,26 @@ export const slotRecipes = {
       actions: { display: 'flex', gap: '2', marginTop: '2' },
     },
   }),
+  loader: defineSlotRecipe({
+    className: 'loader',
+    slots: ['root', 'label', 'track', 'indicator'],
+    base: {
+      root: { display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBlock: '2' },
+      label: { srOnly: true },
+      track: { position: 'relative', width: '5', height: '5' },
+      indicator: {
+        position: 'absolute',
+        inset: '0',
+        borderWidth: '2px',
+        borderStyle: 'solid',
+        borderColor: 'border',
+        borderTopColor: 'accent',
+        borderRadius: 'full',
+        animation: 'spin 0.8s linear infinite',
+        _motionReduce: { animation: 'none' },
+      },
+    },
+  }),
   progress: defineSlotRecipe({
     className: 'progress',
     slots: ['root', 'label', 'track', 'indicator', 'value'],
